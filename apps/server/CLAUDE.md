@@ -1,6 +1,6 @@
 # qata-server
 
-開発側のアプリの一つ。全体の決まり（役割の分け方・進め方・納品・公開してよい内容）は、ルートの [CLAUDE.md](../../CLAUDE.md) にある。
+アプリの一つ。担当は [qata-server](../../.claude/agents/qata-server.md) の Agent。全体の決まり（リードと担当の分け方・仕事の振り方・PR・公開してよい内容）は、ルートの [CLAUDE.md](../../CLAUDE.md) にある。
 
 * 役割：テストケースの検証・登録、実行の指揮、結果の保存
 

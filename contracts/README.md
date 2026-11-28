@@ -13,7 +13,7 @@ contracts/
 
 * HTTP の口は OpenAPI 3.1 で書く。データの形は JSON Schema（2020-12）で書き、OpenAPI から `$ref` で指す
 
-* エラーは、RFC 9457 の Problem Details に、qata のエラーコード（`code`）を足した形で返す（[schemas/problem.schema.json](schemas/problem.schema.json)）。どの `code` を返すかは各アプリが仮に決め、納品のときに一覧で報告する
+* エラーは、RFC 9457 の Problem Details に、qata のエラーコード（`code`）を足した形で返す（[schemas/problem.schema.json](schemas/problem.schema.json)）。どの `code` を返すかは各アプリの担当が仮に決め、PR の説明に一覧で書く
 
 ### アプリ共通の code
 
