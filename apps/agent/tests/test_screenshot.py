@@ -88,6 +88,17 @@ def test_grab_failure_while_locking_reports_lock(monkeypatch):
         capture_png()
 
 
+def test_state_check_failure_still_grabs(monkeypatch, caplog):
+    def broken() -> ScreenState:
+        raise OSError("query failed")
+
+    monkeypatch.setattr(screenshot, "screen_state", broken)
+    monkeypatch.setattr(ImageGrab, "grab", lambda **kwargs: Image.new("RGB", (5, 2)))
+    image = Image.open(io.BytesIO(capture_png()))
+    assert image.size == (5, 2)
+    assert "query failed" in caplog.text
+
+
 def test_every_state_but_available_has_reason():
     assert set(REASONS) == set(ScreenState) - {ScreenState.AVAILABLE}
     assert "ロック" in REASONS[ScreenState.LOCKED]

@@ -37,7 +37,16 @@ def with_(**changes) -> SessionInfo:
         # ロック中：セッションの印か、入力のデスクトップのどちらかで分かる
         (with_(session_flags=WTS_SESSIONSTATE_LOCK), ScreenState.LOCKED),
         (with_(input_desktop="Winlogon"), ScreenState.LOCKED),
-        (with_(input_desktop=None), ScreenState.LOCKED),
+        (
+            with_(session_flags=WTS_SESSIONSTATE_LOCK, input_desktop=None),
+            ScreenState.LOCKED,
+        ),
+        # 入力のデスクトップを開けなかっただけなら、撮れる側に倒す
+        (with_(input_desktop=None), ScreenState.AVAILABLE),
+        (
+            with_(session_flags=WTS_SESSIONSTATE_UNKNOWN, input_desktop=None),
+            ScreenState.AVAILABLE,
+        ),
         (
             with_(session_flags=WTS_SESSIONSTATE_UNKNOWN, input_desktop="Winlogon"),
             ScreenState.LOCKED,

@@ -49,8 +49,13 @@ def classify(info: SessionInfo) -> ScreenState:
         return ScreenState.DISCONNECTED
     if info.session_flags == WTS_SESSIONSTATE_LOCK:
         return ScreenState.LOCKED
-    if info.own_desktop is not None and info.input_desktop != info.own_desktop:
-        # ロック中は、入力のデスクトップが Winlogon になるか、開けなくなる
+    # ロック中は、入力のデスクトップが Winlogon になる。開けなかっただけのとき
+    # （対話でないウィンドウステーション・デスクトップの ACL など）は、撮れる側に倒す
+    if (
+        info.own_desktop is not None
+        and info.input_desktop is not None
+        and info.input_desktop != info.own_desktop
+    ):
         return ScreenState.LOCKED
     return ScreenState.AVAILABLE
 

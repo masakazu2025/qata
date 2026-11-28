@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import io
+import logging
 
 from PIL import ImageGrab
 
 from .session import ScreenState, screen_state
+
+logger = logging.getLogger(__name__)
 
 PREFIX = "画面を撮れなかった: "
 
@@ -30,8 +33,15 @@ class ScreenshotError(Exception):
 
 
 def ensure_visible() -> None:
-    """撮れない状態（ロック中・ログオフ中など）なら ScreenshotError にする。"""
-    state = screen_state()
+    """撮れない状態（ロック中・ログオフ中など）なら ScreenshotError にする。
+
+    調べる処理が失敗したときは、ログに残して撮れる側に倒す（0001 と同じく撮ってみる）。
+    """
+    try:
+        state = screen_state()
+    except Exception:
+        logger.warning("画面の状態を調べられなかったので、撮ってみる", exc_info=True)
+        return
     if state is not ScreenState.AVAILABLE:
         raise ScreenshotError(PREFIX + REASONS[state])
 
