@@ -1,9 +1,15 @@
-name: CI
+name: server
 
 on:
   pull_request:
+    paths: [apps/server/**, contracts/**, .github/workflows/server.yml]
   push:
     branches: [main]
+    paths: [apps/server/**, contracts/**, .github/workflows/server.yml]
+
+defaults:
+  run:
+    working-directory: apps/server
 
 jobs:
   test:
@@ -11,6 +17,8 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v10.4.0
+        with:
+          working-directory: apps/server
       - run: uv sync --locked
       # テストがまだ1本もないとき（終了コード 5）は通す
       - run: uv run pytest || [ $? -eq 5 ]

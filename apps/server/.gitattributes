@@ -1,2 +1,0 @@
-# 改行は LF にそろえる（Windows の git の CRLF への変換で、format の確認が落ちないように）
-* text=auto eol=lf

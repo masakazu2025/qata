@@ -2,7 +2,7 @@
 
 qata のアプリの一つ。Windows 上で操作を実行し、結果とスクリーンショットを返す。
 
-qata の全体と、このリポジトリへの依頼は [qata](https://github.com/masakazu2025/qata) にある。
+qata の全体はルートの [README.md](../../README.md) に、決まりは [CLAUDE.md](CLAUDE.md) にある。
 
 ## アーキテクチャ
 
@@ -87,4 +87,4 @@ VS Code で開くと、入れるとよい拡張機能（Python・Pylance・Ruff�
 
 ## ライセンス
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](../../LICENSE)

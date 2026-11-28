@@ -2,7 +2,7 @@
 
 qata のアプリの一つ。テストケースの確認・管理、実行、結果の閲覧。
 
-qata の全体と、このリポジトリへの依頼は [qata](https://github.com/masakazu2025/qata) にある。
+qata の全体はルートの [README.md](../../README.md) に、決まりは [CLAUDE.md](CLAUDE.md) にある。
 
 ## アーキテクチャ
 
@@ -45,4 +45,4 @@ VS Code で開くと、入れるとよい拡張機能（ESLint・Prettier・Tail
 
 ## ライセンス
 
-[Apache-2.0](LICENSE)
+[Apache-2.0](../../LICENSE)

@@ -14,11 +14,11 @@
 
 ### 導入のしかた
 
-使うリリースのタグ（例：`2026-11-28`）を取ってきて、依存を入れる。
+使うリリースのタグ（例：`agent-2026-11-28`）を取ってきて、依存を入れる。
 
 ```
-git clone --branch 2026-11-28 https://github.com/masakazu2025/qata-agent.git
-cd qata-agent
+git clone --branch agent-2026-11-28 https://github.com/masakazu2025/qata.git
+cd qata/apps/agent
 uv sync
 ```
 
