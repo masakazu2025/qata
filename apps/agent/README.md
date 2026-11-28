@@ -29,3 +29,5 @@ uv run pyright
 ```
 
 CI（GitHub Actions）は windows-latest で、同じものを回す。
+
+VS Code で開くと、入れるとよい拡張機能（Python・Pylance・Ruff）が表示される。保存すると ruff で整形され、テストはテストの画面から回せる。実行とデバッグの画面に「qata-agent を起動」（http://127.0.0.1:8000/docs）と「テストをデバッグ」がある。

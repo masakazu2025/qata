@@ -1,0 +1,21 @@
+{
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "qata-agent を起動",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "uvicorn",
+      "args": ["qata_agent.main:create_app", "--factory", "--port", "8000"],
+      "justMyCode": true
+    },
+    {
+      "name": "テストをデバッグ",
+      "type": "debugpy",
+      "request": "launch",
+      "module": "pytest",
+      "args": ["tests"],
+      "justMyCode": false
+    }
+  ]
+}
