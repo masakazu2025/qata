@@ -8,8 +8,7 @@
 
 | 候補 | 出どころ | 受け持つアプリ |
 | --- | --- | --- |
-| 画面がロックされているときや、ログオフしているときは、黒い画像を返さず、エラー（`screenshot_failed`）を返す | [qata-agent#2](https://github.com/masakazu2025/qata-agent/issues/2) の質問2 | qata-agent |
-| qata-agent の契約の写しを、アプリ共通の `code` を足した版に写し直す | 0001 の受け入れで、[contracts/README.md](../contracts/README.md) に共通の `code` を決めた | qata-agent |
+| 画面がロックされているときや、ログオフしているときは、黒い画像を返さず、エラー（`screenshot_failed`）を返す | [0001 の納品の質問2](0001-screenshot/delivery.md#まとめた質問) | qata-agent |
 
 ## まだ入れる先を決めていない
 
