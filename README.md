@@ -8,9 +8,9 @@ Windows のデスクトップアプリ（業務端末）に対して、日本語
 
 | リポジトリ       | 役割                               |
 | ----------- | -------------------------------- |
-| qata-agent  | Windows 上で操作を実行し、結果とスクリーンショットを返す |
-| qata-server | テストケースの検証・登録、実行の指揮、結果の保存         |
-| qata-web    | テストケースの確認・管理、実行、結果の閲覧            |
+| [qata-agent](https://github.com/masakazu2025/qata-agent) | Windows 上で操作を実行し、結果とスクリーンショットを返す |
+| [qata-server](https://github.com/masakazu2025/qata-server) | テストケースの検証・登録、実行の指揮、結果の保存         |
+| [qata-web](https://github.com/masakazu2025/qata-web) | テストケースの確認・管理、実行、結果の閲覧            |
 
 ## このリポジトリ（qata）
 
@@ -82,7 +82,3 @@ qata は発注側のリポジトリ。やりたいことを要件定義にして
 * git の管理のしかた
 
 * スキルなどをどうするか
-
-### やること
-
-* 依頼先のリポジトリを作る
