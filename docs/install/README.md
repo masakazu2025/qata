@@ -30,3 +30,43 @@ uv run qata-agent --port 8123  # ポートを変えるとき
 ```
 
 止めるときは Ctrl+C を押す。
+
+## qata-server
+
+### 動作環境
+
+* qata-agent と同じ端末（今は qata-agent がほかの端末から呼べないため）
+
+* [uv](https://docs.astral.sh/uv/)（Python 3.12 は uv が入れる）
+
+* MCP のクライアント（[Claude Code](https://code.claude.com/) など）
+
+### 導入のしかた
+
+使うリリースのタグ（例：`server-2026-11-29`）を取ってきて、依存を入れる。
+
+```
+git clone --branch server-2026-11-29 https://github.com/masakazu2025/qata.git
+cd qata/apps/server
+uv sync
+```
+
+### 起動と停止
+
+先に qata-agent を起動しておく。
+
+```
+uv run qata-server                                     # http://127.0.0.1:8100/mcp で待ち受ける
+uv run qata-server --port 8123                         # ポートを変えるとき
+uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を変えるとき
+```
+
+qata-agent の場所は、環境変数 `QATA_AGENT_URL` でも変えられる。両方あれば `--agent-url` が使われる。止めるときは Ctrl+C を押す。
+
+### Claude Code に登録する
+
+```
+claude mcp add --transport http qata-server http://127.0.0.1:8100/mcp
+```
+
+ポートを変えたときは、URL のポートも合わせる。`claude mcp list` で `qata-server` が「Connected」になっていればよい。
