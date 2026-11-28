@@ -1,0 +1,19 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: uv sync --locked
+      # テストがまだ1本もないとき（終了コード 5）は通す
+      - run: uv run pytest || [ $? -eq 5 ]
+      - run: uv run ruff check
+      - run: uv run ruff format --check
+      - run: uv run pyright
