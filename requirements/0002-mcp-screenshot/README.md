@@ -18,7 +18,7 @@ Claude Code から、テストする端末の画面を見られるようにす�
 
 ## やらないこと
 
-* qata-server と qata-agent を別の端末に置くこと。どちらも同じ端末で動かし、qata-agent は今までどおり `127.0.0.1` からだけ受ける
+* qata-agent を別の端末に置くこと。将来は、qata-agent をテストする端末に、qata-server を別の端末に置く。0002 ではどちらも同じ端末で動かし、qata-agent は今までどおり `127.0.0.1` からだけ受ける。別の端末から qata-agent を呼べる形は、認証と一緒に別の要件にする（[candidates.md](../candidates.md)）。qata-server は、qata-agent の場所を設定で変えられるようにして、そのときに作り直さずに済むようにしておく
 
 * qata-agent を何台もつなぐことと、どの qata-agent で撮るかを選ぶこと
 
@@ -32,10 +32,10 @@ Claude Code から、テストする端末の画面を見られるようにす�
 
 ## アプリへの振り分け
 
-| アプリ | 受け持つこと |
-| --- | --- |
-| qata-server | MCP の口を作り、スクリーンショットの道具を置く。道具が呼ばれたら qata-agent を呼び、画像かエラーを返す。qata-agent の場所は、既定を `http://127.0.0.1:8000` にし、起動のときに変えられる |
-| qata-agent | 画面がロック中・ログオフ中のとき、黒い画像ではなく `screenshot_failed` を返す（[candidates.md](../candidates.md) から入れた） |
+| アプリ | 受け持つこと | 機能要件 |
+| --- | --- | --- |
+| qata-server | MCP の口を作り、スクリーンショットの道具を置く。道具が呼ばれたら qata-agent を呼び、画像かエラーを返す | [qata-server.md](qata-server.md) |
+| qata-agent | 画面がロック中・ログオフ中のとき、黒い画像ではなく `screenshot_failed` を返す（[candidates.md](../candidates.md) から入れた） | [qata-agent.md](qata-agent.md) |
 
 二人の担当には、同時に振ってよい。qata-server は、qata-agent の今の口（[contracts/qata-agent/openapi.yaml](../../contracts/qata-agent/openapi.yaml)）を呼ぶだけで作れる。
 

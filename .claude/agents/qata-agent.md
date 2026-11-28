@@ -16,7 +16,7 @@ hooks:
 
 ## 読むもの
 
-* 渡された指示（要件の issue の番号と、受け持つ範囲）
+* 渡された指示（要件の issue の番号と、qata-agent の機能要件のファイル）
 * 要件の issue からリンクしている要件定義（`requirements/`）と契約（`contracts/`）
 * ルートの `CLAUDE.md` と、`apps/agent/CLAUDE.md`・`apps/agent/README.md`
 
