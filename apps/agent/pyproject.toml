@@ -15,12 +15,16 @@ dependencies = [
     "uvicorn>=0.54.0",
 ]
 
+[project.scripts]
+qata-agent = "qata_agent.__main__:main"
+
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["scripts"]
 addopts = "--strict-markers"
 
 [tool.ruff]
@@ -31,7 +35,8 @@ select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.pyright]
 pythonVersion = "3.12"
-include = ["src", "tests"]
+include = ["src", "tests", "scripts"]
+extraPaths = ["scripts"]
 typeCheckingMode = "standard"
 
 [dependency-groups]
@@ -39,5 +44,7 @@ dev = [
     "httpx>=0.29.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
     "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261122",
 ]
