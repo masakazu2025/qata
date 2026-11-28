@@ -60,7 +60,7 @@ def create_app(capture: Capture = capture_png) -> FastAPI:
 
     @app.exception_handler(Exception)
     async def internal_error(request: Request, exc: Exception) -> Response:
-        logger.exception("予期しないエラー")
+        # スタックトレースは、このあと uvicorn がログに出す
         return problem_response(Code.INTERNAL_ERROR)
 
     @app.get(

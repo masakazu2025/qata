@@ -37,10 +37,21 @@ def test_extract_only_contracts():
     }
 
 
-def test_extract_rejects_parent_paths():
-    tar = make_tar({f"qata-{SHA}/contracts/../evil": b"x"})
+@pytest.mark.parametrize("name", ["../evil", r"..\..\evil", "C:evil", r"a\b"])
+def test_extract_rejects_unsafe_paths(name):
+    tar = make_tar({f"qata-{SHA}/contracts/{name}": b"x"})
     with pytest.raises(ValueError):
         contracts.extract_contracts(tar)
+
+
+def test_write_rejects_paths_outside(tmp_path):
+    dest = tmp_path / "contracts"
+    dest.mkdir()
+    (dest / "keep.txt").write_bytes(b"k")
+    with pytest.raises(ValueError):
+        contracts.write_local(dest, {"ok.txt": b"o", "../evil": b"x"})
+    assert not (tmp_path / "evil").exists()
+    assert (dest / "keep.txt").exists()
 
 
 def test_extract_requires_contracts():
@@ -68,6 +79,12 @@ def test_lock_round_trip():
 def test_lock_requires_full_sha(commit):
     with pytest.raises(ValueError):
         contracts.parse_lock(f'repository = "o/q"\ncommit = "{commit}"\n')
+
+
+@pytest.mark.parametrize("repository", ["qata", "o/q/x", "o/q?x", "o/q x", '"o/q'])
+def test_lock_requires_owner_and_name(repository):
+    with pytest.raises(ValueError):
+        contracts.parse_lock(f"repository = '{repository}'\ncommit = '{SHA}'\n")
 
 
 def test_write_and_read_local(tmp_path):

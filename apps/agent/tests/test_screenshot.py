@@ -36,15 +36,19 @@ def test_grabs_all_screens(monkeypatch):
 def virtual_screen_size() -> tuple[int, int]:
     """全モニターを合わせた範囲の大きさ（実際の画素）。"""
     user32 = ctypes.windll.user32  # type: ignore[attr-defined]
+    set_context = user32.SetThreadDpiAwarenessContext
+    set_context.restype = ctypes.c_void_p
+    set_context.argtypes = [ctypes.c_void_p]
     per_monitor_aware_v2 = ctypes.c_void_p(-4)
-    old = user32.SetThreadDpiAwarenessContext(per_monitor_aware_v2)
+    old = set_context(per_monitor_aware_v2)
+    assert old, "モニターごとの DPI を意識した状態にできなかった"
     try:
         sm_cx_virtual, sm_cy_virtual = 78, 79
         return user32.GetSystemMetrics(sm_cx_virtual), user32.GetSystemMetrics(
             sm_cy_virtual
         )
     finally:
-        user32.SetThreadDpiAwarenessContext(ctypes.c_void_p(old))
+        set_context(ctypes.c_void_p(old))
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows の画面を撮る")

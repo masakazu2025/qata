@@ -28,6 +28,9 @@ DEFAULT_REPOSITORY = "masakazu2025/qata"
 SOURCE_DIR = "contracts"
 
 _SHA = re.compile(r"^[0-9a-f]{40}$")
+_REPOSITORY = re.compile(r"^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$")
+# 写すファイルのパスの各部分。\ や : など、Windows で別の意味になる文字は許さない
+_PART = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
 @dataclass(frozen=True)
@@ -41,6 +44,10 @@ def parse_lock(text: str) -> Lock:
     lock = Lock(repository=str(data["repository"]), commit=str(data["commit"]))
     if not _SHA.match(lock.commit):
         raise ValueError(f"commit が 40 桁の SHA ではない: {lock.commit}")
+    if not _REPOSITORY.match(lock.repository):
+        raise ValueError(
+            f"repository が <owner>/<name> の形ではない: {lock.repository}"
+        )
     return lock
 
 
@@ -68,7 +75,7 @@ def extract_contracts(tar_gz: bytes) -> dict[str, bytes]:
             if len(parts) < 3 or parts[1] != SOURCE_DIR:
                 continue
             rel = parts[2:]
-            if any(p in ("", ".", "..") for p in rel):
+            if any(p in (".", "..") or not _PART.match(p) for p in rel):
                 raise ValueError(f"アーカイブに不正なパスがある: {member.name}")
             f = tar.extractfile(member)
             if f is None:
@@ -109,10 +116,15 @@ def diff(expected: dict[str, bytes], actual: dict[str, bytes]) -> list[str]:
 
 
 def write_local(dest: Path, files: dict[str, bytes]) -> None:
+    root = dest.resolve()
+    targets = {rel: (root / rel).resolve() for rel in files}
+    for rel, path in targets.items():
+        if not path.is_relative_to(root) or path == root:
+            raise ValueError(f"contracts/ の外に書こうとした: {rel}")
     if dest.exists():
         shutil.rmtree(dest)
     for rel, data in files.items():
-        path = dest / rel
+        path = targets[rel]
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
 

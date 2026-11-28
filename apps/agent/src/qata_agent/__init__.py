@@ -1,3 +1,6 @@
-from importlib.metadata import version
+from importlib.metadata import PackageNotFoundError, version
 
-__version__ = version("qata-agent")
+try:
+    __version__ = version("qata-agent")
+except PackageNotFoundError:  # パッケージとして入れずに、ソースから動かしたとき
+    __version__ = "0.0.0"
