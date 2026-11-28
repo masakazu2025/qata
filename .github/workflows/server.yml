@@ -20,8 +20,7 @@ jobs:
         with:
           working-directory: apps/server
       - run: uv sync --locked
-      # テストがまだ1本もないとき（終了コード 5）は通す
-      - run: uv run pytest || [ $? -eq 5 ]
+      - run: uv run pytest
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run pyright
