@@ -72,6 +72,7 @@ qata は発注側のリポジトリ。やりたいことを要件定義にして
 | [contracts/](contracts/) | 契約 |
 | [docs/](docs/) | 外部に公開する製品ドキュメント（用語集・仕様書・導入手順書・利用手順書） |
 | [notes/](notes/) | 進め方を整理したときのメモ |
+| [retrospectives/](retrospectives/) | 要件定義を一つ回すたびの振り返り |
 | [.claude/](.claude/) | Claude Code のルール（rules）・スキル（skills）・フック（hooks） |
 | local/ | ローカルで動かすための bat と、動作確認のために取ってきたアプリ。gitignore して置かない |
 
