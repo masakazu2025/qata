@@ -49,13 +49,21 @@ def parse_args(
     parser.add_argument(
         "--agent-url",
         type=agent_url,
-        default=env.get(AGENT_URL_ENV, DEFAULT_AGENT_URL),
+        default=None,
         help=(
             f"qata-agent の場所（既定は環境変数 {AGENT_URL_ENV}、"
             f"なければ {DEFAULT_AGENT_URL}）"
         ),
     )
-    return parser.parse_args(argv)
+    args = parser.parse_args(argv)
+    if args.agent_url is None:
+        # 空の環境変数は、設定していないものとして扱う
+        value = env.get(AGENT_URL_ENV, "").strip()
+        try:
+            args.agent_url = normalize_agent_url(value or DEFAULT_AGENT_URL)
+        except ValueError as exc:
+            parser.error(f"環境変数 {AGENT_URL_ENV}：{exc}")
+    return args
 
 
 def main(argv: list[str] | None = None) -> None:

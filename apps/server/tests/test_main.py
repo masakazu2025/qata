@@ -29,8 +29,35 @@ def test_agent_url_from_environment():
     assert args.agent_url == "http://127.0.0.1:8001"
 
 
+@pytest.mark.parametrize("value", ["", "  "])
+def test_empty_environment_is_not_set(value: str):
+    args = entry.parse_args([], environ={"QATA_AGENT_URL": value})
+    assert args.agent_url == "http://127.0.0.1:8000"
+
+
+def test_bad_environment_names_the_variable(capsys: pytest.CaptureFixture[str]):
+    with pytest.raises(SystemExit):
+        entry.parse_args([], environ={"QATA_AGENT_URL": "http://127.0.0.1:abc"})
+    err = capsys.readouterr().err
+    assert "QATA_AGENT_URL" in err
+    assert "--agent-url" not in err.split("error:", 1)[1]
+
+
+def test_argument_wins_over_bad_environment():
+    environ = {"QATA_AGENT_URL": "not a url"}
+    args = entry.parse_args(["--agent-url", "http://127.0.0.1:8001"], environ=environ)
+    assert args.agent_url == "http://127.0.0.1:8001"
+
+
 @pytest.mark.parametrize(
-    "argv", [["--port", "0"], ["--port", "70000"], ["--agent-url", "127.0.0.1:8000"]]
+    "argv",
+    [
+        ["--port", "0"],
+        ["--port", "70000"],
+        ["--agent-url", "127.0.0.1:8000"],
+        ["--agent-url", "http://127.0.0.1:abc"],
+        ["--agent-url", "http://user:pass@127.0.0.1:8000"],
+    ],
 )
 def test_rejects_bad_values(argv: list[str]):
     with pytest.raises(SystemExit):

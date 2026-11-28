@@ -41,7 +41,9 @@ def test_contract_error_codes_exist():
     table = text.split("## エラーの code", 1)[1]
     # 見出しの行（| `code` | どんなとき |）は除く
     codes = set(re.findall(r"^\| `([a-z_]+)` \|", table, re.M)) - {"code"}
-    assert codes == {"agent_unreachable", "screenshot_failed", "internal_error"}
+    # 契約に code が足されても落ちないよう、
+    # 契約の code がすべて Code にあることだけを見る
+    assert codes
     assert codes <= {str(code) for code in Code}
 
 

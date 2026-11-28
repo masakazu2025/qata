@@ -10,3 +10,4 @@
 | [0002](0002-error-codes.md) | 道具のエラーの `code`（契約に足したもの） | 決めた（仮） |
 | [0003](0003-agent-timeout.md) | qata-agent を待つ時間の上限 | 決めた（仮） |
 | [0004](0004-loopback-only.md) | 同じ端末からだけ受ける | 決めた |
+| [0005](0005-agent-response-limit.md) | qata-agent の応答を読む大きさの上限 | 決めた（仮） |

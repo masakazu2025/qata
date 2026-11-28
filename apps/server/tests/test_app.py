@@ -6,16 +6,18 @@ import base64
 import socket
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Iterator, MutableMapping
+from typing import Any
 
 import httpx
 import pytest
 import uvicorn
 from mcp import Client
 from mcp.types import ImageContent, TextContent
+from starlette.types import Receive, Scope, Send
 
 from qata_server.agent import AgentClient
-from qata_server.app import create_app, is_loopback
+from qata_server.app import LoopbackOnly, create_app, is_loopback
 
 from .conftest import fake_agent, png_bytes, png_response, problem_response
 
@@ -154,3 +156,43 @@ def test_wrong_host_header_is_refused(mcp_url: str):
 )
 def test_is_loopback(host: str | None, expected: bool):
     assert is_loopback(host) is expected
+
+
+async def run_middleware(scope: dict[str, Any]) -> tuple[list[dict[str, Any]], bool]:
+    reached: list[bool] = []
+
+    async def inner(scope: Scope, receive: Receive, send: Send) -> None:
+        reached.append(True)
+
+    async def receive() -> MutableMapping[str, Any]:
+        return {"type": "websocket.connect"}
+
+    sent: list[dict[str, Any]] = []
+
+    async def send(message: MutableMapping[str, Any]) -> None:
+        sent.append(dict(message))
+
+    await LoopbackOnly(inner)(scope, receive, send)
+    return sent, bool(reached)
+
+
+@pytest.mark.anyio
+async def test_websocket_from_other_host_is_closed():
+    scope = {"type": "websocket", "path": "/mcp", "client": ("192.0.2.10", 50000)}
+    sent, reached = await run_middleware(scope)
+    assert reached is False
+    assert sent == [{"type": "websocket.close", "code": 1008}]
+
+
+@pytest.mark.anyio
+async def test_websocket_from_loopback_passes():
+    scope = {"type": "websocket", "path": "/mcp", "client": ("127.0.0.1", 50000)}
+    sent, reached = await run_middleware(scope)
+    assert reached is True
+    assert sent == []
+
+
+@pytest.mark.anyio
+async def test_lifespan_passes():
+    sent, reached = await run_middleware({"type": "lifespan"})
+    assert reached is True

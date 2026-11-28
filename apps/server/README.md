@@ -32,7 +32,9 @@ uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を
 
 * 待ち受けるのは `127.0.0.1` だけで、同じ端末からだけ呼べる（[ADR 0004](docs/adr/0004-loopback-only.md)）。止めるときは Ctrl+C
 
-* qata-agent の場所は、`--agent-url` か環境変数 `QATA_AGENT_URL` で変えられる。両方あれば `--agent-url` が勝つ。既定は `http://127.0.0.1:8000`。場所の後ろに `/screenshot` を付けて呼ぶ
+* qata-agent の場所は、`--agent-url` か環境変数 `QATA_AGENT_URL` で変えられる。両方あれば `--agent-url` が勝ち、環境変数が空なら設定していないものとして扱う。既定は `http://127.0.0.1:8000`。場所の後ろに `/screenshot` を付けて呼ぶ
+
+* 場所が URL として使えない（ポートが数字でない・範囲の外、`?`・`#`・空白がある、`ユーザー名:パスワード@` が付いているなど）ときは、起動のときに止まる
 
 ### Claude Code に登録する
 
@@ -62,13 +64,13 @@ qata-agent（http://127.0.0.1:8000）につながらない
 | `agent_unreachable` | qata-agent につながらない（起動していない、場所が違う、途中で切れた） |
 | `agent_timeout` | qata-agent が 15 秒のうちに応答しない（[ADR 0003](docs/adr/0003-agent-timeout.md)） |
 | `screenshot_failed` | qata-agent が `screenshot_failed` を返した（ロック中・ログオフ中など）。qata-agent の `detail` を説明に入れる |
-| `agent_error` | qata-agent がほかのエラーを返した、または応答が PNG でない。HTTP のステータスと qata-agent の `code` を説明に入れる |
+| `agent_error` | qata-agent の応答が使えない。ほかのエラーを返した、応答が PNG でない、大きすぎる（64 MB まで。[ADR 0005](docs/adr/0005-agent-response-limit.md)）、HTTP として読めない。説明に、分かれば HTTP のステータスと、何が起きたか（qata-agent の `code`、content-type、httpx の例外の種類）を入れる |
 | `invalid_arguments` | 引数を渡した（`take_screenshot` は引数を取らない） |
 | `internal_error` | 予期しないエラー。説明は付けない |
 
 ない道具の名前で呼んだときは、MCP のプロトコルのエラー（`-32602`）になる。決めた理由は [ADR 0002](docs/adr/0002-error-codes.md)。
 
-ほかの端末から HTTP で届いたものは、`403`（`application/problem+json`、`code` は `client_not_allowed`）で断る。
+ほかの端末から HTTP で届いたものは、`403`（`application/problem+json`、`code` は `client_not_allowed`）で断る。websocket は受け入れる前に閉じる。
 
 ## 契約
 

@@ -109,6 +109,74 @@ async def test_error_that_is_not_a_problem_is_agent_error():
 async def test_success_that_is_not_png_is_agent_error(response: httpx.Response):
     exc = await failure(AgentClient(transport=fake_agent(lambda request: response)))
     assert exc.code == Code.AGENT_ERROR
+    assert "PNG でない（HTTP 200、content-type " in exc.message
+
+
+class Chunks(httpx.AsyncByteStream):
+    """長さを知らせずに、少しずつ送る本文。"""
+
+    def __init__(self, size: int, chunk: int = 1024) -> None:
+        self.size = size
+        self.chunk = chunk
+        self.sent = 0
+
+    async def __aiter__(self):
+        yield png_bytes()[:8]
+        while self.sent < self.size:
+            self.sent += self.chunk
+            yield b"\0" * self.chunk
+
+
+async def test_png_over_limit_is_agent_error_without_reading_it_all():
+    stream = Chunks(size=10_000_000)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, headers={"content-type": "image/png"}, stream=stream)
+
+    client = AgentClient(max_png_bytes=4096, transport=fake_agent(handler))
+    exc = await failure(client)
+    assert exc.code == Code.AGENT_ERROR
+    assert "大きすぎる（HTTP 200" in exc.message
+    assert stream.sent < 100_000
+
+
+async def test_png_over_limit_by_content_length():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            headers={"content-type": "image/png", "content-length": "999999999"},
+            stream=Chunks(size=0),
+        )
+
+    exc = await failure(AgentClient(max_png_bytes=4096, transport=fake_agent(handler)))
+    assert exc.code == Code.AGENT_ERROR
+    assert "大きすぎる" in exc.message
+
+
+async def test_huge_error_body_is_not_read():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(500, stream=Chunks(size=10_000_000))
+
+    exc = await failure(AgentClient(transport=fake_agent(handler)))
+    assert exc.code == Code.AGENT_ERROR
+    assert "HTTP 500" in exc.message
+
+
+async def test_unreadable_response_names_the_kind():
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.RemoteProtocolError("broken", request=request)
+
+    exc = await failure(AgentClient(transport=fake_agent(handler)))
+    assert exc.code == Code.AGENT_ERROR
+    assert "読めない（RemoteProtocolError）" in exc.message
+
+
+async def test_invalid_url_at_call_is_agent_error():
+    client = AgentClient()
+    client.base_url = "http://127.0.0.1:abc"
+    exc = await failure(client)
+    assert exc.code == Code.AGENT_ERROR
+    assert "InvalidURL" in exc.message
 
 
 async def test_redirect_is_not_followed():
@@ -187,8 +255,30 @@ def test_normalize_agent_url(url: str, expected: str):
 
 @pytest.mark.parametrize(
     "url",
-    ["127.0.0.1:8000", "ftp://127.0.0.1", "http://", "http://h/?a=1", "http://h/#x"],
+    [
+        "",
+        "127.0.0.1:8000",
+        "ftp://127.0.0.1",
+        "http://",
+        "http://h/?a=1",
+        "http://h/#x",
+        "http://127.0.0.1:abc",
+        "http://127.0.0.1:0",
+        "http://127.0.0.1:99999",
+        "http://[::1",
+        "http://a b/",
+    ],
 )
 def test_normalize_agent_url_rejects(url: str):
     with pytest.raises(ValueError):
         normalize_agent_url(url)
+
+
+@pytest.mark.parametrize(
+    "url", ["http://user:secret@127.0.0.1:8000", "http://user@127.0.0.1:8000"]
+)
+def test_normalize_agent_url_rejects_credentials_without_echoing(url: str):
+    with pytest.raises(ValueError) as info:
+        normalize_agent_url(url)
+    assert "secret" not in str(info.value)
+    assert "user" not in str(info.value)
