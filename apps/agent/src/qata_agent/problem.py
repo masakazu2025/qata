@@ -1,6 +1,6 @@
 """エラーの形。RFC 9457 の Problem Details に、qata のエラーコード（code）を足したもの。
 
-契約は contracts/schemas/problem.schema.json。
+契約はルートの contracts/schemas/problem.schema.json。
 """
 
 from __future__ import annotations

@@ -24,7 +24,6 @@ build-backend = "uv_build"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["scripts"]
 addopts = "--strict-markers"
 
 [tool.ruff]
@@ -35,8 +34,7 @@ select = ["E", "F", "W", "I", "B", "UP"]
 
 [tool.pyright]
 pythonVersion = "3.12"
-include = ["src", "tests", "scripts"]
-extraPaths = ["scripts"]
+include = ["src", "tests"]
 typeCheckingMode = "standard"
 
 [dependency-groups]
