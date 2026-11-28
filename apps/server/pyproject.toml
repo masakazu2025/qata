@@ -3,6 +3,8 @@ name = "qata-server"
 version = "0.1.0"
 description = "テストケースの検証・登録、実行の指揮、結果の保存"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
