@@ -10,6 +10,8 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 
 * 認証：なし（同じ端末からだけ受けるため）
 
+* 相手が同じ端末（ループバックのアドレス）でないときは、MCP に入る前に HTTP で断る。形は Problem Details（[../schemas/problem.schema.json](../schemas/problem.schema.json)）で、`code` は `client_not_allowed`、HTTP は `403`
+
 ## 道具
 
 ### `take_screenshot`
@@ -41,7 +43,10 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 | `code` | どんなとき |
 | --- | --- |
 | `agent_unreachable` | qata-agent につながらない（起動していない、場所の設定が違うなど） |
+| `agent_timeout` | qata-agent につながったが、待つ時間の上限までに応答がない |
 | `screenshot_failed` | qata-agent が `screenshot_failed` を返した（ロック中・ログオフ中、デスクトップのないセッションなど）。qata-agent の `detail` を説明に入れる |
+| `agent_error` | qata-agent が `screenshot_failed` 以外のエラーを返した、応答が PNG でない、など qata-agent の応答がおかしい |
+| `invalid_arguments` | 道具に、受け付けない引数を渡した |
 | `internal_error` | ほかのどれでもない、予期しないエラー。中の様子が漏れないよう、説明は付けない |
 
-qata-agent がこれ以外のエラーを返したときに、どの `code` にするかは担当が仮に決め、PR の説明に書く。
+ここにないエラーを足すときは、担当が仮に決めて PR の説明に書き、リードが契約に足す。
