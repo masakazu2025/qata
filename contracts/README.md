@@ -31,8 +31,6 @@ contracts/
 
 * `contracts/` が変わったときは、すべてのアプリの CI を回す
 
-* qata-agent には、モノレポにする前の写し（`apps/agent/contracts/`）が残っている。直接読むように直すまでは、写しの仕組みのまま使う
-
 ## 変え方
 
 [README.md](../README.md) の「質問のしかた」に従う。
