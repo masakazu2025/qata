@@ -17,5 +17,8 @@ test-results/
 Thumbs.db
 Desktop.ini
 .DS_Store
-.vscode/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
 .idea/

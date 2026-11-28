@@ -1,0 +1,14 @@
+{
+  "typescript.tsdk": "node_modules/typescript/lib",
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  "editor.formatOnSave": true,
+  "editor.codeActionsOnSave": {
+    "source.fixAll.eslint": "explicit"
+  },
+  "files.readonly": {
+    "src/routeTree.gen.ts": true
+  },
+  "files.watcherExclude": {
+    "src/routeTree.gen.ts": true
+  }
+}
