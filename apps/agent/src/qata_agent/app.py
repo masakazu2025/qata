@@ -1,4 +1,4 @@
-"""qata-agent の HTTP の口。契約は contracts/qata-agent/openapi.yaml。"""
+"""qata-agent の HTTP の口。契約はルートの contracts/qata-agent/openapi.yaml。"""
 
 from __future__ import annotations
 

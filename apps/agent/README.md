@@ -56,18 +56,9 @@ uv run qata-agent --port 8123  # ポートを変える
 
 ## 契約
 
-受け渡しの形は、qata の `contracts/` を正とする。[contracts/](contracts/) はその写しで、手で直さない。写した版（qata のコミット）は [contracts.lock](contracts.lock) にある。
+受け渡しの形は、リポジトリのルートの [contracts/](../../contracts/) を正とする。写さずに直接読む（[contracts/README.md](../../contracts/README.md) の「受け取り方」）。理由は [0004 契約をルートの contracts/ から直接読む](docs/adr/0004-read-root-contracts.md)。
 
-写し直すときは、qata の新しいコミットの完全な SHA（40 桁）を指定して、PR で入れる。
-
-```
-uv run python scripts/contracts.py sync <qata のコミットの SHA>
-uv run python scripts/contracts.py check   # 写しが contracts.lock の版と同じか確かめる（CI でも回す）
-```
-
-`sync` は `contracts/` を消して写し直し、`contracts.lock` を書き換える。仕組みの理由は [0001 契約の写しの置き方と確かめ方](docs/adr/0001-contracts-copy.md)。
-
-アプリの口が契約とそろっているかは、テスト（[tests/test_contract.py](tests/test_contract.py)）で確かめる。
+アプリの口が契約とそろっているかは、テスト（[tests/test_contract.py](tests/test_contract.py)）で確かめる。テストはルートの `contracts/` を読むので、リポジトリ全体を checkout したうえで回す。
 
 ## 開発
 

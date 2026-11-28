@@ -6,6 +6,7 @@
 
 | 番号 | 判断 | 状態 |
 | --- | --- | --- |
-| [0001](0001-contracts-copy.md) | 契約の写しの置き方と確かめ方 | 決めた |
+| [0001](0001-contracts-copy.md) | 契約の写しの置き方と確かめ方 | 置き換えた（[0004](0004-read-root-contracts.md)） |
 | [0002](0002-error-codes.md) | エラーの `code` と HTTP のステータス | 決めた（仮） |
 | [0003](0003-loopback-only.md) | 同じ端末からだけ受ける | 決めた |
+| [0004](0004-read-root-contracts.md) | 契約をルートの `contracts/` から直接読む | 決めた |

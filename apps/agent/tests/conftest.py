@@ -9,7 +9,9 @@ import pytest
 from jsonschema import Draft202012Validator
 from PIL import Image
 
-CONTRACTS = Path(__file__).resolve().parent.parent / "contracts"
+# 契約は写さず、リポジトリのルートの contracts/ を直接読む（docs/adr/0004）
+# tests/ -> apps/agent/ -> apps/ -> ルート
+CONTRACTS = Path(__file__).resolve().parents[3] / "contracts"
 
 
 def png_bytes(width: int = 4, height: int = 3) -> bytes:

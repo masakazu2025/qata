@@ -1,4 +1,4 @@
-"""アプリの口が契約（contracts/qata-agent/openapi.yaml）とそろっているか。"""
+"""アプリの口が契約（ルートの contracts/qata-agent/openapi.yaml）とそろっているか。"""
 
 from __future__ import annotations
 
