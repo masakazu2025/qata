@@ -42,3 +42,7 @@ CI（GitHub Actions）は ubuntu-latest で `npm run check` と同じものを�
 画面の定義を作るプラグイン（TanStack Router）は、テストのときは動かさない。画面の定義（`src/routeTree.gen.ts`）は `dev` と `build` のときに作られる。
 
 VS Code で開くと、入れるとよい拡張機能（ESLint・Prettier・Tailwind CSS・Vitest・Playwright）が表示される。保存すると Prettier で整形され、ESLint で直せるものは直る。
+
+## ライセンス
+
+[Apache-2.0](LICENSE)
