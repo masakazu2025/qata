@@ -9,12 +9,16 @@ requires-python = ">=3.12"
 dependencies = [
     "alembic>=1.20.1",
     "fastapi>=0.165.0",
+    "httpx>=0.29.0",
     "jsonschema>=4.26.0",
     "mcp>=2.3.0",
     "pydantic>=2.14.4",
     "sqlalchemy>=2.1.9",
     "uvicorn>=0.54.0",
 ]
+
+[project.scripts]
+qata-server = "qata_server.__main__:main"
 
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
@@ -37,8 +41,9 @@ typeCheckingMode = "standard"
 
 [dependency-groups]
 dev = [
-    "httpx>=0.29.0",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
+    "pyyaml>=6.0.4",
     "ruff>=0.17.6",
+    "types-pyyaml>=6.0.12.20261122",
 ]

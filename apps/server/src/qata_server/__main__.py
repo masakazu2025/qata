@@ -1,0 +1,67 @@
+"""qata-server を起動する。
+
+uv run qata-server [--port 8100] [--agent-url http://127.0.0.1:8000]
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+
+import uvicorn
+
+from .agent import DEFAULT_AGENT_URL, AgentClient, normalize_agent_url
+from .app import create_app
+
+# 同じ端末からだけ受ける。ほかの端末から呼べる形は、認証と一緒に別の要件にする。
+HOST = "127.0.0.1"
+DEFAULT_PORT = 8100
+AGENT_URL_ENV = "QATA_AGENT_URL"
+
+
+def port(value: str) -> int:
+    n = int(value)
+    if not 1 <= n <= 65535:
+        raise argparse.ArgumentTypeError("ポートは 1〜65535")
+    return n
+
+
+def agent_url(value: str) -> str:
+    try:
+        return normalize_agent_url(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(str(exc)) from exc
+
+
+def parse_args(
+    argv: list[str] | None = None, environ: dict[str, str] | None = None
+) -> argparse.Namespace:
+    env = os.environ if environ is None else environ
+    parser = argparse.ArgumentParser(
+        prog="qata-server", description="qata-server を起動する"
+    )
+    parser.add_argument(
+        "--port",
+        type=port,
+        default=DEFAULT_PORT,
+        help=f"待ち受けるポート（既定は {DEFAULT_PORT}）",
+    )
+    parser.add_argument(
+        "--agent-url",
+        type=agent_url,
+        default=env.get(AGENT_URL_ENV, DEFAULT_AGENT_URL),
+        help=(
+            f"qata-agent の場所（既定は環境変数 {AGENT_URL_ENV}、"
+            f"なければ {DEFAULT_AGENT_URL}）"
+        ),
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> None:
+    args = parse_args(argv)
+    uvicorn.run(create_app(AgentClient(args.agent_url)), host=HOST, port=args.port)
+
+
+if __name__ == "__main__":
+    main()
