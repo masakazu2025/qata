@@ -21,7 +21,9 @@ paths:
                 type: string
                 contentMediaType: image/png
         default:
-          description: 撮れなかった
+          description: >-
+            撮れなかった。画面がロックされているときや、ログオフしているときも、黒い画像を返さず、
+            code が screenshot_failed のエラーにする。
           content:
             application/problem+json:
               schema:

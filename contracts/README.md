@@ -6,14 +6,17 @@
 contracts/
 ├── schemas/            アプリ共通のデータの形（JSON Schema）
 └── <アプリ>/
-    └── openapi.yaml    そのアプリの HTTP の口（OpenAPI 3.1）
+    ├── openapi.yaml    そのアプリの HTTP の口（OpenAPI 3.1）
+    └── mcp.md          そのアプリの MCP の口と道具（MCP の口を持つアプリだけ）
 ```
 
 ## 形式
 
 * HTTP の口は OpenAPI 3.1 で書く。データの形は JSON Schema（2020-12）で書き、OpenAPI から `$ref` で指す
 
-* エラーは、RFC 9457 の Problem Details に、qata のエラーコード（`code`）を足した形で返す（[schemas/problem.schema.json](schemas/problem.schema.json)）。どの `code` を返すかは各アプリの担当が仮に決め、PR の説明に一覧で書く
+* MCP の口は、つなぎ方・道具の名前・引数（JSON Schema）・結果の形を Markdown で書く。MCP の道具のエラーは、結果の `isError` を `true` にし、文字の一行目に `code` を書く
+
+* HTTP のエラーは、RFC 9457 の Problem Details に、qata のエラーコード（`code`）を足した形で返す（[schemas/problem.schema.json](schemas/problem.schema.json)）。どの `code` を返すかは各アプリの担当が仮に決め、PR の説明に一覧で書く
 
 ### アプリ共通の code
 
