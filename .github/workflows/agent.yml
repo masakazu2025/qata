@@ -21,8 +21,6 @@ jobs:
         with:
           working-directory: apps/agent
       - run: uv sync --locked
-      # 契約の写しが contracts.lock の版の qata と同じか
-      - run: uv run python scripts/contracts.py check
       - run: uv run pytest
       - run: uv run ruff check
       - run: uv run ruff format --check

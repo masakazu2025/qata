@@ -1,8 +1,9 @@
 # ローカルで動かすための bat と、動作確認のために置くもの
 /local/
 
-# Claude Code のローカル設定
+# Claude Code のローカル設定と、担当の作業場所（worktree）
 .claude/settings.local.json
+.claude/worktrees/
 
 # 環境変数
 .env
