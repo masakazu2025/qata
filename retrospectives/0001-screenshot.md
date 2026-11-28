@@ -18,7 +18,7 @@
 
 * 納品の質問は5つで、技術的な4つは qata（AI）が答え、製品の振る舞いの1つ（ロック中の扱い）だけ人が決めた
 
-* 依頼の issue（[qata-agent#2](https://github.com/masakazu2025/qata-agent/issues/2)）が、qata が受け入れる前に閉じられていた。PR（qata-agent#3）の本文に `Closes #2` があり、さらに納品の報告のあと（PR のマージの5分後）に手で閉じられていた。受け入れるかを決めるのは qata なので、issue を閉じるのは qata にするか、「納品済み」のラベルなどで受け入れ待ちを表すかを検討。各リポジトリの CLAUDE.md に、依頼の issue を閉じない・PR に `Closes` を書かないと書く案もある
+* 依頼の issue（qata-agent#2）が、qata が受け入れる前に閉じられていた。PR（qata-agent#3）の本文に `Closes #2` があり、さらに納品の報告のあと（PR のマージの5分後）に手で閉じられていた。受け入れるかを決めるのは qata なので、issue を閉じるのは qata にするか、「納品済み」のラベルなどで受け入れ待ちを表すかを検討。各リポジトリの CLAUDE.md に、依頼の issue を閉じない・PR に `Closes` を書かないと書く案もある
 
 ## 決めたこと
 
@@ -26,13 +26,17 @@
 
 * qata-agent・qata-server・qata-web を qata に入れ、一つのリポジトリ（モノレポ）にする。リポジトリを分けたことで、指示の二重書き・契約の写し・issue の閉じ方のずれ・受け入れのための clone など、受け渡しの手間が増えていた。アプリは `apps/` の下に置く。元の3つのリポジトリは、履歴を取り込んだあと削除してよい。細かいところは、移しながら一つずつ決める
 
-* 「依頼 issue のテンプレートに指示を入れる」「依頼の issue は受け入れたら qata が閉じる」は、モノレポにする前に決めた。モノレポにしたあと、当てはまるかを見直す
+* 納品は PR で出し、発注側が受け入れたときにマージする。PR に `Closes #N` を書けば、マージしたとき、つまり受け入れたときに依頼の issue が閉じるので、受け入れ前に閉じる件はこれで片づく
+
+* 元の3つのリポジトリの issue と PR は、[requirements/0001-screenshot/delivery.md](../requirements/0001-screenshot/delivery.md) に写してから消す
+
+* 「依頼 issue のテンプレートに指示を入れる」は、モノレポにする前に決めた。モノレポにしたあと、当てはまるかを見直す
 
 ## 記録
 
 ### qata-agent に渡した指示
 
-依頼の issue：[qata-agent#2](https://github.com/masakazu2025/qata-agent/issues/2)
+依頼の issue：qata-agent#2（元のリポジトリは消した。中身は [requirements/0001-screenshot/delivery.md](../requirements/0001-screenshot/delivery.md) にある）
 
 ```
 qata からの依頼 issue #2「0001 スクリーンショットを撮って返す」に取り組んでください。
