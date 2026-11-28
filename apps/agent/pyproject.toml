@@ -3,6 +3,8 @@ name = "qata-agent"
 version = "0.1.0"
 description = "Windows 上で操作を実行し、結果とスクリーンショットを返す"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.165.0",

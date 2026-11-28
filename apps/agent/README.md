@@ -31,3 +31,7 @@ uv run pyright
 CI（GitHub Actions）は windows-latest で、同じものを回す。
 
 VS Code で開くと、入れるとよい拡張機能（Python・Pylance・Ruff）が表示される。保存すると ruff で整形され、テストはテストの画面から回せる。実行とデバッグの画面に「テストをデバッグ」がある。
+
+## ライセンス
+
+[Apache-2.0](LICENSE)
