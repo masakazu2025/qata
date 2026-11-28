@@ -4,9 +4,11 @@ import pytest
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 
+from qata_agent import screenshot
 from qata_agent.app import create_app, is_loopback
 from qata_agent.problem import KINDS, Code
-from qata_agent.screenshot import ScreenshotError
+from qata_agent.screenshot import ScreenshotError, capture_png
+from qata_agent.session import ScreenState
 
 from .conftest import png_bytes
 
@@ -103,6 +105,14 @@ def test_docs_is_served():
     client = client_for()
     assert client.get("/docs").status_code == 200
     assert client.get("/openapi.json").status_code == 200
+
+
+def test_locked_screen_is_screenshot_failed(problem_validator, monkeypatch):
+    # 撮る処理まで通して、ロック中は黒い画像の 200 でなく screenshot_failed になる
+    monkeypatch.setattr(screenshot, "screen_state", lambda: ScreenState.LOCKED)
+    res = client_for(capture_png).get("/screenshot")
+    body = assert_problem(res, Code.SCREENSHOT_FAILED, problem_validator)
+    assert "ロック" in body["detail"]
 
 
 def test_every_code_has_distinct_status():

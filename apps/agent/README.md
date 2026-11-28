@@ -46,13 +46,26 @@ uv run qata-agent --port 8123  # ポートを変える
 
 | `code` | HTTP | どんなとき |
 | --- | --- | --- |
-| `screenshot_failed` | 503 | 画面を撮れなかった（デスクトップのないセッションで動いているなど） |
+| `screenshot_failed` | 503 | 画面を撮れなかった（画面がロックされている、ログオフしている、ユーザーの切り替えやリモートデスクトップの切断でこのセッションが画面に出ていない、デスクトップのないセッションで動いているなど）。どれかは `detail` で分かる |
 | `client_not_allowed` | 403 | 相手が同じ端末（ループバックのアドレス）でない |
 | `not_found` | 404 | ないパスを呼んだ |
 | `method_not_allowed` | 405 | `/screenshot` を `GET` 以外で呼んだ |
 | `internal_error` | 500 | 予期しないエラー |
 
-決めた理由は [0002 エラーの code と HTTP のステータス](docs/adr/0002-error-codes.md)。
+決めた理由は [0002 エラーの code と HTTP のステータス](docs/adr/0002-error-codes.md)。ロック中・ログオフ中の見分け方は [0005](docs/adr/0005-locked-screen.md)。
+
+### ロックした状態で確かめる
+
+1. `uv run qata-agent` で起動する
+2. 別の PowerShell で、次を打ってから 15 秒以内に Win+L でロックする
+
+   ```
+   Start-Sleep 15; curl.exe -s -i http://127.0.0.1:8000/screenshot -o $env:TEMP\locked.txt
+   ```
+
+3. 20 秒ほど待ってからサインインし直し、`Get-Content $env:TEMP\locked.txt` で中を見る。`503` と、`code` が `screenshot_failed`、`detail` に「ロックされている」が入っていればよい
+
+Win+L の代わりに、スタートのメニューの「ユーザーの切り替え」でも試せる。そのときの `detail` は「このセッションが画面に出ていない」になる。
 
 ## 契約
 
