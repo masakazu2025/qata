@@ -1,0 +1,4 @@
+# qata の contracts/ を写した版。
+# scripts/contracts.py sync が書く。手で直さない。
+repository = "masakazu2025/qata"
+commit = "0af59ce98bfdb77f43f310842a48e3d9e0b7c561"
