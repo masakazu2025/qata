@@ -1,0 +1,15 @@
+{
+  // アプリごとの .vscode の設定を効かせるため、フォルダを分けて開く
+  "folders": [
+    { "name": "qata", "path": "." },
+    { "name": "agent", "path": "apps/agent" },
+    { "name": "server", "path": "apps/server" },
+    { "name": "web", "path": "apps/web" }
+  ],
+  "settings": {
+    // ルートからはアプリのフォルダを隠し、アプリのフォルダの方で開く
+    "files.exclude": {
+      "apps": true
+    }
+  }
+}

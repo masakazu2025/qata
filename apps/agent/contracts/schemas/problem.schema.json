@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/masakazu2025/qata/contracts/schemas/problem.schema.json",
+  "title": "Problem",
+  "description": "エラーの形。RFC 9457 の Problem Details に、qata のエラーコード（code）を足したもの。アプリ共通。",
+  "type": "object",
+  "required": ["type", "title", "status", "code"],
+  "properties": {
+    "type": {
+      "type": "string",
+      "format": "uri-reference",
+      "description": "エラーの種類を指す URI。決めていないときは about:blank"
+    },
+    "title": {
+      "type": "string",
+      "description": "エラーの種類の短い説明。同じ code なら同じ文"
+    },
+    "status": {
+      "type": "integer",
+      "minimum": 400,
+      "maximum": 599,
+      "description": "HTTP のステータス"
+    },
+    "detail": {
+      "type": "string",
+      "description": "この回のエラーについての説明"
+    },
+    "code": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "qata のエラーコード。一覧は各アプリが納品のときに報告する"
+    }
+  }
+}

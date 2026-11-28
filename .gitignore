@@ -1,2 +1,39 @@
-# ローカルで動かすための bat と、動作確認のために取ってきたアプリ
+# ローカルで動かすための bat と、動作確認のために置くもの
 /local/
+
+# Claude Code のローカル設定
+.claude/settings.local.json
+
+# 環境変数
+.env
+.env.*
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Node
+node_modules/
+coverage/
+*.log
+playwright-report/
+test-results/
+
+# OS・エディタ（.vscode は、決めて置くものだけ入れる）
+Thumbs.db
+Desktop.ini
+.DS_Store
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+!.vscode/launch.json
+.idea/
