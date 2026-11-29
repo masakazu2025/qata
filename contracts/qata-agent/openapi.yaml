@@ -11,7 +11,9 @@ paths:
     get:
       operationId: getScreenshot
       summary: スクリーンショットを撮って返す
-      description: その端末の全モニターを一枚に撮ったスクリーンショットを、PNG で返す。
+      description: >-
+        その端末の全モニターを一枚に撮ったスクリーンショットを、PNG で返す。
+        応答の本文は圧縮しない（Content-Encoding を付けない）。
       responses:
         "200":
           description: 撮れた
@@ -23,7 +25,8 @@ paths:
         default:
           description: >-
             撮れなかった。画面がロックされているときや、ログオフしているときも、黒い画像を返さず、
-            code が screenshot_failed のエラーにする。
+            code が screenshot_failed のエラーにする。撮る処理が qata-agent の待つ時間の上限までに
+            終わらないときも、screenshot_failed にする。
           content:
             application/problem+json:
               schema:
