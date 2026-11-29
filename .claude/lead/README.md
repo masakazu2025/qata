@@ -5,7 +5,8 @@
 | ファイル | 中身 |
 | --- | --- |
 | この README | リードが書くもの・一回りの流れ・文脈に持ち込む量・レビューとマージ・育ったときの置き方 |
-| [unattended.md](unattended.md) | 人がいない間も止めずに進める。止めるものと積むもの、人の判断の issue、回し続ける仕組み |
+| [unattended.md](unattended.md) | 人がいない間も止めずに進める。人の判断の issue、受け入れ条件の確かめ、回し続ける仕組み（autopilot）とスリープ |
+| [autopilot-prompt.md](autopilot-prompt.md) | autopilot が仕事のセッションに頼むことの型 |
 | [sessions.md](sessions.md) | 窓口のセッションと仕事のセッションの分け方、worktree |
 | [task-session.md](task-session.md) | 仕事のセッションとして動くときの決まり（起動のときに足される） |
 | [rules-upkeep.md](rules-upkeep.md) | 決まりをどこに置くか、上限、持ち主、決まりのレビュアーを呼ぶとき |
