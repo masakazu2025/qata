@@ -25,32 +25,54 @@ MAX_PROBLEM_BYTES = 64 * 1024
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
+def redact_url(url: str) -> str:
+    """文に入れる URL から秘密を除く（docs/design/startup.md の「URL の伏せ方」）。
+
+    ? か # から後ろを外し、残りに @ があれば、方式の後ろから最後の @ までを *** にする。
+    URL として読めない文字でも、文字のまま伏せる。
+    """
+    for mark in "?#":
+        url = url.split(mark, 1)[0]
+    if "@" not in url:
+        return url
+    scheme, sep, rest = url.partition("://")
+    if not sep:
+        scheme, rest = "", url
+    return f"{scheme}{sep}***{rest[rest.rindex('@') :]}"
+
+
 def normalize_agent_url(url: str) -> str:
-    """qata-agent の場所を確かめ、末尾の / を除いて返す。使えなければ ValueError。"""
+    """qata-agent の場所を確かめ、末尾の / を除いて返す。使えなければ ValueError。
+
+    エラーの文の URL は、確かめの順番によらず redact_url で伏せる。
+    """
     url = url.strip()
+    shown = redact_url(url)
     try:
         parts = urlsplit(url)
         port = parts.port
-    except ValueError as exc:
-        raise ValueError(f"qata-agent の場所を URL として読めない：{url}") from exc
+    except ValueError:
+        # 元の例外の文には URL が入りうるので、つながない
+        raise ValueError(f"qata-agent の場所を URL として読めない：{shown}") from None
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError(
-            f"qata-agent の場所は http:// か https:// で始まる URL にする：{url}"
+            f"qata-agent の場所は http:// か https:// で始まる URL にする：{shown}"
         )
-    # 説明の文に出さないよう、ユーザー名やパスワードの付いた URL は受け付けない。
-    # エラーの文にも URL を入れない
+    # 説明の文に出さないよう、ユーザー名やパスワードの付いた URL は受け付けない
     if parts.username is not None or parts.password is not None:
-        raise ValueError("qata-agent の場所に、ユーザー名やパスワード（…@）は付けない")
+        raise ValueError(
+            f"qata-agent の場所に、ユーザー名やパスワード（…@）は付けない：{shown}"
+        )
     if port is not None and not 1 <= port <= 65535:
-        raise ValueError(f"qata-agent の場所のポートは 1〜65535 にする：{url}")
+        raise ValueError(f"qata-agent の場所のポートは 1〜65535 にする：{shown}")
     if parts.query or parts.fragment:
-        raise ValueError(f"qata-agent の場所に ? や # は付けない：{url}")
+        raise ValueError(f"qata-agent の場所に ? や # は付けない：{shown}")
     if any(c.isspace() for c in url):
-        raise ValueError(f"qata-agent の場所に空白は入れない：{url}")
+        raise ValueError(f"qata-agent の場所に空白は入れない：{shown}")
     try:
         httpx.URL(url)
-    except httpx.InvalidURL as exc:
-        raise ValueError(f"qata-agent の場所を URL として読めない：{url}") from exc
+    except httpx.InvalidURL:
+        raise ValueError(f"qata-agent の場所を URL として読めない：{shown}") from None
     return url.rstrip("/")
 
 
@@ -88,7 +110,7 @@ class AgentClient:
         self._transport = transport
 
     def _fail(self, code: Code, what: str) -> ToolFailure:
-        return ToolFailure(code, f"qata-agent（{self.base_url}）{what}")
+        return ToolFailure(code, f"qata-agent（{redact_url(self.base_url)}）{what}")
 
     async def get_screenshot(self) -> bytes:
         url = f"{self.base_url}/screenshot"
@@ -103,11 +125,21 @@ class AgentClient:
                     follow_redirects=False,
                 ) as client:
                     async with client.stream(
-                        "GET", url, headers={"Accept": "image/png"}
+                        "GET",
+                        url,
+                        # 圧縮を受けない（docs/adr/0007）
+                        headers={"Accept": "image/png", "Accept-Encoding": "identity"},
                     ) as response:
                         status = response.status_code
                         headers = response.headers
-                        if status == 200:
+                        encoding = headers.get("content-encoding", "").strip()
+                        if encoding.lower() not in ("", "identity"):
+                            # 圧縮した本文は読まず、展開もしない
+                            body = b""
+                        elif 200 < status < 300:
+                            # 200 のほかの 2xx は、本文を見ない
+                            body = b""
+                        elif status == 200:
                             body = await _read_limited(response, self.max_png_bytes)
                         else:
                             try:
@@ -147,13 +179,25 @@ class AgentClient:
                 Code.AGENT_ERROR, f"の応答を読めない（{type(exc).__name__}）"
             ) from exc
 
+        if encoding.lower() not in ("", "identity"):
+            logger.warning("qata-agent の応答が圧縮されている：%s", encoding)
+            raise self._fail(
+                Code.AGENT_ERROR,
+                f"の応答が圧縮されている（Content-Encoding {encoding}）",
+            )
         if status == 200:
             return self._png(headers, body)
+        if 200 < status < 300:
+            logger.warning("qata-agent が思っていない応答を返した：HTTP %s", status)
+            raise self._fail(
+                Code.AGENT_ERROR, f"が思っていない応答を返した（HTTP {status}）"
+            )
         raise self._failure(status, body)
 
     def _png(self, headers: httpx.Headers, body: bytes) -> bytes:
         media_type = headers.get("content-type", "").split(";")[0].strip()
-        if media_type != "image/png" or not body.startswith(PNG_SIGNATURE):
+        # 型の名前は、大文字・小文字を区別しない
+        if media_type.lower() != "image/png" or not body.startswith(PNG_SIGNATURE):
             logger.warning("qata-agent の応答が PNG でない：%s", media_type)
             raise self._fail(
                 Code.AGENT_ERROR,

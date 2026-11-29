@@ -12,3 +12,4 @@
 | [0004](0004-loopback-only.md) | 同じ端末からだけ受ける | 決めた |
 | [0005](0005-agent-response-limit.md) | qata-agent の応答を読む大きさの上限 | 決めた（仮） |
 | [0006](0006-design-ids-in-tests.md) | 設計の図や表の番号を、テストから指す形 | 決めた |
+| [0007](0007-agent-response-not-compressed.md) | qata-agent の応答の圧縮を受けない | 決めた（仮） |

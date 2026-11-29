@@ -1,13 +1,19 @@
-"""qata-server の HTTP の口。いまは MCP の口（/mcp）だけを置く。"""
+"""qata-server の HTTP の口。いまは MCP の口（/mcp）だけを置く。
+
+/mcp の中は MCP の決まりに従う。/mcp のほかの 404・405 は、アプリ共通の code
+（contracts/README.md）を Problem Details で返す（docs/design/mcp-endpoint.md）。
+"""
 
 from __future__ import annotations
 
 import ipaddress
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Mapping
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
-from starlette.responses import JSONResponse
+from fastapi import FastAPI, Request
+from fastapi.exception_handlers import http_exception_handler
+from starlette.exceptions import HTTPException
+from starlette.responses import JSONResponse, Response
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
@@ -60,6 +66,35 @@ class LoopbackOnly:
             await response(scope, receive, send)
 
 
+# アプリ共通の code（contracts/README.md）。同じ code なら同じ title にする
+COMMON_PROBLEMS = {
+    404: ("not_found", "Not Found"),
+    405: ("method_not_allowed", "Method Not Allowed"),
+}
+
+
+def problem_response(
+    status: int, code: str, title: str, headers: Mapping[str, str] | None = None
+) -> JSONResponse:
+    # 呼ばれた道に秘密が入りうるので、detail は付けない
+    return JSONResponse(
+        {"type": "about:blank", "title": title, "status": status, "code": code},
+        status_code=status,
+        media_type="application/problem+json",
+        headers=headers,
+    )
+
+
+async def common_http_problem(request: Request, exc: Exception) -> Response:
+    """FastAPI の 404・405 を、アプリ共通の code の Problem に置き換える。"""
+    assert isinstance(exc, HTTPException)
+    if exc.status_code not in COMMON_PROBLEMS:
+        # ほかの HTTP のエラーは、まだ決めていないので FastAPI の既定のまま
+        return await http_exception_handler(request, exc)
+    code, title = COMMON_PROBLEMS[exc.status_code]
+    return problem_response(exc.status_code, code, title, exc.headers)
+
+
 def create_app(source: ScreenshotSource | None = None) -> FastAPI:
     server = create_mcp_server(source if source is not None else AgentClient())
     # 道具は一回呼んで一回返すだけなので、セッションを持たず、JSON で返す
@@ -78,6 +113,13 @@ def create_app(source: ScreenshotSource | None = None) -> FastAPI:
         version=__version__,
         description="テストケースの検証・登録、実行の指揮、結果の保存。",
         lifespan=lifespan,
+        # 説明の画面は置かない。HTTP の口（web とのやり取り）を足すときに決め直す
+        docs_url=None,
+        redoc_url=None,
+        openapi_url=None,
+        # /mcp/ を /mcp に転送しない。ない道として 404 にする
+        redirect_slashes=False,
+        exception_handlers={HTTPException: common_http_problem},
     )
     app.router.routes.extend(mcp_app.routes)
     app.add_middleware(LoopbackOnly)
