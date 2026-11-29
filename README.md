@@ -81,13 +81,11 @@ Windows のデスクトップアプリ（業務端末）に対して、日本語
 | [notes/](notes/) | 進め方を整理したときのメモ |
 | [retrospectives/](retrospectives/) | 要件を一つ回すたびの振り返り |
 | [apps/](apps/) | アプリ。アプリごとに一フォルダで、それぞれに担当がいる |
-| [.claude/](.claude/) | Claude Code の担当（agents：作業者とレビュアー）・ルール（rules）・スキル（skills）・フック（hooks） |
+| [.claude/](.claude/) | Claude Code の担当（agents：作業者とレビュアー）・スキル（skills）・フック（hooks）・リードの決まり（lead）・仕事のセッションを立てるスクリプト（scripts） |
 | qata.code-workspace | VS Code で、ルートとアプリのフォルダをまとめて開く |
 | local/ | ローカルで動かすための bat と、動作確認のために置くもの。gitignore して置かない |
 
 ### 決まっていないこと
-
-* スキルなどをどうするか
 
 * 要件の issue と PR のテンプレート。振り返りながら作る
 

@@ -1,0 +1,40 @@
+name: lead-rules
+
+# 決まりそのものの手入れを、機械で気づけるようにする（.claude/lead/rules-upkeep.md）。
+# 決まりと設計の図や表の行数の上限と、要件を閉じる PR の振り返り。
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+
+jobs:
+  rule-size:
+    # 決まりのファイルと設計の図や表が、行数の上限の内にあるか
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node .github/scripts/check-rule-size.mjs
+
+  retrospective:
+    # 要件の issue を閉じる PR に、振り返りと「決まりの見直し」の節があるか
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          CHANGED="$(git diff --name-only "origin/${BASE_REF}...HEAD")"
+          export CHANGED
+          node .github/scripts/check-retrospective.mjs
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          BASE_REF: ${{ github.base_ref }}
