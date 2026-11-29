@@ -61,7 +61,7 @@ sequenceDiagram
 | AGT-COMB-15 | 2xx 以外 | 64 KB を超える | 見ない（`screenshot_failed` でも） | `agent_error`「がエラーを返した（HTTP 〈ステータス〉）」。本文を読まない |
 | AGT-COMB-16 | 3xx（転送） | 64 KB まで | どれでも | 付いていかない。AGT-COMB-08〜14 のどれか（ふつうは `agent_error`「がエラーを返した（HTTP 302）」） |
 | AGT-COMB-17 | 200 以外の 2xx（`201`・`204` など） | 読まない | 見ない（Problem でも） | `agent_error`「が思っていない応答を返した（HTTP 〈ステータス〉）」。本文を読まない |
-| AGT-COMB-18 | どれでも | 読まない | `Content-Encoding` があり、`identity` でない（`gzip` など。大文字・小文字は区別しない） | `agent_error`「の応答が圧縮されている（Content-Encoding 〈値〉）」。本文を読まず、展開しない（契約では qata-agent は圧縮しない） |
+| AGT-COMB-18 | どれでも | 読まない | `Content-Encoding` があり、`identity` でない（`gzip` など。大文字・小文字は区別しない） | `agent_error`「の応答が圧縮されている（Content-Encoding 〈値〉）」。〈値〉は先頭の 40 文字までで、長ければ後ろに `…` を付ける（ログも同じ）。本文を読まず、展開しない（契約では qata-agent は圧縮しない） |
 
 ## つなぐ・読むときの失敗
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -22,23 +23,32 @@ CONNECT_TIMEOUT = 5.0
 MAX_PNG_BYTES = 64 * 1024 * 1024
 MAX_PROBLEM_BYTES = 64 * 1024
 
+# 文に書く Content-Encoding の値の長さの上限（文字）
+MAX_ENCODING_CHARS = 40
+
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
+
+
+# 方式として認めるのは、先頭のこの形だけ（RFC 3986 の scheme の文字）
+_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
 
 
 def redact_url(url: str) -> str:
     """文に入れる URL から秘密を除く（docs/design/startup.md の「URL の伏せ方」）。
 
-    ? か # から後ろを外し、残りに @ があれば、方式の後ろから最後の @ までを *** にする。
-    URL として読めない文字でも、文字のまま伏せる。
+    秘密の中に ?・#・://・/・@ が入っていても漏らさないよう、URL として読まずに、
+    文字の位置だけで伏せる。どの入力でも例外を投げない。
     """
+    scheme = _SCHEME.match(url)
+    head = scheme.group(0) if scheme else ""
+    rest = url[len(head) :]
+    # ? や # を外す前に、最後の @ までを伏せる（? や # が秘密の中にあってもよいように）
+    at = rest.rfind("@")
+    if at >= 0:
+        rest = "***" + rest[at:]
     for mark in "?#":
-        url = url.split(mark, 1)[0]
-    if "@" not in url:
-        return url
-    scheme, sep, rest = url.partition("://")
-    if not sep:
-        scheme, rest = "", url
-    return f"{scheme}{sep}***{rest[rest.rindex('@') :]}"
+        rest = rest.split(mark, 1)[0]
+    return head + rest
 
 
 def normalize_agent_url(url: str) -> str:
@@ -48,6 +58,13 @@ def normalize_agent_url(url: str) -> str:
     """
     url = url.strip()
     shown = redact_url(url)
+    # 説明の文に出さないよう、ユーザー名やパスワードの付いた URL は受け付けない。
+    # 秘密に # や ? が入ると URL として読んだときに区切りを取りちがえるので、
+    # 読む前に、@ があるだけで断る（道の @ も断る。startup.md の BOOT-RANGE-07）
+    if "@" in url:
+        raise ValueError(
+            f"qata-agent の場所に、ユーザー名やパスワード（…@）は付けない：{shown}"
+        )
     try:
         parts = urlsplit(url)
         port = parts.port
@@ -57,11 +74,6 @@ def normalize_agent_url(url: str) -> str:
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError(
             f"qata-agent の場所は http:// か https:// で始まる URL にする：{shown}"
-        )
-    # 説明の文に出さないよう、ユーザー名やパスワードの付いた URL は受け付けない
-    if parts.username is not None or parts.password is not None:
-        raise ValueError(
-            f"qata-agent の場所に、ユーザー名やパスワード（…@）は付けない：{shown}"
         )
     if port is not None and not 1 <= port <= 65535:
         raise ValueError(f"qata-agent の場所のポートは 1〜65535 にする：{shown}")
@@ -180,10 +192,14 @@ class AgentClient:
             ) from exc
 
         if encoding.lower() not in ("", "identity"):
-            logger.warning("qata-agent の応答が圧縮されている：%s", encoding)
+            # 相手の値なので、長さを決めて書く
+            shown_encoding = encoding[:MAX_ENCODING_CHARS]
+            if len(encoding) > MAX_ENCODING_CHARS:
+                shown_encoding += "…"
+            logger.warning("qata-agent の応答が圧縮されている：%s", shown_encoding)
             raise self._fail(
                 Code.AGENT_ERROR,
-                f"の応答が圧縮されている（Content-Encoding {encoding}）",
+                f"の応答が圧縮されている（Content-Encoding {shown_encoding}）",
             )
         if status == 200:
             return self._png(headers, body)

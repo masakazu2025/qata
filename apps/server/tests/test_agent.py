@@ -180,6 +180,18 @@ async def test_compressed_response_is_refused(status: int, encoding: str):
     )
 
 
+async def test_long_content_encoding_is_cut():
+    """AGT-COMB-18：Content-Encoding の値は、先頭の 40 文字までを書く。"""
+    value = "x" * 40 + "y" * 1000
+    response = httpx.Response(
+        200, headers={"content-encoding": value}, stream=Untouchable()
+    )
+    exc = await failure(answering(response))
+    assert exc.message == (
+        f"{PLACE}の応答が圧縮されている（Content-Encoding {'x' * 40}…）"
+    )
+
+
 @pytest.mark.parametrize("encoding", ["identity", "IDENTITY", ""])
 async def test_identity_encoding_is_accepted(encoding: str):
     """AGT-COMB-18、AGT-COMB-01：identity（圧縮なし）は受ける。"""
@@ -683,11 +695,27 @@ def test_normalize_agent_url_rejects_credentials_without_echoing(url: str):
         pytest.param("http://u:p@ss@h:8000", "http://***@h:8000", id="BOOT-MASK-05"),
         pytest.param("user:secret@h:8000", "***@h:8000", id="BOOT-MASK-06"),
         pytest.param("http://h/a@b", "http://***@b", id="BOOT-MASK-07"),
-        pytest.param("http://u:p@h/?q=a@b", "http://***@h/", id="BOOT-MASK-08"),
+        pytest.param("http://u:p@h/?q=a@b", "http://***@b", id="BOOT-MASK-08"),
         pytest.param(
             "http://127.0.0.1:8000", "http://127.0.0.1:8000", id="BOOT-MASK-09"
         ),
         pytest.param("http://[::1", "http://[::1", id="BOOT-MASK-10"),
+        pytest.param(
+            "http://user:pa#ss@127.0.0.1:8000",
+            "http://***@127.0.0.1:8000",
+            id="BOOT-MASK-11",
+        ),
+        pytest.param(
+            "http://user:pa?ss@127.0.0.1:8000",
+            "http://***@127.0.0.1:8000",
+            id="BOOT-MASK-12",
+        ),
+        pytest.param("u:pw@h:8000/a://b@c", "***@c", id="BOOT-MASK-13"),
+        pytest.param(
+            "http://us/er:p://w@h:8000", "http://***@h:8000", id="BOOT-MASK-14"
+        ),
+        pytest.param("user:pw@h/x://y", "***@h/x://y", id="BOOT-MASK-15"),
+        pytest.param("http://h:8000/?token=a#b", "http://h:8000/", id="BOOT-MASK-16"),
     ],
 )
 def test_redact_url(url: str, expected: str):
@@ -706,6 +734,11 @@ def test_redact_url(url: str, expected: str):
         pytest.param("http://h/?token=secret", id="BOOT-RANGE-08-secret"),
         pytest.param("http://h/#secret", id="BOOT-RANGE-08-fragment-secret"),
         pytest.param("http://user:secret@a b/", id="BOOT-RANGE-09-secret"),
+        pytest.param("http://user:pa#ss@127.0.0.1:8000", id="BOOT-MASK-11-reject"),
+        pytest.param("http://user:pa?ss@127.0.0.1:8000", id="BOOT-MASK-12-reject"),
+        pytest.param("user:pw@h:8000/a://b@c", id="BOOT-MASK-13-reject"),
+        pytest.param("http://us/er:pa://ss@h:8000", id="BOOT-MASK-14-reject"),
+        pytest.param("user:pw@h/x://y", id="BOOT-MASK-15-reject"),
     ],
 )
 def test_normalize_agent_url_never_echoes_secrets(url: str):
@@ -713,5 +746,29 @@ def test_normalize_agent_url_never_echoes_secrets(url: str):
     with pytest.raises(ValueError) as info:
         normalize_agent_url(url)
     message = str(info.value)
-    assert "secret" not in message
-    assert "user" not in message
+    for secret in ("secret", "user", "pa", "ss", "pw"):
+        assert secret not in message
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param("http://user:pa#ss@127.0.0.1:8000", id="BOOT-CAUSE-05-hash"),
+        pytest.param("http://user:pa?ss@127.0.0.1:8000", id="BOOT-CAUSE-05-query"),
+        pytest.param("user:pw@h/x://y", id="BOOT-CAUSE-05-no-scheme"),
+        pytest.param("http://h/a@b", id="BOOT-RANGE-06-at"),
+        pytest.param("http://user:secret@127.0.0.1:abc", id="BOOT-CAUSE-05"),
+    ],
+)
+def test_any_at_sign_is_rejected_as_credentials(url: str):
+    """BOOT-CAUSE-05、BOOT-RANGE-06、BOOT-RANGE-07：@ があれば、ほかの誤りより先に断る。
+
+    何が誤りか（ユーザー名やパスワードを付けた）が分かる文にする。
+    """
+    with pytest.raises(ValueError) as info:
+        normalize_agent_url(url)
+    message = str(info.value)
+    assert message.startswith(
+        "qata-agent の場所に、ユーザー名やパスワード（…@）は付けない"
+    )
+    assert "***@" in message
