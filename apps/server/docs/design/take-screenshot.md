@@ -75,7 +75,7 @@ MCP の SDK は、引数を `inputSchema` で確かめないので、道具の�
 | --- | --- | --- | --- | --- |
 | SHOT-CAUSE-01 | 道具に引数を渡した | 呼ばれたとき | `invalid_arguments`（SHOT-ARGS-03） | 引数は取らないことと、渡した引数の名前 |
 | SHOT-CAUSE-02 | ない道具の名前で呼んだ | 呼ばれたとき（`call_tool`） | 道具の結果でなく、MCP のプロトコルのエラー（`-32602`、`Unknown tool: <名前>`） | 道具の名前 |
-| SHOT-CAUSE-03 | qata-agent の呼び出しが失敗した | `AgentClient` | [agent-client.md](agent-client.md) の AGT-COMB・AGT-CAUSE で決まる `code`（`agent_unreachable`・`agent_timeout`・`screenshot_failed`・`agent_error`）と説明を、そのまま。説明の中の qata-agent の場所は伏せてある（[startup.md](startup.md) の「URL の伏せ方」） | 同表 |
+| SHOT-CAUSE-03 | qata-agent の呼び出しが失敗した | `AgentClient` | [agent-client.md](agent-client.md) の AGT-COMB・AGT-CAUSE で決まる `code`（`agent_unreachable`・`agent_timeout`・`screenshot_failed`・`agent_error`）と説明を、そのまま。説明の中の qata-agent の場所には秘密が入らない（起動のときに断る。[startup.md](startup.md) の BOOT-RANGE-07・08） | 同表 |
 | SHOT-CAUSE-04 | ほかのどれでもない例外 | どこでも | `internal_error`（SHOT-FORM-03） | なし（中の様子を漏らさない。様子はログに出す） |
 
 `code` の一覧は契約（contracts/qata-server/mcp.md の「エラーの code」）を正とし、`Code`（`src/qata_server/errors.py`）が契約の `code` をすべて持つ。決めた理由は [ADR 0002](../adr/0002-error-codes.md)。

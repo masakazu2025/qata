@@ -38,7 +38,7 @@ sequenceDiagram
 
 条件の組み合わせの表。
 
-応答を受けたあとの見分け。「本文」は、上限（AGT-RANGE-01・02）の内側で読めたかどうか。説明の文は、どれも「qata-agent（〈場所〉）」で始まる（`screenshot_failed` を除く）。〈場所〉は伏せた形（[startup.md](startup.md) の「URL の伏せ方」）で書く。
+応答を受けたあとの見分け。「本文」は、上限（AGT-RANGE-01・02）の内側で読めたかどうか。説明の文は、どれも「qata-agent（〈場所〉）」で始まる（`screenshot_failed` を除く）。〈場所〉は、起動のときに確かめた場所をそのまま書く（下の表のあとの注）。
 
 見る順番は、`Content-Encoding`（AGT-COMB-18）、HTTP のステータス、本文の大きさ、content-type・中身。
 
@@ -80,7 +80,7 @@ sequenceDiagram
 | AGT-CAUSE-09 | httpx のものでない例外 | どこでも | 受けずにそのまま投げる。道具は `internal_error`（[take-screenshot.md](take-screenshot.md) の SHOT-CAUSE-04） | なし |
 | AGT-CAUSE-10 | qata-agent が、断っても圧縮して返した（`Content-Encoding` が `identity` でない） | 応答を受けたとき | AGT-COMB-18。展開しないので、展開の失敗（`DecodingError`）も、少ないバイトで大きく展開される本文も受けない | 圧縮の方式 |
 
-説明の文の〈場所〉は、伏せた形で書く（[startup.md](startup.md) の「URL の伏せ方」）。起動のときにユーザー名・パスワード・`?`・`#` の付いた場所を断るので、ふつうは伏せるものがないが、呼ぶときにも伏せる。ログには場所を出さず、例外の種類と文（`repr`）を出す。httpx の例外の文には、場所の URL が入らない。
+説明の文の〈場所〉は、そのまま書く。起動のときにユーザー名・パスワード（`@`）・`?`・`#` のある場所を断る（[startup.md](startup.md) の BOOT-RANGE-07・08）ので、秘密は入らない。ログには場所を出さず、例外の種類と文（`repr`）を出す。httpx の例外の文には、場所の URL が入らない。
 
 AGT-CAUSE-02・04〜08・10 と AGT-COMB-04〜07・13〜18 は、要件にも契約にもなく、作り方（httpx で呼ぶ、待つ時間と大きさに上限を置く、転送に付いていかない、圧縮を断る）を選んだことで生まれた原因。
 

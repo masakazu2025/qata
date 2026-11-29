@@ -29,62 +29,54 @@ MAX_ENCODING_CHARS = 40
 PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 
 
-# 方式として認めるのは、先頭のこの形だけ（RFC 3986 の scheme の文字）
-_SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*://")
-
-
-def redact_url(url: str) -> str:
-    """文に入れる URL から秘密を除く（docs/design/startup.md の「URL の伏せ方」）。
-
-    秘密の中に ?・#・://・/・@ が入っていても漏らさないよう、URL として読まずに、
-    文字の位置だけで伏せる。どの入力でも例外を投げない。
-    """
-    scheme = _SCHEME.match(url)
-    head = scheme.group(0) if scheme else ""
-    rest = url[len(head) :]
-    # ? や # を外す前に、最後の @ までを伏せる（? や # が秘密の中にあってもよいように）
-    at = rest.rfind("@")
-    if at >= 0:
-        rest = "***" + rest[at:]
-    for mark in "?#":
-        rest = rest.split(mark, 1)[0]
-    return head + rest
-
-
 def normalize_agent_url(url: str) -> str:
     """qata-agent の場所を確かめ、末尾の / を除いて返す。使えなければ ValueError。
 
-    エラーの文の URL は、確かめの順番によらず redact_url で伏せる。
+    エラーの文には、入れた URL を一部も出さない。秘密がどこに入っていても漏らさないため
+    （docs/design/startup.md の「場所の誤りの文」）。
     """
     url = url.strip()
-    shown = redact_url(url)
-    # 説明の文に出さないよう、ユーザー名やパスワードの付いた URL は受け付けない。
-    # 秘密に # や ? が入ると URL として読んだときに区切りを取りちがえるので、
-    # 読む前に、@ があるだけで断る（道の @ も断る。startup.md の BOOT-RANGE-07）
-    if "@" in url:
+    # 秘密の区切りは、URL として読む前に、文字にあるかどうかだけで見る。
+    # 秘密に # や ? が入ると、読んだときに区切りを取りちがえるため
+    has_at = "@" in url
+    has_query = "?" in url or "#" in url
+    if has_at and has_query:
         raise ValueError(
-            f"qata-agent の場所に、ユーザー名やパスワード（…@）は付けない：{shown}"
+            "qata-agent の場所に、ユーザー名やパスワード（…@）や、? や # は付けない"
         )
+    if has_at:
+        raise ValueError("qata-agent の場所に、ユーザー名やパスワード（…@）は付けない")
+    if has_query:
+        raise ValueError("qata-agent の場所に ? や # は付けない")
+    unreadable = (
+        "qata-agent の場所を URL として読めない（ポートは数字、IPv6 は [ ] で囲む）"
+    )
+    port_out_of_range = "qata-agent の場所のポートは 1〜65535 にする"
     try:
         parts = urlsplit(url)
-        port = parts.port
     except ValueError:
         # 元の例外の文には URL が入りうるので、つながない
-        raise ValueError(f"qata-agent の場所を URL として読めない：{shown}") from None
-    if parts.scheme not in ("http", "https") or not parts.hostname:
+        raise ValueError(unreadable) from None
+    try:
+        port = parts.port
+    except ValueError:
+        # urlsplit は 65535 を超える数字も読めないとするので、数字なら範囲の外と書く
+        if re.search(r":[0-9]+$", parts.netloc):
+            raise ValueError(port_out_of_range) from None
+        raise ValueError(unreadable) from None
+    if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
         raise ValueError(
-            f"qata-agent の場所は http:// か https:// で始まる URL にする：{shown}"
+            "qata-agent の場所は、http:// か https:// で始まり、"
+            "名前（ホスト）のある URL にする"
         )
     if port is not None and not 1 <= port <= 65535:
-        raise ValueError(f"qata-agent の場所のポートは 1〜65535 にする：{shown}")
-    if parts.query or parts.fragment:
-        raise ValueError(f"qata-agent の場所に ? や # は付けない：{shown}")
+        raise ValueError(port_out_of_range)
     if any(c.isspace() for c in url):
-        raise ValueError(f"qata-agent の場所に空白は入れない：{shown}")
+        raise ValueError("qata-agent の場所に空白は入れない")
     try:
         httpx.URL(url)
     except httpx.InvalidURL:
-        raise ValueError(f"qata-agent の場所を URL として読めない：{shown}") from None
+        raise ValueError(unreadable) from None
     return url.rstrip("/")
 
 
@@ -122,7 +114,7 @@ class AgentClient:
         self._transport = transport
 
     def _fail(self, code: Code, what: str) -> ToolFailure:
-        return ToolFailure(code, f"qata-agent（{redact_url(self.base_url)}）{what}")
+        return ToolFailure(code, f"qata-agent（{self.base_url}）{what}")
 
     async def get_screenshot(self) -> bytes:
         url = f"{self.base_url}/screenshot"

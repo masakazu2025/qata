@@ -14,7 +14,7 @@ import httpx
 import pytest
 
 from qata_server import agent
-from qata_server.agent import AgentClient, normalize_agent_url, redact_url
+from qata_server.agent import AgentClient, normalize_agent_url
 from qata_server.errors import Code, ToolFailure
 
 from .conftest import fake_agent, png_bytes, png_response, problem, problem_response
@@ -475,12 +475,11 @@ async def test_unreadable_response_names_the_kind():
 async def test_invalid_url_at_call_is_agent_error():
     """AGT-CAUSE-07：呼ぶときに場所が URL として使えなければ agent_error。"""
     client = AgentClient()
-    client.base_url = "http://user:secret@127.0.0.1:abc?token=secret"
+    client.base_url = "http://127.0.0.1:abc"
     exc = await failure(client)
     assert exc.code == Code.AGENT_ERROR
     assert exc.message == (
-        "qata-agent（http://***@127.0.0.1:abc）"
-        "の場所を URL として使えない（InvalidURL）"
+        "qata-agent（http://127.0.0.1:abc）の場所を URL として使えない（InvalidURL）"
     )
 
 
@@ -649,126 +648,72 @@ def test_normalize_agent_url(url: str, expected: str):
         pytest.param("http://h/?a=1", id="BOOT-RANGE-08-query"),
         pytest.param("http://h/#x", id="BOOT-RANGE-08-fragment"),
         pytest.param("http://a b/", id="BOOT-RANGE-09"),
+        pytest.param("http://h/a@b", id="BOOT-RANGE-06-at"),
+        pytest.param("http://user:secret@h", id="BOOT-RANGE-07"),
+        pytest.param("http://user@h", id="BOOT-RANGE-07-user"),
     ],
 )
 def test_normalize_agent_url_rejects(url: str):
-    """BOOT-RANGE-03、BOOT-RANGE-04、BOOT-RANGE-05、BOOT-RANGE-08、BOOT-RANGE-09：受け付けない場所。"""
+    """BOOT-RANGE-03、BOOT-RANGE-04、BOOT-RANGE-05、BOOT-RANGE-06、BOOT-RANGE-07、BOOT-RANGE-08、BOOT-RANGE-09：受け付けない場所。"""
     with pytest.raises(ValueError):
         normalize_agent_url(url)
 
 
-@pytest.mark.parametrize(
-    "url",
-    [
-        pytest.param("http://user:secret@127.0.0.1:8000", id="BOOT-RANGE-07"),
-        pytest.param("http://user@127.0.0.1:8000", id="BOOT-RANGE-07-user"),
-    ],
+Q = "qata-agent の場所に ? や # は付けない"
+AT = "qata-agent の場所に、ユーザー名やパスワード（…@）は付けない"
+BOTH = "qata-agent の場所に、ユーザー名やパスワード（…@）や、? や # は付けない"
+UNREADABLE = (
+    "qata-agent の場所を URL として読めない（ポートは数字、IPv6 は [ ] で囲む）"
 )
-def test_normalize_agent_url_rejects_credentials_without_echoing(url: str):
-    """BOOT-RANGE-07、BOOT-CAUSE-05：ユーザー名・パスワードは、文に出さずに断る。"""
-    with pytest.raises(ValueError) as info:
-        normalize_agent_url(url)
-    assert "secret" not in str(info.value)
-    assert "user" not in str(info.value)
-    assert "http://***@127.0.0.1:8000" in str(info.value)
+SCHEME = (
+    "qata-agent の場所は、http:// か https:// で始まり、名前（ホスト）のある URL にする"
+)
+PORT = "qata-agent の場所のポートは 1〜65535 にする"
+SPACE = "qata-agent の場所に空白は入れない"
 
 
 @pytest.mark.parametrize(
     ("url", "expected"),
     [
+        pytest.param("http://h/?token=secret", Q, id="BOOT-MSG-01"),
+        pytest.param("http://h/#secret", Q, id="BOOT-MSG-01-fragment"),
+        pytest.param("http://h:abc/?token=secret", Q, id="BOOT-MSG-01-port"),
+        pytest.param("http://user:secret@127.0.0.1:8000", AT, id="BOOT-MSG-02"),
+        pytest.param("http://user@127.0.0.1:8000", AT, id="BOOT-MSG-02-user"),
+        pytest.param("http://h/a@b", AT, id="BOOT-MSG-02-path"),
+        pytest.param("user:pw@h/x://y", AT, id="BOOT-MSG-02-no-scheme"),
+        pytest.param("u:pw@h:8000/a://b@c", AT, id="BOOT-MSG-02-later-scheme"),
+        pytest.param("user://secret@h:8000", AT, id="BOOT-MSG-02-slashes"),
+        pytest.param("http://us/er:p://w@h:8000", AT, id="BOOT-MSG-02-slash"),
+        pytest.param("http://user:secret@127.0.0.1:abc", AT, id="BOOT-MSG-02-port"),
+        pytest.param("ftp://user:secret@127.0.0.1", AT, id="BOOT-MSG-02-scheme"),
+        pytest.param("http://user:secret@", AT, id="BOOT-MSG-02-no-host"),
+        pytest.param("http://u:p@ss@h:8000", AT, id="BOOT-MSG-02-at-in-password"),
+        pytest.param("http://user:pa#ss@127.0.0.1:8000", BOTH, id="BOOT-MSG-03"),
+        pytest.param("http://user:pa?ss@127.0.0.1:8000", BOTH, id="BOOT-MSG-03-query"),
         pytest.param(
-            "http://user:secret@127.0.0.1:abc",
-            "http://***@127.0.0.1:abc",
-            id="BOOT-MASK-01",
+            "http://127.0.0.1:8000/?token=abc@SECRETTAIL", BOTH, id="BOOT-MSG-03-tail"
         ),
         pytest.param(
-            "http://user@127.0.0.1:8000", "http://***@127.0.0.1:8000", id="BOOT-MASK-02"
+            "http://127.0.0.1:8000/#k=v@SECRETTAIL", BOTH, id="BOOT-MSG-03-hash-tail"
         ),
-        pytest.param(
-            "http://127.0.0.1:8000/?token=secret",
-            "http://127.0.0.1:8000/",
-            id="BOOT-MASK-03",
-        ),
-        pytest.param(
-            "http://127.0.0.1:8000/#secret", "http://127.0.0.1:8000/", id="BOOT-MASK-04"
-        ),
-        pytest.param("http://u:p@ss@h:8000", "http://***@h:8000", id="BOOT-MASK-05"),
-        pytest.param("user:secret@h:8000", "***@h:8000", id="BOOT-MASK-06"),
-        pytest.param("http://h/a@b", "http://***@b", id="BOOT-MASK-07"),
-        pytest.param("http://u:p@h/?q=a@b", "http://***@b", id="BOOT-MASK-08"),
-        pytest.param(
-            "http://127.0.0.1:8000", "http://127.0.0.1:8000", id="BOOT-MASK-09"
-        ),
-        pytest.param("http://[::1", "http://[::1", id="BOOT-MASK-10"),
-        pytest.param(
-            "http://user:pa#ss@127.0.0.1:8000",
-            "http://***@127.0.0.1:8000",
-            id="BOOT-MASK-11",
-        ),
-        pytest.param(
-            "http://user:pa?ss@127.0.0.1:8000",
-            "http://***@127.0.0.1:8000",
-            id="BOOT-MASK-12",
-        ),
-        pytest.param("u:pw@h:8000/a://b@c", "***@c", id="BOOT-MASK-13"),
-        pytest.param(
-            "http://us/er:p://w@h:8000", "http://***@h:8000", id="BOOT-MASK-14"
-        ),
-        pytest.param("user:pw@h/x://y", "***@h/x://y", id="BOOT-MASK-15"),
-        pytest.param("http://h:8000/?token=a#b", "http://h:8000/", id="BOOT-MASK-16"),
+        pytest.param("http://u:p@h/?q=a@b", BOTH, id="BOOT-MSG-03-both"),
+        pytest.param("http://127.0.0.1:abc", UNREADABLE, id="BOOT-MSG-04"),
+        pytest.param("http://[::1", UNREADABLE, id="BOOT-MSG-04-ipv6"),
+        pytest.param("ftp://127.0.0.1", SCHEME, id="BOOT-MSG-05"),
+        pytest.param("127.0.0.1:8000", SCHEME, id="BOOT-MSG-05-no-scheme"),
+        pytest.param("http://", SCHEME, id="BOOT-MSG-05-no-host"),
+        pytest.param("", SCHEME, id="BOOT-MSG-05-empty"),
+        pytest.param("http://127.0.0.1:0", PORT, id="BOOT-MSG-06"),
+        pytest.param("http://127.0.0.1:99999", PORT, id="BOOT-MSG-06-high"),
+        pytest.param("http://a b/", SPACE, id="BOOT-MSG-07"),
     ],
 )
-def test_redact_url(url: str, expected: str):
-    """BOOT-MASK（番号はパラメータの id）：URL の伏せ方。"""
-    assert redact_url(url) == expected
+def test_agent_url_error_message(url: str, expected: str):
+    """BOOT-MSG（番号はパラメータの id）、BOOT-CAUSE-05、BOOT-CAUSE-06
 
-
-@pytest.mark.parametrize(
-    "url",
-    [
-        pytest.param("ftp://user:secret@127.0.0.1", id="BOOT-RANGE-03-secret"),
-        pytest.param("http://user:secret@", id="BOOT-RANGE-04-secret"),
-        pytest.param("http://user:secret@[::1", id="BOOT-RANGE-04-broken-secret"),
-        pytest.param("http://user:secret@127.0.0.1:abc", id="BOOT-RANGE-05-secret"),
-        pytest.param("http://user:secret@127.0.0.1:0", id="BOOT-RANGE-05-range-secret"),
-        pytest.param("http://h/?token=secret", id="BOOT-RANGE-08-secret"),
-        pytest.param("http://h/#secret", id="BOOT-RANGE-08-fragment-secret"),
-        pytest.param("http://user:secret@a b/", id="BOOT-RANGE-09-secret"),
-        pytest.param("http://user:pa#ss@127.0.0.1:8000", id="BOOT-MASK-11-reject"),
-        pytest.param("http://user:pa?ss@127.0.0.1:8000", id="BOOT-MASK-12-reject"),
-        pytest.param("user:pw@h:8000/a://b@c", id="BOOT-MASK-13-reject"),
-        pytest.param("http://us/er:pa://ss@h:8000", id="BOOT-MASK-14-reject"),
-        pytest.param("user:pw@h/x://y", id="BOOT-MASK-15-reject"),
-    ],
-)
-def test_normalize_agent_url_never_echoes_secrets(url: str):
-    """BOOT-RANGE-04、BOOT-RANGE-08、BOOT-CAUSE-06：どの誤りの文にも、秘密を出さない。"""
-    with pytest.raises(ValueError) as info:
-        normalize_agent_url(url)
-    message = str(info.value)
-    for secret in ("secret", "user", "pa", "ss", "pw"):
-        assert secret not in message
-
-
-@pytest.mark.parametrize(
-    "url",
-    [
-        pytest.param("http://user:pa#ss@127.0.0.1:8000", id="BOOT-CAUSE-05-hash"),
-        pytest.param("http://user:pa?ss@127.0.0.1:8000", id="BOOT-CAUSE-05-query"),
-        pytest.param("user:pw@h/x://y", id="BOOT-CAUSE-05-no-scheme"),
-        pytest.param("http://h/a@b", id="BOOT-RANGE-06-at"),
-        pytest.param("http://user:secret@127.0.0.1:abc", id="BOOT-CAUSE-05"),
-    ],
-)
-def test_any_at_sign_is_rejected_as_credentials(url: str):
-    """BOOT-CAUSE-05、BOOT-RANGE-06、BOOT-RANGE-07：@ があれば、ほかの誤りより先に断る。
-
-    何が誤りか（ユーザー名やパスワードを付けた）が分かる文にする。
+    誤りの文は、何が誤りかだけ。入れた URL は一部も出さない。
     """
     with pytest.raises(ValueError) as info:
         normalize_agent_url(url)
-    message = str(info.value)
-    assert message.startswith(
-        "qata-agent の場所に、ユーザー名やパスワード（…@）は付けない"
-    )
-    assert "***@" in message
+    assert str(info.value) == expected

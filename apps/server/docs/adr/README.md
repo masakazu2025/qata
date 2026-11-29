@@ -13,3 +13,4 @@
 | [0005](0005-agent-response-limit.md) | qata-agent の応答を読む大きさの上限 | 決めた（仮） |
 | [0006](0006-design-ids-in-tests.md) | 設計の図や表の番号を、テストから指す形 | 決めた |
 | [0007](0007-agent-response-not-compressed.md) | qata-agent の応答の圧縮を受けない | 決めた（仮） |
+| [0008](0008-no-url-in-startup-errors.md) | 起動のときのエラーに、入れた URL を出さない | 決めた |
