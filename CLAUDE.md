@@ -1,15 +1,17 @@
 # qata
 
-このファイルは、リードにも担当（作業者とレビュアー）にも毎回読み込まれる。だから、みなが守ることだけを書く。リードだけの決まりは [.claude/lead/](.claude/lead/) に、担当ごとの決まりは [.claude/agents/](.claude/agents/) の定義とスキル（[.claude/skills/](.claude/skills/)）に置く。行数の目安と見直しのしかたは [.claude/lead/rules-upkeep.md](.claude/lead/rules-upkeep.md) にある。
+このファイルは、リードにも担当（作業者とレビュアー）にも毎回読み込まれる。だから、みなが守ることだけを書く。リードだけの決まりは [.claude/lead/](.claude/lead/) に、担当ごとの決まりは [.claude/agents/](.claude/agents/) の定義とスキル（[.claude/skills/](.claude/skills/)）に置く。上限は [.github/rule-limits.json](.github/rule-limits.json) に、持ち主と見直しのしかたは [.claude/lead/rules-upkeep.md](.claude/lead/rules-upkeep.md) にある。
 
 ## 役割
 
 一つのリポジトリの中で、リードと担当が一つのチームとして進める。進め方・フォルダ・成果物は [README.md](README.md) にある。
 
-* リード（人と、メインのセッション）：人のアイディアを要件にしてもらい、担当に振り分け、PR をレビューしてマージし、製品ドキュメントをまとめる。受け持つのは `apps/` の外（`.github/` も含む）。アプリのコードもテストも書かない。**リードとして動くセッションは、仕事を始める前に [.claude/lead/README.md](.claude/lead/README.md) を読む**（仕事のセッションには、起動のときに足される）
+* リード（人と、メインのセッション）：人のアイディアを要件にしてもらい、担当に振り分け、PR をレビューしてマージし、製品ドキュメントを作業者にまとめてもらう。受け持つのは、`apps/`・`ideas/`・`requirements/`・`docs/` の外（決まり・契約・`.github/`・振り返り）。アプリのコードもテストも書かない。**リードとして動くセッションは、仕事を始める前に [.claude/lead/README.md](.claude/lead/README.md) を読む**（仕事のセッションには、起動のときに足される）
 * 要件の作業者（`qata-requirements`）とレビュアー：受け持つのは `ideas/` と `requirements/`
 * アプリの作業者（`qata-agent`・`qata-server`・`qata-web`）とレビュアー：受け持つのは自分の `apps/<名前>/`。アプリごとの決まりは `apps/<名前>/CLAUDE.md` にある
-* 製品の振る舞いを決めるのは人
+* 製品ドキュメントの作業者（`qata-docs`）とレビュアー：受け持つのは `docs/`
+* 決まりのレビュアー（`qata-rules-reviewer`）：決まり全体を見て、指摘を PR のコメントに書く。直すのは各ファイルの持ち主
+* 製品の振る舞いを決めるのは人。ただし人がいない間も止めずに進める。止めるか積むかの目安は、スキル hold-or-stack にある
 
 ## 受け持つ範囲の外
 

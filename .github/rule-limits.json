@@ -1,0 +1,13 @@
+{
+  "$comment": "決まり・設計の図や表・契約・製品ドキュメントの行数の上限。上限を書くのはこのファイルだけにし、決まりの文には数を写さない。CI（lead-rules の rule-size）が超えたものを出す。上限を変えるのはリードで、決まりのレビュアー（qata-rules-reviewer）に見せてから。公式の目安は CLAUDE.md 一つにつき 200 行より少なく",
+  "limits": [
+    { "glob": "CLAUDE.md", "max": 60, "why": "リードにも担当にも毎回読み込まれる" },
+    { "glob": "apps/*/CLAUDE.md", "max": 30, "why": "担当に重ねて読み込まれる。中身は README を指すだけにする" },
+    { "glob": ".claude/agents/*.md", "max": 120, "why": "担当の起動のときに、スキルと重ねて読み込まれる" },
+    { "glob": ".claude/skills/*/SKILL.md", "max": 200, "why": "担当に読み込まれる。見本などは別のファイルに分ける" },
+    { "glob": ".claude/lead/*.md", "max": 200, "why": "仕事のセッションに足される。公式の目安" },
+    { "glob": "apps/*/docs/design/*.md", "max": 400, "why": "作業者とレビュアーが機能ごとにまるごと読む。超えたら機能を分ける" },
+    { "glob": "contracts/**/*.md", "max": 300, "why": "担当が直接読む。超えたら道具の組ごとに分け、元のファイルは目次にする" },
+    { "glob": "docs/**/*.md", "max": 300, "why": "超えたら steps.md のカテゴリごとのファイルに分ける" }
+  ]
+}
