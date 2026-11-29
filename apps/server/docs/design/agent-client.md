@@ -75,10 +75,11 @@ sequenceDiagram
 | AGT-CAUSE-07 | 場所を URL として使えない（`InvalidURL`。起動のときに確かめているので、ふつうは起きない） | つなぐ前 | `agent_error`「qata-agent（〈場所〉）の場所を URL として使えない（InvalidURL）」 | 同上 |
 | AGT-CAUSE-08 | 応答が大きすぎる | 読むとき | AGT-COMB-06・07・15 | 上限の大きさ |
 | AGT-CAUSE-09 | httpx のものでない例外 | どこでも | 受けずにそのまま投げる。道具は `internal_error`（[take-screenshot.md](take-screenshot.md) の SHOT-CAUSE-04） | なし |
+| AGT-CAUSE-10 | 圧縮した本文を展開できない（`DecodingError`。`Content-Encoding` と中身が合わない） | 読むとき | `agent_error`「qata-agent（〈場所〉）の応答を読めない（DecodingError）」（AGT-CAUSE-06 と同じ扱い） | 例外の種類 |
 
 説明の文の〈場所〉には、ユーザー名・パスワードは入らない（起動のときに断る。[startup.md](startup.md) の BOOT-RANGE-07）。ログには、例外の種類と文（`repr`）を出す。
 
-AGT-CAUSE-02・04〜08 と AGT-COMB-04〜07・13〜17 は、要件にも契約にもなく、作り方（httpx で呼ぶ、待つ時間と大きさに上限を置く、転送に付いていかない）を選んだことで生まれた原因。
+AGT-CAUSE-02・04〜08・10 と AGT-COMB-04〜07・13〜17 は、要件にも契約にもなく、作り方（httpx で呼ぶ、待つ時間と大きさに上限を置く、転送に付いていかない）を選んだことで生まれた原因。
 
 ## 上限の値（値の範囲の表）
 
@@ -86,16 +87,17 @@ AGT-CAUSE-02・04〜08 と AGT-COMB-04〜07・13〜17 は、要件にも契約�
 
 | 番号 | 値 | 受け付ける範囲 | 境界 | 範囲の外のとき |
 | --- | --- | --- | --- | --- |
-| AGT-RANGE-01 | 撮れた PNG の大きさ（`MAX_PNG_BYTES`） | 64 MB（67,108,864 バイト）まで | ちょうどは受ける。1 バイト超えると受けない | `agent_error`（AGT-COMB-06・07） |
-| AGT-RANGE-02 | エラーの本文の大きさ（`MAX_PROBLEM_BYTES`） | 64 KB（65,536 バイト）まで | ちょうどは読む。1 バイト超えると読まない | 本文を読まず、ステータスだけで `agent_error`（AGT-COMB-15） |
+| AGT-RANGE-01 | 撮れた PNG の大きさ（`MAX_PNG_BYTES`） | 64 MB（67,108,864 バイト）まで。数えるのは、圧縮（`Content-Encoding`）を展開したあとの大きさ。httpx の既定で `Accept-Encoding: gzip, deflate` を送るので、qata-agent が圧縮して返せば展開して受ける。先に見る `Content-Length` は展開する前の大きさなので、圧縮した本文は `Content-Length` が上限の内でも、展開しながら数えて超えたところでやめる | ちょうどは受ける。1 バイト超えると受けない | `agent_error`（AGT-COMB-06・07） |
+| AGT-RANGE-02 | エラーの本文の大きさ（`MAX_PROBLEM_BYTES`） | 64 KB（65,536 バイト）まで。数え方は AGT-RANGE-01 と同じ（展開したあと） | ちょうどは読む。1 バイト超えると読まない | 本文を読まず、ステータスだけで `agent_error`（AGT-COMB-15） |
 | AGT-RANGE-03 | 呼び出しの全体の時間（`DEFAULT_TIMEOUT`） | 15 秒まで。一回の読み書きの上限も 15 秒 | 15 秒を過ぎたら | `agent_timeout`（AGT-CAUSE-04・05） |
 | AGT-RANGE-04 | つなぐまでの時間（`CONNECT_TIMEOUT`） | 5 秒まで。全体の上限が 5 秒より短いときは、全体の上限 | 5 秒を過ぎたら | `agent_unreachable`（AGT-CAUSE-02） |
 
 ## 要件の段への提案
 
-なし
+* AGT-RANGE-01・AGT-CAUSE-10：qata-agent の応答の圧縮を受けるかを決めてほしい。いまは httpx の既定で `Accept-Encoding: gzip, deflate` を送り、圧縮して返されれば展開して受ける（上限は展開したあとの大きさで数える）。qata-agent はいまは圧縮しないので困らない。PNG はもう圧縮されているので、圧縮しても小さくならず、展開の失敗（AGT-CAUSE-10）と、少ないバイトで大きく展開される本文を受ける道が増えるだけになる。`Accept-Encoding: identity` を送って、圧縮を受けないと決めるのがよいと考える。契約（contracts/qata-agent/openapi.yaml）に書くなら、qata-agent が圧縮しないことも一緒に決める
 
 ## 未決
 
-* AGT-COMB-05：content-type が大文字の `IMAGE/PNG` だと、PNG でないとして断る。qata-agent は小文字で返すので、いまは困らない。直すなら型の名前を小文字にしてから比べる（テストは `xfail(strict=True)` で、直したら落ちて知らせる）
+* AGT-COMB-05：content-type が大文字の `IMAGE/PNG` だと、PNG でないとして断る。qata-agent は小文字で返すので、いまは困らない。直すなら型の名前を小文字にしてから比べる（テストは `xfail(strict=True, raises=AssertionError)` で、直したら落ちて知らせる）
+* AGT-RANGE-01・AGT-CAUSE-10：上の提案のとおり
 * AGT-COMB-17：`200` 以外の 2xx を「エラーを返した」と書く。2xx を返す qata-agent はないので、いまは困らない

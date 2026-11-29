@@ -35,8 +35,12 @@ def json_blocks(text: str) -> list[Any]:
 def test_tool_name_and_input_schema_match_contract():
     """SHOT-LIST-01、SHOT-LIST-02：道具の名前と inputSchema が、契約のとおり。"""
     text = mcp_contract()
-    assert f"### `{TAKE_SCREENSHOT}`" in text
-    schemas = [b for b in json_blocks(text) if b.get("type") == "object"]
+    heading = f"### `{TAKE_SCREENSHOT}`"
+    assert heading in text
+    # 契約に道具や例が足されても落ちないよう、take_screenshot の節の中の
+    # inputSchema（type が object のもの）だけを見る
+    section = re.split(r"\n#{2,3} ", text.split(heading, 1)[1], maxsplit=1)[0]
+    schemas = [b for b in json_blocks(section) if b.get("type") == "object"]
     assert schemas == [TAKE_SCREENSHOT_TOOL.input_schema]
 
 
@@ -65,8 +69,9 @@ def test_codes_follow_problem_code_pattern():
 def test_agent_screenshot_operation():
     """AGT-SEQ-01、AGT-SEQ-02：qata-agent の口は、200 が PNG、ほかが Problem。"""
     op = agent_contract()["paths"]["/screenshot"]["get"]
-    assert set(op["responses"]["200"]["content"]) == {"image/png"}
-    assert set(op["responses"]["default"]["content"]) == {"application/problem+json"}
+    # qata-agent に型が足されても落ちないよう、使う型があることだけを見る
+    assert "image/png" in op["responses"]["200"]["content"]
+    assert "application/problem+json" in op["responses"]["default"]["content"]
 
 
 @pytest.mark.parametrize(

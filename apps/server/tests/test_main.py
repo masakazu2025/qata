@@ -154,13 +154,16 @@ def test_port_spelling_variants_are_accepted(value: str):
     ],
 )
 def test_rejects_bad_agent_url(argv: list[str], capsys: pytest.CaptureFixture[str]):
-    """BOOT-CAUSE-03：使えない場所は、どこが誤りかと、入れた URL を出して止まる。"""
+    """BOOT-CAUSE-03：使えない場所は、--agent-url の誤りとして止まる。
+
+    いまは入れた URL もそのまま出すが、秘密が出る不具合（BOOT-CAUSE-06）と
+    つながるので、URL を出すことは確かめない。
+    """
     with pytest.raises(SystemExit) as info:
         entry.parse_args(argv, environ={})
     assert info.value.code == 2
     message = capsys.readouterr().err.split("error:", 1)[1]
     assert "--agent-url" in message
-    assert argv[1] in message
 
 
 def test_credentials_are_rejected_without_echoing(capsys: pytest.CaptureFixture[str]):
@@ -174,23 +177,33 @@ def test_credentials_are_rejected_without_echoing(capsys: pytest.CaptureFixture[
 
 
 @pytest.mark.xfail(
-    strict=True, reason="BOOT-CAUSE-06：不具合。いまは入れた URL をそのまま出す"
+    strict=True,
+    raises=AssertionError,
+    reason="BOOT-CAUSE-06：不具合。いまは入れた URL をそのまま出す",
 )
 @pytest.mark.parametrize(
     "url",
     [
-        "http://user:secret@127.0.0.1:abc",
-        "http://user:secret@127.0.0.1:99999",
-        "ftp://user:secret@127.0.0.1",
+        pytest.param("http://user:secret@127.0.0.1:abc", id="port"),
+        pytest.param("http://user:secret@127.0.0.1:99999", id="port-range"),
+        pytest.param("ftp://user:secret@127.0.0.1", id="scheme"),
+        pytest.param("http://user:secret@", id="no-host"),
+        pytest.param("http://127.0.0.1:8000/?token=secret", id="query"),
+        pytest.param("http://127.0.0.1:8000/#secret", id="fragment"),
     ],
 )
-def test_credentials_with_other_errors_are_not_echoed(
+def test_secrets_with_other_errors_are_not_echoed(
     url: str, capsys: pytest.CaptureFixture[str]
 ):
-    """BOOT-CAUSE-06：ほかの誤りと一緒でも、パスワードは出さないのが正しい。"""
+    """BOOT-CAUSE-06：ほかの誤りと一緒でも、秘密は出さないのが正しい。
+
+    BOOT-CAUSE-05 と同じく、ユーザー名も出さない。
+    """
     with pytest.raises(SystemExit):
         entry.parse_args(["--agent-url", url], environ={})
-    assert "secret" not in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "secret" not in err
+    assert "user" not in err
 
 
 def test_unknown_argument_stops(capsys: pytest.CaptureFixture[str]):

@@ -312,7 +312,11 @@ def test_fastapi_docs_are_served(mcp_url: str, path: str):
     assert response.status_code == 200
 
 
-@pytest.mark.xfail(strict=True, reason="EP-ROUTE-07：不具合。FastAPI の既定の 405")
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="EP-ROUTE-07：不具合。FastAPI の既定の 405",
+)
 def test_wrong_method_elsewhere_is_method_not_allowed(
     mcp_url: str, problem_validator: Any
 ):
@@ -331,7 +335,11 @@ def test_wrong_method_elsewhere_is_405(mcp_url: str):
     assert response.status_code == 405
 
 
-@pytest.mark.xfail(strict=True, reason="EP-ROUTE-08：不具合。FastAPI の既定の 404")
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="EP-ROUTE-08：不具合。FastAPI の既定の 404",
+)
 def test_unknown_path_is_not_found(mcp_url: str, problem_validator: Any):
     """EP-ROUTE-08、EP-CAUSE-07：ない道は、共通の not_found（Problem）が正しい。"""
     response = httpx.get(mcp_url.replace("/mcp", "/nope"))

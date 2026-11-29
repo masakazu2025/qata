@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import gzip
 import json
 import socket
 
@@ -127,13 +128,71 @@ async def test_success_that_is_not_png_is_agent_error(
     )
 
 
-@pytest.mark.xfail(strict=True, reason="AGT-COMB-05：不具合。大文字の型を断る")
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="AGT-COMB-05：不具合。大文字の型を断る",
+)
 async def test_upper_case_media_type_is_png():
     """AGT-COMB-05：型の名前は大文字・小文字を区別しないのが正しい。"""
     response = httpx.Response(
         200, content=png_bytes(), headers={"content-type": "IMAGE/PNG"}
     )
+    try:
+        got: bytes | ToolFailure = await answering(response).get_screenshot()
+    except ToolFailure as exc:
+        got = exc
+    assert got == png_bytes()
+
+
+async def test_gzip_body_is_counted_after_decoding():
+    """AGT-RANGE-01：上限は、展開したあとの大きさで数える。
+
+    圧縮した本文の Content-Length が上限の内でも、展開して超えれば agent_error。
+    """
+    seen: list[str] = []
+    packed = gzip.compress(png_bytes()[:8] + b"\0" * 10_000)
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["accept-encoding"])
+        return httpx.Response(
+            200,
+            headers={
+                "content-type": "image/png",
+                "content-encoding": "gzip",
+                "content-length": str(len(packed)),
+            },
+            stream=httpx.ByteStream(packed),
+        )
+
+    assert len(packed) < 4096
+    exc = await failure(AgentClient(max_png_bytes=4096, transport=fake_agent(handler)))
+    assert exc.code == Code.AGENT_ERROR
+    assert "大きすぎる" in exc.message
+    assert "gzip" in seen[0]
+
+
+async def test_gzip_body_within_limit_is_decoded():
+    """AGT-RANGE-01：圧縮して返されれば、展開して受ける。"""
+    packed = gzip.compress(png_bytes())
+    response = httpx.Response(
+        200,
+        headers={"content-type": "image/png", "content-encoding": "gzip"},
+        stream=httpx.ByteStream(packed),
+    )
     assert await answering(response).get_screenshot() == png_bytes()
+
+
+async def test_broken_gzip_is_unreadable():
+    """AGT-CAUSE-10：展開できなければ、応答を読めない agent_error。"""
+    response = httpx.Response(
+        200,
+        headers={"content-type": "image/png", "content-encoding": "gzip"},
+        stream=httpx.ByteStream(b"not gzip"),
+    )
+    exc = await failure(answering(response))
+    assert exc.code == Code.AGENT_ERROR
+    assert exc.message == f"{PLACE}の応答を読めない（DecodingError）"
 
 
 class Chunks(httpx.AsyncByteStream):

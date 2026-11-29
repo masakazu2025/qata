@@ -114,7 +114,7 @@ EP-CAUSE-03〜06 は、要件にも契約にもなく、作り方（MCP の SDK 
 
 ## 要件の段への提案
 
-* EP-ROUTE-07・08：`contracts/README.md` の「アプリ共通の code」では、ない道は `404` の `not_found`、受け付けないメソッドは `405` の `method_not_allowed` を Problem で返すことになっているが、qata-server は FastAPI の既定の形（`{"detail": ...}`）で返している。qata-server にもこの決まりを当てるか、MCP の口だけのアプリは外すかを決めてほしい。当てるなら、FastAPI の 404・405 を Problem に置き換える（テストは `xfail(strict=True)` で、直したら落ちて知らせる）
+* EP-ROUTE-07・08：`contracts/README.md` の「アプリ共通の code」では、ない道は `404` の `not_found`、受け付けないメソッドは `405` の `method_not_allowed` を Problem で返すことになっているが、qata-server は FastAPI の既定の形（`{"detail": ...}`）で返している。qata-server にもこの決まりを当てるか、MCP の口だけのアプリは外すかを決めてほしい。当てるなら、FastAPI の 404・405 を Problem に置き換える（テストは `xfail(strict=True, raises=AssertionError)` で、直したら落ちて知らせる）
 * EP-ROUTE-05：`/mcp` を受け付けないメソッドで呼んだときは、MCP の SDK が JSON-RPC のエラーで返す。Problem にそろえるかは、上と一緒に決めてほしい。MCP の仕様の範囲なので、いまの形のままがよいと考える
 * EP-ROUTE-06：FastAPI の説明の画面（`/docs`・`/redoc`・`/openapi.json`）が、決めずに出ている。いまは同じ端末からだけ見えるので漏れはないが、置くかどうかを決めてほしい。HTTP の口（web とのやり取り）を足すまでは、消してよいと考える
 
