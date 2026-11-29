@@ -28,7 +28,7 @@ class Code(StrEnum):
 class AgentError(Exception):
     """中身が投げる例外の基底。契約のコードを code に持つ。HTTP の形は知らない。
 
-    文（str(exc)）は、そのまま detail になる。
+    文（str(exc)）は detail になる（internal_error のときは付けない）。
     受けた要求の中身を入れない（ERR-SECRET-02）。
     """
 
@@ -82,5 +82,11 @@ def problem_response(
 
 
 def error_response(error: AgentError) -> JSONResponse:
-    """中身が投げた例外を、その code の形にする。文を detail にする。"""
+    """中身が投げた例外を、その code の形にする。文を detail にする。
+
+    code を決めていない例外（internal_error）は、中の様子を出さないよう
+    detail を付けない（ERR-CAUSE-12・ERR-FORM-04）。
+    """
+    if error.code is Code.INTERNAL_ERROR:
+        return problem_response(Code.INTERNAL_ERROR)
     return problem_response(error.code, str(error))

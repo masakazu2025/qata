@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import io
 import logging
+import logging.config
 import re
 import socket
 import sys
@@ -73,6 +75,14 @@ def test_newline_in_message_stays_one_line(newline: str):
     assert "\n" not in line
     assert "\r" not in line
     assert line.endswith("一行目\\n二行目")
+
+
+@pytest.mark.parametrize("newline", ["\n", "\r\n", "\n\n"])
+def test_trailing_newline_is_dropped(newline: str):
+    """LOG-FORM-02：文の終わりの改行は落とし、文脈がすぐあとに続く。"""
+    with log.context(operation="screenshot"):
+        line = log.Formatter().format(record(f"Exception in ASGI application{newline}"))
+    assert line.endswith(" Exception in ASGI application operation=screenshot")
 
 
 @pytest.mark.parametrize(
@@ -203,6 +213,53 @@ def test_main_passes_log_config(monkeypatch: pytest.MonkeyPatch):
         port = s.getsockname()[1]
     cli.main(["--port", str(port)])
     assert seen == [log.config()]
+
+
+LOGGERS = ["", "qata_agent", "uvicorn", "uvicorn.error", "uvicorn.access"]
+
+
+@pytest.fixture
+def restore_logging() -> Iterator[None]:
+    """dictConfig で変えるロガーの受け手と段を、テストのあとに戻す。"""
+    saved = [
+        (logger, logger.handlers[:], logger.level, logger.propagate, logger.disabled)
+        for logger in map(logging.getLogger, LOGGERS)
+    ]
+    yield
+    for logger, handlers, level, propagate, disabled in saved:
+        logger.handlers = handlers
+        logger.propagate = propagate
+        logger.disabled = disabled
+        logger.setLevel(level)  # 段ごとに出すかどうかの覚えも消す
+
+
+@pytest.mark.usefixtures("restore_logging")
+def test_config_formats_every_logger():
+    """LOG-OUT-01：設定を入れると、qata-agent と uvicorn のどのログも LOG-FORM の形。"""
+    buffer = io.StringIO()
+    config = log.config()
+    config["handlers"]["stderr"]["stream"] = buffer
+    logging.config.dictConfig(config)
+    with log.context(operation="screenshot"):
+        logging.getLogger("qata_agent.app").warning("撮れなかった")
+        logging.getLogger("qata_agent.x").info("中身の info")
+        logging.getLogger("uvicorn.error").info("待ち受ける")
+        logging.getLogger("uvicorn.access").info(
+            '%s - "%s %s HTTP/%s" %d', "127.0.0.1:1", "GET", "/screenshot", "1.1", 200
+        )
+        logging.getLogger("httpx").info("ほかのライブラリの info は出さない")
+    matches = [HEAD.match(x) for x in buffer.getvalue().splitlines()]
+    assert all(matches), buffer.getvalue()
+    assert [(m["level"], m["name"], m["rest"]) for m in matches if m] == [
+        ("WARNING", "qata_agent.app", "撮れなかった operation=screenshot"),
+        ("INFO", "qata_agent.x", "中身の info operation=screenshot"),
+        ("INFO", "uvicorn.error", "待ち受ける operation=screenshot"),
+        (
+            "INFO",
+            "uvicorn.access",
+            '127.0.0.1:1 - "GET /screenshot HTTP/1.1" 200 operation=screenshot',
+        ),
+    ]
 
 
 def test_config_sends_everything_through_formatter():

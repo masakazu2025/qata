@@ -158,6 +158,7 @@ def test_every_state_but_available_has_reason():
 
 def virtual_screen_size() -> tuple[int, int]:
     """全モニターを合わせた範囲の大きさ（実際の画素）。"""
+    # ctypes.windll は Windows でだけあるので、ほかの台の型では見えない
     user32 = ctypes.windll.user32  # type: ignore[attr-defined]
     set_context = user32.SetThreadDpiAwarenessContext
     set_context.restype = ctypes.c_void_p

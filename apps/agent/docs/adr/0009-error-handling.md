@@ -11,7 +11,7 @@ app-structure.md の「設計の型」で、エラーの扱いは「中身は例
 
 ## 決めたこと
 
-* 基底の例外 `AgentError` を `problem.py` に置き、契約の `code` をクラスの値として持たせる。中身の例外はその子にする（今は `screenshot.py` の `ScreenshotError`、`code` は `screenshot_failed`）。例外の文は、そのまま `detail` になる
+* 基底の例外 `AgentError` を `problem.py` に置き、契約の `code` をクラスの値として持たせる。中身の例外はその子にする（今は `screenshot.py` の `ScreenshotError`、`code` は `screenshot_failed`）。例外の文は、そのまま `detail` になる。基底の `code` は `internal_error` で、`code` を決めていない例外は、中の様子を出さないよう `detail` を付けない
 
 * `problem.py` だけが、例外と HTTP の形をつなぐ：`Code`（契約の code）・`AgentError`・`KINDS`（code ごとのステータスと title）・`code_for_status`（フレームワークのステータスを code に）・`problem_response`・`error_response`
 

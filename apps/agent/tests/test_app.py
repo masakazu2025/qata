@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException
 
 from qata_agent import screenshot
 from qata_agent.app import create_app, is_loopback
-from qata_agent.problem import KINDS, Code
+from qata_agent.problem import KINDS, AgentError, Code
 from qata_agent.screenshot import REASONS, ScreenshotError, capture_png
 from qata_agent.session import ScreenState
 
@@ -66,6 +66,19 @@ def test_screenshot_failed(problem_validator: Draft202012Validator):
     res = client_for(fail).get("/screenshot")
     body = assert_problem(res, Code.SCREENSHOT_FAILED, problem_validator)
     assert body["detail"] == "画面を撮れなかった: screen grab failed"
+
+
+def test_agent_error_without_code_has_no_detail(
+    problem_validator: Draft202012Validator,
+):
+    """ERR-CAUSE-12・ERR-FORM-04：code のない AgentError は detail なしの 500。"""
+
+    def broken() -> bytes:
+        raise AgentError("secret internals")
+
+    res = client_for(broken).get("/screenshot")
+    assert_problem(res, Code.INTERNAL_ERROR, problem_validator)
+    assert "secret" not in res.text  # ERR-SECRET-03
 
 
 def test_unexpected_error_is_internal_error(problem_validator: Draft202012Validator):

@@ -54,7 +54,9 @@ class Formatter(logging.Formatter):
     @override
     def format(self, record: logging.LogRecord) -> str:
         created = datetime.fromtimestamp(record.created).astimezone()
-        message = record.getMessage().replace("\r", "").replace("\n", "\\n")
+        # 終わりの改行は落とし（uvicorn の例外の文など）、中の改行は \n の二文字にする
+        message = record.getMessage().rstrip("\r\n")
+        message = message.replace("\r", "").replace("\n", "\\n")
         parts = [
             created.isoformat(timespec="milliseconds"),
             record.levelname,
