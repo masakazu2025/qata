@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import io
 import json
+import logging
 import socket
 import struct
 import threading
@@ -16,6 +18,7 @@ import uvicorn
 from jsonschema import Draft202012Validator
 from jsonschema.protocols import Validator
 
+from qata_server import log
 from qata_server.agent import AgentClient
 from qata_server.app import create_app
 
@@ -80,6 +83,25 @@ def fake_agent(handler: Handler) -> httpx.MockTransport:
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"
+
+
+@pytest.fixture(autouse=True)
+def keep_logger() -> Iterator[None]:
+    """main() が log.setup() を呼んでも、ほかのテストに残さない。"""
+    logger = logging.getLogger("qata_server")
+    handlers, level, propagate = logger.handlers[:], logger.level, logger.propagate
+    yield
+    logger.handlers[:] = handlers
+    logger.setLevel(level)
+    logger.propagate = propagate
+
+
+@pytest.fixture
+def log_lines() -> Callable[[], list[str]]:
+    """qata_server のログを、debug から log.py の形で集め、行の一覧で返す。"""
+    stream = io.StringIO()
+    log.setup(logging.DEBUG, stream)
+    return lambda: stream.getvalue().splitlines()
 
 
 @pytest.fixture(scope="session")

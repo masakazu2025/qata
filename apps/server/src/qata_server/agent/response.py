@@ -89,7 +89,7 @@ def screenshot_of(reply: Reply, place: str) -> bytes:
         shown = reply.encoding[:MAX_ENCODING_CHARS]
         if len(reply.encoding) > MAX_ENCODING_CHARS:
             shown += "…"
-        logger.warning("qata-agent の応答が圧縮されている：%s", shown)
+        logger.debug("qata-agent の応答が圧縮されている：%s", shown)
         raise QataError(
             Code.AGENT_ERROR,
             f"{place}の応答が圧縮されている（Content-Encoding {shown}）",
@@ -97,7 +97,7 @@ def screenshot_of(reply: Reply, place: str) -> bytes:
     if reply.status == HTTPStatus.OK:
         return _png(reply, place)
     if is_other_success(reply.status):
-        logger.warning("qata-agent が思っていない応答を返した：HTTP %s", reply.status)
+        logger.debug("qata-agent が思っていない応答を返した：HTTP %s", reply.status)
         raise QataError(
             Code.AGENT_ERROR,
             f"{place}が思っていない応答を返した（HTTP {reply.status}）",
@@ -109,7 +109,7 @@ def _png(reply: Reply, place: str) -> bytes:
     media_type = reply.headers.get("content-type", "").split(";")[0].strip()
     # 型の名前は、大文字・小文字を区別しない
     if media_type.lower() != "image/png" or not reply.body.startswith(PNG_SIGNATURE):
-        logger.warning("qata-agent の応答が PNG でない：%s", media_type)
+        logger.debug("qata-agent の応答が PNG でない：%s", media_type)
         raise QataError(
             Code.AGENT_ERROR,
             f"{place}の応答が PNG でない"
@@ -127,7 +127,7 @@ def _failure(reply: Reply, place: str) -> QataError:
             Code.SCREENSHOT_FAILED,
             str(detail) if detail else "qata-agent が画面を撮れなかった",
         )
-    logger.warning("qata-agent がエラーを返した：HTTP %s、code %r", reply.status, code)
+    logger.debug("qata-agent がエラーを返した：HTTP %s、code %r", reply.status, code)
     where = f"HTTP {reply.status}"
     if isinstance(code, str):
         where += f"、code {code}"

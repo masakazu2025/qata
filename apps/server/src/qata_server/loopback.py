@@ -7,6 +7,8 @@ import ipaddress
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from .errors import CLIENT_NOT_ALLOWED
+
 
 def is_loopback(host: str | None) -> bool:
     if host is None:
@@ -37,15 +39,16 @@ class LoopbackOnly:
             # 受け入れる前に閉じる。uvicorn は 403 で断る
             await send({"type": "websocket.close", "code": 1008})
         else:
+            status, code, title = CLIENT_NOT_ALLOWED
             response = JSONResponse(
                 {
                     "type": "about:blank",
-                    "title": "Client not allowed",
-                    "status": 403,
+                    "title": title,
+                    "status": int(status),
                     "detail": "同じ端末（127.0.0.1）からだけ受ける",
-                    "code": "client_not_allowed",
+                    "code": str(code),
                 },
-                status_code=403,
+                status_code=status,
                 media_type="application/problem+json",
             )
             await response(scope, receive, send)

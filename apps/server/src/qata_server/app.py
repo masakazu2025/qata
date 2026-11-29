@@ -16,17 +16,11 @@ from starlette.responses import JSONResponse, Response
 
 from . import __version__
 from .agent import AgentClient
+from .errors import ROUTING_PROBLEMS
 from .loopback import LoopbackOnly
 from .mcp_server import ScreenshotSource, create_mcp_server
 
 MCP_PATH = "/mcp"
-
-
-# アプリ共通の code（contracts/README.md）。同じ code なら同じ title にする
-COMMON_PROBLEMS = {
-    404: ("not_found", "Not Found"),
-    405: ("method_not_allowed", "Method Not Allowed"),
-}
 
 
 def problem_response(
@@ -46,10 +40,10 @@ async def common_http_problem(request: Request, exc: Exception) -> Response:
     if not isinstance(exc, HTTPException):
         # HTTPException だけに付ける処理なので、ほかは来ない
         raise TypeError(type(exc).__name__)
-    if exc.status_code not in COMMON_PROBLEMS:
+    if exc.status_code not in ROUTING_PROBLEMS:
         # ほかの HTTP のエラーは、まだ決めていないので FastAPI の既定のまま
         return await http_exception_handler(request, exc)
-    code, title = COMMON_PROBLEMS[exc.status_code]
+    code, title = ROUTING_PROBLEMS[exc.status_code]
     return problem_response(exc.status_code, code, title, exc.headers)
 
 

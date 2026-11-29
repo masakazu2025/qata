@@ -11,6 +11,7 @@ import re
 
 import uvicorn
 
+from . import log
 from .agent import DEFAULT_AGENT_URL, AgentClient, normalize_agent_url
 from .app import create_app
 
@@ -74,6 +75,7 @@ def parse_args(
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
+    log.setup()
     uvicorn.run(create_app(AgentClient(args.agent_url)), host=HOST, port=args.port)
 
 

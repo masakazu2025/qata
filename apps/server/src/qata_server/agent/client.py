@@ -51,7 +51,7 @@ class AgentClient:
             with anyio.fail_after(self.timeout):
                 reply = await self._get(f"{self.base_url}/screenshot")
         except TooLargeError as exc:
-            logger.warning("qata-agent の応答が大きすぎる")
+            logger.debug("qata-agent の応答が大きすぎる")
             raise self._fail(
                 Code.AGENT_ERROR,
                 "の応答が大きすぎる"
@@ -82,22 +82,22 @@ class AgentClient:
     def _transport_failure(self, exc: Exception) -> QataError:
         """つなぐ・読むときの例外を QataError にする（AGT-CAUSE）。順に見る。"""
         if isinstance(exc, (httpx.ConnectError, httpx.ConnectTimeout)):
-            logger.warning("qata-agent につながらない：%r", exc)
+            logger.debug("qata-agent につながらない：%r", exc)
             return self._fail(Code.AGENT_UNREACHABLE, "につながらない")
         if isinstance(exc, (TimeoutError, httpx.TimeoutException)):
-            logger.warning("qata-agent が応答しない：%r", exc)
+            logger.debug("qata-agent が応答しない：%r", exc)
             return self._fail(
                 Code.AGENT_TIMEOUT, f"が {self.timeout:g} 秒のうちに応答しない"
             )
         if isinstance(exc, httpx.NetworkError):
-            logger.warning("qata-agent とのつながりが切れた：%r", exc)
+            logger.debug("qata-agent とのつながりが切れた：%r", exc)
             return self._fail(Code.AGENT_UNREACHABLE, "とのつながりが途中で切れた")
         kind = type(exc).__name__
         if isinstance(exc, httpx.InvalidURL):
             # 起動のときに確かめているので、ふつうは起きない
-            logger.warning("qata-agent の場所を URL として使えない：%r", exc)
+            logger.debug("qata-agent の場所を URL として使えない：%r", exc)
             return self._fail(
                 Code.AGENT_ERROR, f"の場所を URL として使えない（{kind}）"
             )
-        logger.warning("qata-agent の応答を読めない：%r", exc)
+        logger.debug("qata-agent の応答を読めない：%r", exc)
         return self._fail(Code.AGENT_ERROR, f"の応答を読めない（{kind}）")

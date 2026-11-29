@@ -69,6 +69,10 @@ qata-agent（http://127.0.0.1:8000）につながらない
 
 `code` を決めた理由は [ADR 0002](docs/adr/0002-error-codes.md)。
 
+### ログ
+
+標準エラーに、一件を一行で出す。形は `<時刻> <レベル> qata-server <ロガー> <文> key=value…`（文脈は `operation`・`code` など）。既定は `info` 以上で、道具が呼ばれたことと、返した結果の `code` が出る。どの出来事をどのレベルで出すかは [docs/design/logging.md](docs/design/logging.md) を正にする。
+
 ## 契約
 
 受け渡しの形は、リポジトリのルートの [contracts/](../../contracts/) を正とする。写さずに直接読む。

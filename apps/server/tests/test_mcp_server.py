@@ -6,15 +6,18 @@
 from __future__ import annotations
 
 import base64
+from collections.abc import Callable
 
+import httpx
 import pytest
 from mcp import Client
 from mcp.types import CallToolResult, ImageContent, TextContent
 
+from qata_server.agent import AgentClient
 from qata_server.errors import Code, QataError
 from qata_server.mcp_server import create_mcp_server, take_screenshot
 
-from .conftest import png_bytes
+from .conftest import fake_agent, png_bytes
 
 pytestmark = pytest.mark.anyio
 
@@ -136,3 +139,86 @@ async def test_unknown_tool_is_a_protocol_error():
     async with Client(create_mcp_server(FakeSource(png_bytes()))) as client:
         with pytest.raises(Exception, match="Unknown tool: click"):
             await client.call_tool("click", {})
+
+
+# ---- LOG-EVENT：道具の口のログ（docs/design/logging.md） ----
+
+Lines = Callable[[], list[str]]
+
+
+def events(log_lines: Lines) -> list[str]:
+    """時刻とアプリの名前を除いた「レベル ロガー 文 文脈」の並び。"""
+    parts = [line.split(" ", 4) for line in log_lines()]
+    return [f"{level} {rest}" for _, _, level, _, rest in parts]
+
+
+@pytest.mark.parametrize(
+    ("result", "last"),
+    [
+        pytest.param(
+            png_bytes(),
+            "INFO qata_server.mcp_server 道具が結果を返した operation=take_screenshot",
+            id="LOG-EVENT-02",
+        ),
+        pytest.param(
+            QataError(Code.AGENT_ERROR, "説明"),
+            "INFO qata_server.mcp_server 道具がエラーを返した"
+            " operation=take_screenshot code=agent_error",
+            id="LOG-EVENT-03",
+        ),
+    ],
+)
+async def test_tool_logs_call_and_return(
+    log_lines: Lines, result: bytes | Exception, last: str
+):
+    """LOG-EVENT-01、LOG-EVENT-02、LOG-EVENT-03
+
+    口の入りと出を、道具の名前と code で出す。
+    """
+    await call(FakeSource(result))
+    assert events(log_lines) == [
+        "INFO qata_server.mcp_server 道具が呼ばれた operation=take_screenshot",
+        last,
+    ]
+
+
+async def test_invalid_arguments_are_logged_with_code(log_lines: Lines):
+    """LOG-EVENT-03：引数の誤りも、エラーの結果として code を出す。"""
+    await call(FakeSource(png_bytes()), {"monitor": 1})
+    assert events(log_lines)[-1].endswith("code=invalid_arguments")
+
+
+async def test_unexpected_error_logs_stack_once(log_lines: Lines):
+    """LOG-EVENT-04：予期しない例外は error で、スタックを一回だけ出す。"""
+    await call(FakeSource(RuntimeError("中の様子")))
+    lines = events(log_lines)
+    assert lines[-1].startswith(
+        "ERROR qata_server.mcp_server 道具で予期しないエラー"
+        " operation=take_screenshot code=internal_error\\nTraceback"
+    )
+    assert "\n".join(lines).count("Traceback") == 1
+
+
+async def test_unknown_tool_is_not_logged(log_lines: Lines):
+    """LOG-EVENT-05：ない道具の名前は、ログに出さない。"""
+    async with Client(create_mcp_server(FakeSource(png_bytes()))) as client:
+        with pytest.raises(Exception, match="Unknown tool"):
+            await client.call_tool("secret-like-name", {})
+    assert not [line for line in log_lines() if "secret-like-name" in line]
+
+
+async def test_agent_failure_is_debug_with_operation(log_lines: Lines):
+    """LOG-EVENT-06：qata-agent の失敗の様子は debug で、場所の URL は出さない。"""
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("refused", request=request)
+
+    source = AgentClient("http://127.0.0.1:8000", transport=fake_agent(handler))
+    async with Client(create_mcp_server(source)) as client:
+        await client.call_tool("take_screenshot", {})
+    lines = events(log_lines)
+    assert (
+        "DEBUG qata_server.agent.client qata-agent につながらない："
+        "ConnectError('refused') operation=take_screenshot"
+    ) in lines
+    assert not [line for line in lines if "127.0.0.1:8000" in line]

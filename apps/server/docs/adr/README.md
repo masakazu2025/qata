@@ -14,3 +14,6 @@
 | [0006](0006-design-ids-in-tests.md) | 設計の図や表の番号を、テストから指す形 | 決めた |
 | [0007](0007-agent-response-not-compressed.md) | qata-agent の応答の圧縮を受けない | 決めた（仮） |
 | [0008](0008-no-url-in-startup-errors.md) | 起動のときのエラーに、入れた URL を出さない | 決めた |
+| [0009](0009-errors-at-the-edge.md) | エラーは、中身が `QataError` を投げ、口が `errors.py` の表で契約の code と形に変える | 決めた |
+| [0010](0010-assembly.md) | 組み立ては `__main__` と `create_app` で一度にし、口には型で渡す | 決めた |
+| [0011](0011-async.md) | 口も中身も `async def` で書く | 決めた |
