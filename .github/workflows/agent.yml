@@ -26,3 +26,6 @@ jobs:
       - run: uv run ruff format --check
       - run: uv run pyright
       - run: uv run lint-imports
+        env:
+          # 契約の名前が日本語なので、Windows の既定（cp1252）では書き出せない
+          PYTHONUTF8: "1"
