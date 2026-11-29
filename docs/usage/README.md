@@ -27,4 +27,4 @@ qata-agent と qata-server を起動し、Claude Code に qata-server を登録�
 1. Claude Code で、「画面を見て、何が表示されているか教えて」のように頼む
 2. Claude Code が道具 `take_screenshot` を呼び、テストする端末の画面を見て答える
 
-撮れなかったときは、Claude Code にエラーが返る。どんなときにどのエラーが返るかは、[仕様書](../spec/README.md) の qata-server の「エラー」にある。画面がロックされているときは撮れないので、ロックを解いてから頼み直す。
+撮れなかったときは、Claude Code にエラーが返る。どんなときにどのエラーが返るかは、[仕様書](../spec/README.md) の qata-server の「エラー」にある。画面がロックされているときは撮れないので、ロックを解いてから頼み直す。「前に撮り始めた処理が、10 秒を過ぎてもまだ終わっていない」というエラーが続くときは、qata-agent を起動し直す。
