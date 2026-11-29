@@ -12,3 +12,5 @@
 | [0004](0004-read-root-contracts.md) | 契約をルートの `contracts/` から直接読む | 決めた |
 | [0005](0005-locked-screen.md) | ロック中・ログオフ中の見分け方 | 決めた |
 | [0006](0006-contract-test-direction.md) | 契約と突き合わせるテストの向き | 決めた |
+| [0007](0007-capture-timeout.md) | 撮る処理の待つ時間の上限と、止められない撮る処理 | 決めた（仮） |
+| [0008](0008-own-listen-socket.md) | 待ち受けのソケットを自分で開く | 決めた |
