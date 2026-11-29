@@ -35,11 +35,11 @@ def only_line(log_lines: Lines) -> re.Match[str]:
 
 def test_line_without_context(log_lines: Lines):
     """LOG-FORM-01、LOG-FORM-03：時刻・レベル・アプリ・ロガー・文の一行。文で終わる。"""
-    logger.info("道具が呼ばれた")
+    logger.info("ツールが呼ばれた")
     found = only_line(log_lines)
     assert found["level"] == "INFO"
     assert found["name"] == "qata_server.test"
-    assert found["rest"] == "道具が呼ばれた"
+    assert found["rest"] == "ツールが呼ばれた"
 
 
 @pytest.mark.parametrize(

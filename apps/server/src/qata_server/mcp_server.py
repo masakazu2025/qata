@@ -49,10 +49,10 @@ def error_result(exc: Exception) -> CallToolResult:
     code, message = code_of(exc)
     with log.context(code=code):
         if isinstance(exc, QataError):
-            logger.info("道具がエラーを返した")
+            logger.info("ツールがエラーを返した")
         else:
             # 例外のスタックは、口で一回だけ出す。結果には中の様子を出さない
-            logger.error("道具で予期しないエラー", exc_info=exc)
+            logger.error("ツールで予期しないエラー", exc_info=exc)
     text = f"{code}\n{message}" if message else str(code)
     return CallToolResult(content=[TextContent(type="text", text=text)], is_error=True)
 
@@ -69,7 +69,7 @@ async def take_screenshot(
         png = await source.get_screenshot()
     except Exception as exc:  # 口なので、どの例外も道具の結果に変える
         return error_result(exc)
-    logger.info("道具が結果を返した")
+    logger.info("ツールが結果を返した")
     data = base64.b64encode(png).decode("ascii")
     return CallToolResult(
         content=[ImageContent(type="image", data=data, mime_type="image/png")]
@@ -89,7 +89,7 @@ def create_mcp_server(source: ScreenshotSource) -> Server[Any]:
             # 名前は呼ぶ側の値なので、ログの文脈に入れない
             raise MCPError(code=INVALID_PARAMS, message=f"Unknown tool: {params.name}")
         with log.context(operation=params.name):
-            logger.info("道具が呼ばれた")
+            logger.info("ツールが呼ばれた")
             return await take_screenshot(source, params.arguments)
 
     def input_schema(name: str) -> dict[str, Any] | None:

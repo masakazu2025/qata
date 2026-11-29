@@ -5,8 +5,8 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 関わる要件：なし（コーディングの決まりに合わせる仕事。`notes/2026-11-30-coding-rules.md`）
 関わる契約：contracts/README.md（アプリ共通の決まり：秘密を出さない）
 
-コード：`src/qata_server/log.py`（形と文脈）、`src/qata_server/mcp_server.py`（道具の口の出入り）、`src/qata_server/__main__.py`（起動のときに `log.setup()`）
-テスト：`tests/test_log.py`、`tests/test_mcp_server.py`（道具の口のログ）
+コード：`src/qata_server/log.py`（形と文脈）、`src/qata_server/mcp_server.py`（ツールの口の出入り）、`src/qata_server/__main__.py`（起動のときに `log.setup()`）
+テスト：`tests/test_log.py`、`tests/test_mcp_server.py`（ツールの口のログ）
 
 ## ログの形
 
@@ -26,14 +26,14 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 
 | 番号 | 出来事 | どこで | レベル | 文 | 文脈 |
 | --- | --- | --- | --- | --- | --- |
-| LOG-EVENT-01 | 道具が呼ばれた（名前が `take_screenshot`） | MCP の口（`call_tool`） | info | 道具が呼ばれた | `operation=<道具の名前>` |
-| LOG-EVENT-02 | 道具が撮れた画像を返した | MCP の口 | info | 道具が結果を返した | `operation` |
-| LOG-EVENT-03 | 道具がエラーの結果を返した（`QataError`。引数の誤りも、qata-agent の失敗も） | MCP の口 | info | 道具がエラーを返した | `operation`、`code=<code>` |
-| LOG-EVENT-04 | 道具の中で予期しない例外が起きた（`internal_error` を返す） | MCP の口 | error | 道具で予期しないエラー。例外のスタックを、ここで一回だけ付ける | `operation`、`code=internal_error` |
-| LOG-EVENT-05 | ない道具の名前で呼ばれた（SHOT-CAUSE-02） | MCP の口 | 出さない | なし（名前は呼ぶ側の値で、長さも中身も決まっていないため） | なし |
+| LOG-EVENT-01 | ツールが呼ばれた（名前が `take_screenshot`） | MCP のインターフェース（`call_tool`） | info | ツールが呼ばれた | `operation=<ツールの名前>` |
+| LOG-EVENT-02 | ツールが撮れた画像を返した | MCP のインターフェース | info | ツールが結果を返した | `operation` |
+| LOG-EVENT-03 | ツールがエラーの結果を返した（`QataError`。引数の誤りも、qata-agent の失敗も） | MCP のインターフェース | info | ツールがエラーを返した | `operation`、`code=<code>` |
+| LOG-EVENT-04 | ツールの中で予期しない例外が起きた（`internal_error` を返す） | MCP のインターフェース | error | ツールで予期しないエラー。例外のスタックを、ここで一回だけ付ける | `operation`、`code=internal_error` |
+| LOG-EVENT-05 | ないツールの名前で呼ばれた（SHOT-CAUSE-02） | MCP のインターフェース | 出さない | なし（名前は呼ぶ側の値で、長さも中身も決まっていないため） | なし |
 | LOG-EVENT-06 | qata-agent とのやり取りが失敗した（つながらない、PNG でない、など。AGT-CAUSE・AGT-COMB） | `agent/` | debug | 何が起きたかと、例外の種類と文（`repr`）。場所の URL は出さない（[agent-client.md](agent-client.md)） | 口で入れた文脈（`operation`） |
 
-秘密：ログに出す値は、道具の名前・`code`・qata-agent の応答の型や状態・httpx の例外の `repr` だけ。qata-agent の場所は起動のときに `@`・`?`・`#` を断る（[startup.md](startup.md)）ので、出しても秘密は入らないが、ログには出さない。
+秘密：ログに出す値は、ツールの名前・`code`・qata-agent の応答の型や状態・httpx の例外の `repr` だけ。qata-agent の場所は起動のときに `@`・`?`・`#` を断る（[startup.md](startup.md)）ので、出しても秘密は入らないが、ログには出さない。
 
 ## 要件の段への提案
 

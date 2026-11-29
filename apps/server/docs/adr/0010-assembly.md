@@ -10,9 +10,9 @@
 ## 決めたこと
 
 * `__main__.main` が設定（引数と環境変数）を読み、ログを `log.setup()` で整え、中身の `AgentClient` を一つ作って `create_app` に渡す
-* `app.create_app(source)` が、受け取った中身を口に差し込む。MCP の口（`create_mcp_server(source)`）を作り、相手の確かめ（`LoopbackOnly`）を付け、HTTP のエラーの置き換えを登録する。`app.py` は組み立てるだけで、振る舞いを持たない
-* 口は中身を型（`mcp_server.ScreenshotSource` の Protocol）で受け、`AgentClient` を import しない。テストは偽物（`FakeSource`、httpx の `MockTransport` を渡した `AgentClient`）を同じ口から渡す
-* MCP の口は FastAPI の道でないので、`Depends` は使わず、`create_mcp_server` の引数で渡す（道具の関数は閉じた変数で中身を持つ）。`Depends` は REST の道（ステップ 9）から使う
+* `app.create_app(source)` が、受け取った中身を口に差し込む。MCP のインターフェース（`create_mcp_server(source)`）を作り、相手の確かめ（`LoopbackOnly`）を付け、HTTP のエラーの置き換えを登録する。`app.py` は組み立てるだけで、振る舞いを持たない
+* 口は中身を型（`mcp_server.ScreenshotSource` の Protocol）で受け、`AgentClient` を import しない。テストはモック（`FakeSource`、httpx の `MockTransport` を渡した `AgentClient`）を同じ口から渡す
+* MCP のインターフェースは FastAPI のパスでないので、`Depends` は使わず、`create_mcp_server` の引数で渡す（ツールの関数は閉じた変数で中身を持つ）。`Depends` は REST のパス（ステップ 9）から使う
 * DI のライブラリ・汎用の入れ物は入れない
 
 ## 理由
@@ -22,4 +22,4 @@
 
 ## 影響
 
-* DB（ステップ 3）を足すときは、エンジンとセッションを `__main__` か `create_app` の lifespan で作り、REST の道へは `Depends` で、MCP の道具へは引数で渡す。そのときにこの記録へ追記するか、置き換える
+* DB（ステップ 3）を足すときは、エンジンとセッションを `__main__` か `create_app` の lifespan で作り、REST のパスへは `Depends` で、MCP のツールへは引数で渡す。そのときにこの記録へ追記するか、置き換える

@@ -71,7 +71,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 
 ### ログ
 
-標準エラーに、一件を一行で出す。形は `<時刻> <レベル> qata-server <ロガー> <文> key=value…`（文脈は `operation`・`code` など）。既定は `info` 以上で、道具が呼ばれたことと、返した結果の `code` が出る。どの出来事をどのレベルで出すかは [docs/design/logging.md](docs/design/logging.md) を正にする。
+標準エラーに、一件を一行で出す。形は `<時刻> <レベル> qata-server <ロガー> <文> key=value…`（文脈は `operation`・`code` など）。既定は `info` 以上で、ツールが呼ばれたことと、返した結果の `code` が出る。どの出来事をどのレベルで出すかは [docs/design/logging.md](docs/design/logging.md) を正にする。
 
 ## 契約
 
@@ -97,11 +97,11 @@ uv run lint-imports
 
 * ruff の規則の組と pyright の `strict` は、`.claude/skills/worker-flow/coding-rules.md` の「lint と型」に合わせている。場所ごとに外すものは `pyproject.toml` の `per-file-ignores` に理由と一緒に書く
 * `lint-imports`（import-linter）は、import の向き（中身は口を import しない、口どうしは import しない、など）を確かめる。決まりは `pyproject.toml` の `[tool.importlinter]` にあり、モジュールを足したり移したりしたら同じ PR で直す
-* 大きさ（ファイル・関数の行数）は、リポジトリの根で `python -I .github/scripts/check_code_size.py server --strict` を回して確かめる
+* 大きさ（ファイル・関数の行数）は、リポジトリの根で `python -I .github/scripts/check_code_size.py server --strict` を実行して確かめる
 
 CI（GitHub Actions）は ubuntu-latest で、同じものを回す。
 
-テストでは qata-agent を本物で立てず、httpx の `MockTransport` で偽物に置き換える（`tests/conftest.py` の `fake_agent`）。MCP の口は、本物の uvicorn で立て、MCP の SDK のクライアントから Streamable HTTP でつないで確かめる（`tests/test_app.py`・`tests/test_loopback.py`）。
+テストでは qata-agent を本物で立てず、httpx の `MockTransport` でモックに置き換える（`tests/conftest.py` の `fake_agent`）。MCP のインターフェースは、本物の uvicorn で立て、MCP の SDK のクライアントから Streamable HTTP でつないで確かめる（`tests/test_app.py`・`tests/test_loopback.py`）。
 
 テストは設計の図や表（`docs/design/`）から作り、確かめている番号（`SHOT-CAUSE-03` など）を、説明の一行目かパラメータの `id` に書く。どの番号もどれかのテストに書かれていることを `tests/test_design.py` が確かめる。不具合と考えるマスは `xfail(strict=True, raises=AssertionError)` にしている（[ADR 0006](docs/adr/0006-design-ids-in-tests.md)）。
 

@@ -1,6 +1,6 @@
 # qata-agent の呼び出し
 
-qata-agent の `GET /screenshot` を呼び、撮れた PNG を返すか、失敗を `QataError`（道具のエラーの `code` と説明）にして投げる。待つ時間と、読む大きさに上限を置く。
+qata-agent の `GET /screenshot` を呼び、撮れた PNG を返すか、失敗を `QataError`（ツールのエラーの `code` と説明）にして投げる。待つ時間と、読む大きさに上限を置く。
 
 関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md）
 関わる契約：contracts/qata-agent/openapi.yaml、contracts/schemas/problem.schema.json、contracts/qata-server/mcp.md（エラーの code）、contracts/README.md（秘密を出さない）
