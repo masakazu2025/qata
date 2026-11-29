@@ -2,13 +2,14 @@
 // 使い方：
 //   node .claude/scripts/task-session.mjs --name <名前> --prompt-file <頼むことのファイル>
 //   node .claude/scripts/task-session.mjs --resume <名前かセッションの ID> --prompt-file <答えのファイル>
+//   node .claude/scripts/task-session.mjs --continue <名前かセッションの ID>   （上限などで切られたあと、止まったところから続ける）
 //   node .claude/scripts/task-session.mjs --remove <名前>
 // セッションごとに worktree（.claude/worktrees/task-<名前>/）を作ってそこで起動する。同時に何本立ててもぶつからないため。
 // 利用の上限で止まったら、戻る時刻まで待って、同じセッションに続きを頼む（lib/claude-session.mjs）。
 // 経過は local/sessions/<名前>.jsonl に、名前・ID・worktree の対応は local/sessions/<名前>.json に書き、
 // 標準出力には ID と最後の返答だけを出す。決まりは .claude/lead/sessions.md にある。
 import { readFileSync } from "node:fs";
-import { removeSession, runSession } from "./lib/claude-session.mjs";
+import { CONTINUE_PROMPT, removeSession, runSession } from "./lib/claude-session.mjs";
 
 const args = process.argv.slice(2);
 const opt = (k) => {
@@ -31,13 +32,14 @@ if (removeName) {
 }
 
 const name = opt("--name");
-const resumeKey = opt("--resume");
+const continueKey = opt("--continue");
+const resumeKey = opt("--resume") ?? continueKey;
 const promptFile = opt("--prompt-file");
-if (!promptFile || (!name && !resumeKey)) fail("--prompt-file と、--name か --resume のどちらかが要る（消すときは --remove）");
+if ((!promptFile && !continueKey) || (!name && !resumeKey)) fail("--prompt-file と、--name か --resume のどちらかが要る（続けるだけなら --continue、消すときは --remove）");
 
 let out;
 try {
-  out = await runSession({ name, resumeKey, prompt: readFileSync(promptFile, "utf8") });
+  out = await runSession({ name, resumeKey, prompt: promptFile ? readFileSync(promptFile, "utf8") : CONTINUE_PROMPT });
 } catch (e) {
   fail(e.message);
 }

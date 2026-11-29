@@ -3,7 +3,7 @@
 //
 // 利用の上限に当たったら、戻る時刻まで待って、同じセッションに「止まったところから続けて」を渡す。
 // 見分け方：stream-json に流れる rate_limit_event の status が "allowed" 以外なら上限。戻る時刻はその resetsAt。
-// それがなくても、エラーで終わり、返答か API のエラーに上限らしい文言（usage limit・rate limit・429 など）があれば上限とみなし、
+// それがなくても、エラーで終わり、API のエラーが 429 か、返答が上限のときの短い文（LIMIT_TEXT）なら上限とみなし、
 // 戻る時刻が分からないので UNKNOWN_RESET_WAIT_MS 待って試す。どちらにも当たらないエラーは、ただのエラーとして返す。
 import { execFileSync, spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -18,7 +18,8 @@ mkdirSync(SESSIONS, { recursive: true });
 export const CONTINUE_PROMPT = "利用の上限で止まっていた。上限が戻ったので、止まったところから続けて。止まっていた担当があれば、同じ担当に続きを頼む。";
 const UNKNOWN_RESET_WAIT_MS = Number(process.env.QATA_UNKNOWN_RESET_WAIT_MS ?? 30 * 60 * 1000); // 試すときだけ短くする
 const RESET_MARGIN_MS = Number(process.env.QATA_RESET_MARGIN_MS ?? 2 * 60 * 1000); // 試すときだけ短くする
-const LIMIT_TEXT = /usage limit|rate[ _-]?limit|limit (reached|exceeded)|hit your (usage )?limit|too many requests|\b429\b|overloaded/i;
+// 返答の本文に当てるのは、上限のときの短い文だけ（仕事の中身の「rate limit」や「PR #429」に当てないため）
+const LIMIT_TEXT = /usage limit reached|hit your (usage )?limit/i;
 
 // 試すときは QATA_CLAUDE_CMD に、claude の代わりに起動するコマンドを JSON の配列で入れる（例：["node","fake-claude.mjs"]）
 const CLAUDE_CMD = process.env.QATA_CLAUDE_CMD ? JSON.parse(process.env.QATA_CLAUDE_CMD) : ["claude"];
@@ -149,9 +150,12 @@ function runOnce(rec, prompt, resume) {
         resolveRun({ ...base, kind: "limit", resetsAt: limitInfo.resetsAt ? limitInfo.resetsAt * 1000 : undefined, detail: limitInfo.rateLimitType ?? limitInfo.status });
         return;
       }
-      const text = `${last?.result ?? ""} ${last?.api_error_status ?? ""} ${last?.subtype ?? ""}`;
-      if (failed && (LIMIT_TEXT.test(text) || last?.api_error_status === 429)) {
-        resolveRun({ ...base, kind: "limit", resetsAt: undefined, detail: text.trim().slice(0, 200) });
+      const body = String(last?.result ?? "");
+      const textLimit = body.length < 300 && LIMIT_TEXT.test(body);
+      if (failed && (textLimit || last?.api_error_status === 429 || /rate_limit/i.test(String(last?.subtype ?? "")))) {
+        // 「...|<UNIX 秒>」の形で戻る時刻が付いていれば使う
+        const at = Number(body.match(/\|(\d{10})\b/)?.[1]);
+        resolveRun({ ...base, kind: "limit", resetsAt: at ? at * 1000 : undefined, detail: (body || String(last?.api_error_status ?? "")).trim().slice(0, 200) });
         return;
       }
       if (!result) {

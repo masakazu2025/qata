@@ -1,17 +1,19 @@
 // 人がいない間に、steps.md のステップを一つずつ、仕事のセッションで回し続ける。
-// 人が始める合図：node .claude/scripts/autopilot.mjs [--sleep-when-done] [--max-steps 3] [--idea ideas/0001-legacy-app-testing]
+// 人が始める合図：node .claude/scripts/autopilot.mjs --background [--sleep-when-done] [--max-runs 3] [--idea ideas/0001-legacy-app-testing]
+//   --background：自分を切り離して起動し直し、すぐ返る（窓口の Bash の道具の時間切れで切られないため）
 // 試すとき：--dry-run（セッションを立てずに、次に回すステップと止まり方を出す）。claude の代わりは QATA_CLAUDE_CMD（lib/claude-session.mjs）
 //
 // * Claude のセッションではなく、この node のスクリプトが回す。利用の上限でも止まらずに待てるため
 // * 一度に一つのセッションだけ立てる。ステップは前の上に積むので、並べても速くならない
 // * 上限は lib/claude-session.mjs が見分けて、戻る時刻まで待って続ける。長く待つときは、起こすタイマーが使えればスリープして待つ
-// * 進められなくなったら、人への報告を local/autopilot/ に書き、--sleep-when-done なら、人が触っていないのを確かめてスリープする
-// 決まりは .claude/lead/unattended.md にある。
-import { execFileSync } from "node:child_process";
+// * 進められなくなったら、人への報告を local/autopilot/ に書き、--sleep-when-done なら、人が使っていないのを確かめてスリープする
+// 決まりは .claude/lead/unattended.md にある。数の決めはこのファイルの定数だけに置く。
+import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { findRecord, ROOT, runSession, waitUntil } from "./lib/claude-session.mjs";
-import { idleSeconds, keepAwake, locked, personUsing, scheduleWake, sleepNow, unscheduleWake, wakeTimersAllowed } from "./lib/power.mjs";
+import { idleSeconds, keepAwake, personUsing, scheduleWake, sleepNow, unscheduleWake, wakeTimersAllowed } from "./lib/power.mjs";
 
 const args = process.argv.slice(2);
 const flag = (k) => args.includes(k);
@@ -20,27 +22,41 @@ const opt = (k, d) => {
   return i >= 0 ? args[i + 1] : d;
 };
 const IDEA = opt("--idea", "ideas/0001-legacy-app-testing");
-const MAX_STEPS = Number(opt("--max-steps", "3"));
+const MAX_RUNS = Number(opt("--max-runs", "3")); // 立てる（続ける）セッションの数の上限
 const SLEEP_WHEN_DONE = flag("--sleep-when-done");
 const DRY = flag("--dry-run");
-const IDLE_MIN = Number(opt("--idle-minutes", "15")); // 人が触ってからこれだけ経っていなければ、スリープしない
+const IDLE_MIN = 15; // 人が触ってからこれだけ経っていなければ、スリープしない
 const SLEEP_WAIT_MIN = 20; // 上限でこれより長く待つときだけ、スリープして待つ
-const MAX_SAME_STEP_FAILS = 2;
+const MAX_SAME_STEP_FAILS = 2; // この回のうちに、同じステップがこれだけ続けて終わらなかったら止める
+
+const DIR = join(ROOT, "local", "autopilot");
+mkdirSync(DIR, { recursive: true });
+const LOG = join(DIR, "autopilot.log");
+
+if (flag("--background")) {
+  const rest = args.filter((a) => a !== "--background");
+  // 経過は log() が LOG に書くので、出力は捨てる
+  const child = spawn(process.execPath, [fileURLToPath(import.meta.url), ...rest], { detached: true, stdio: "ignore", windowsHide: true, cwd: ROOT });
+  child.unref();
+  console.log(`切り離して始めた（pid ${child.pid}）。経過：${LOG}`);
+  process.exit(0);
+}
 
 // 仕事のセッションと、その中の担当に「人がいない間」と知らせる（本物の画面が要るテストを外して回すため。スキル worker-flow）
 process.env.QATA_UNATTENDED = "1";
 
-const DIR = join(ROOT, "local", "autopilot");
-mkdirSync(DIR, { recursive: true });
-const STATE = join(DIR, "state.json");
-const LOG = join(DIR, "autopilot.log");
 const log = (msg) => {
   const line = `${new Date().toISOString()} ${msg}`;
   console.error(line);
   appendFileSync(LOG, line + "\n");
 };
-const state = existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : { done: [], blocked: {}, fails: {} };
+// 回をまたいで持ち越すのは、済んだステップだけ。止めた流れは人の判断の issue から、失敗の数はこの回だけで数える
+const STATE = join(DIR, "state.json");
+const saved = existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : {};
+const state = { done: saved.done ?? [] };
 const saveState = () => writeFileSync(STATE, JSON.stringify(state, null, 2) + "\n");
+const fails = {};
+const blockedThisRun = {}; // ステップの番号 → 理由
 
 const git = (...a) => execFileSync("git", ["-C", ROOT, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 
@@ -51,30 +67,49 @@ function readSteps() {
   } catch {
     log("origin から main を取れなかった。手元の origin/main を読む");
   }
-  const text = git("show", `origin/main:${IDEA}/steps.md`);
-  return text
+  return git("show", `origin/main:${IDEA}/steps.md`)
     .split("\n")
     .filter((l) => /^\|\s*\d+\s*\|/.test(l))
     .map((l) => {
       const c = l.split("|").map((s) => s.trim());
-      return { no: Number(c[1]), category: c[2], title: c[3], status: c[6] };
+      return { no: Number(c[1]), title: c[3], status: c[6] };
     });
 }
 
-function nextStep(steps) {
-  return steps.find((s) => s.status !== "完了" && !state.done.includes(s.no) && !state.blocked[s.no]);
+// 開いている人の判断の issue。急ぎのものは、本文の「どこから」の節にあるステップの番号を、止めた流れとする
+function openDecisions() {
+  try {
+    const list = JSON.parse(execFileSync("gh", ["issue", "list", "--label", "人の判断", "--state", "open", "--json", "number,title,labels,body"], { cwd: ROOT, encoding: "utf8" }));
+    const urgent = list.filter((i) => i.labels.some((l) => l.name === "急ぎ"));
+    for (const i of urgent) {
+      const from = i.body.split(/^##\s*どこから\s*$/m)[1] ?? "";
+      i.steps = [...from.matchAll(/ステップ\s*(\d+)/g)].map((m) => Number(m[1]));
+    }
+    return { urgent, normal: list.filter((i) => !urgent.includes(i)) };
+  } catch {
+    return { urgent: [], normal: [], unknown: true };
+  }
 }
 
-function promptFor(step) {
-  const blocked = Object.entries(state.blocked).map(([n, r]) => `${n}（${r}）`).join("、") || "なし";
+function blockedSteps(decisions) {
+  const map = { ...blockedThisRun };
+  for (const i of decisions.urgent) for (const n of i.steps) map[n] ??= `#${i.number}`;
+  return map;
+}
+
+function promptFor(step, decisions) {
+  const blocked = blockedSteps(decisions);
+  const lines = Object.entries(blocked).map(([n, r]) => `ステップ ${n}（${r}）`);
+  for (const i of decisions.urgent) if (!i.steps.length) lines.push(`#${i.number} ${i.title}（ステップの番号なし。中身を読んで、乗るかを見る）`);
   return readFileSync(join(ROOT, ".claude", "lead", "autopilot-prompt.md"), "utf8")
     .replaceAll("{{idea}}", IDEA)
     .replaceAll("{{step}}", String(step.no))
     .replaceAll("{{title}}", step.title)
-    .replaceAll("{{blocked}}", blocked)
+    .replaceAll("{{blocked}}", lines.join("、") || "なし")
     .replaceAll("{{root}}", ROOT);
 }
 
+// 状態の行の言葉は .claude/lead/task-session.md の「最後の返答」と autopilot-prompt.md にそろえる
 function parseReply(text = "") {
   const status = text.match(/状態[：:]\s*(.+)/)?.[1] ?? "";
   const num = (re) => Number(text.match(re)?.[1] ?? 0);
@@ -86,37 +121,36 @@ function parseReply(text = "") {
   };
 }
 
-// 上限で待つ。長く待つときは、起こすタイマーが使え、人が触っていなければ、スリープして待つ
+// 続けるセッションがあれば続け、なければ使っていない名前で立てる（sessionId のない記録や消した記録の名前は使わない）
+function sessionFor(step) {
+  for (let k = 1; ; k++) {
+    const name = k === 1 ? `step-${step.no}` : `step-${step.no}-${k}`;
+    const rec = findRecord(name);
+    if (!rec || rec.legacy) return { name };
+    if (rec.sessionId && !rec.removed) return { resumeKey: name };
+  }
+}
+
 let stopAwake = () => {};
 async function onLimitWait(until) {
   const longWait = until - Date.now() > SLEEP_WAIT_MIN * 60_000;
   const wake = wakeTimersAllowed();
-  if (SLEEP_WHEN_DONE && longWait && wake.allowed && !personUsing(IDLE_MIN)) {
+  const usingNow = personUsing(IDLE_MIN);
+  if (SLEEP_WHEN_DONE && longWait && wake.allowed && !usingNow.using) {
     log(`上限で ${new Date(until).toLocaleString()} まで待つ。起こすタスクを置いてスリープする`);
     scheduleWake(until - 60_000);
     stopAwake();
     sleepNow();
+    stopAwake = keepAwake(); // 起きたらすぐ。タイマーで起きて入力がないと、Windows はすぐ寝直すため
     await waitUntil(until);
     unscheduleWake();
-    stopAwake = keepAwake();
     return;
   }
-  if (SLEEP_WHEN_DONE && longWait && !wake.allowed) log("起こすタイマーが使えない（電源の設定「スリープ解除タイマーの許可」が「有効」でない）ので、起きたまま待つ");
+  if (SLEEP_WHEN_DONE && longWait) log(`起きたまま待つ（${!wake.allowed ? "スリープ解除タイマーが「有効」でない" : usingNow.why}）`);
   await waitUntil(until);
 }
 
-function openDecisions() {
-  try {
-    const list = JSON.parse(execFileSync("gh", ["issue", "list", "--label", "人の判断", "--state", "open", "--json", "number,title,labels"], { cwd: ROOT, encoding: "utf8" }));
-    const has = (i, n) => i.labels.some((l) => l.name === n);
-    return { urgent: list.filter((i) => has(i, "急ぎ")), normal: list.filter((i) => !has(i, "急ぎ")) };
-  } catch {
-    return { urgent: [], normal: [], unknown: true };
-  }
-}
-
-function writeReport(runs, reason) {
-  const d = openDecisions();
+function writeReport(runs, reason, decisions, sleepNote) {
   const sum = (k) => runs.reduce((a, r) => a + (r[k] ?? 0), 0);
   const wake = wakeTimersAllowed();
   const lines = [
@@ -124,24 +158,25 @@ function writeReport(runs, reason) {
     "",
     `止まった理由：${reason}`,
     "",
-    "## 回したステップ",
+    "## 回したセッション",
     "",
-    "| ステップ | 結果 | 状態の行 | 上限で待った回数 |",
-    "| --- | --- | --- | --- |",
-    ...runs.map((r) => `| ${r.step} | ${r.kind} | ${r.line ?? r.detail ?? ""} | ${r.limitRetries ?? 0} |`),
+    "| ステップ | セッション | 結果 | 状態の行 | 上限で待った回数 |",
+    "| --- | --- | --- | --- | --- |",
+    ...runs.map((r) => `| ${r.step} | ${r.name ?? ""} | ${r.kind} | ${r.line || r.detail || ""} | ${r.limitRetries ?? 0} |`),
     "",
     "## 人の判断（開いている issue）",
     "",
-    d.unknown ? "gh で読めなかった" : `急ぎ ${d.urgent.length} 件・ふつう ${d.normal.length} 件`,
-    ...[...d.urgent, ...d.normal].map((i) => `* #${i.number} ${i.title}`),
+    decisions.unknown ? "gh で読めなかった" : `急ぎ ${decisions.urgent.length} 件・ふつう ${decisions.normal.length} 件`,
+    ...[...decisions.urgent, ...decisions.normal].map((i) => `* #${i.number} ${i.title}`),
     "",
-    "## 積んだもの（このとき回した分）",
+    "## 積んだもの（この回の分）",
     "",
-    `仮決め ${sum("provisional")} 件・制限事項 ${sum("limits")} 件。人が戻ってから回す確かめは local/pending-checks.md`,
+    `仮決め ${sum("provisional")} 件・制限事項 ${sum("limits")} 件。人が戻ってから回す確かめは ${join(ROOT, "local", "pending-checks.md")}`,
     "",
-    "## PC の設定",
+    "## PC の設定とスリープ",
     "",
-    wake.allowed ? "スリープ解除タイマーは使える" : `スリープ解除タイマーが「有効」でない（AC の値 ${wake.ac}）。上限で長く待つときもスリープしなかった`,
+    wake.allowed ? "* スリープ解除タイマーは使える" : `* スリープ解除タイマーが「有効」でない（AC の値 ${wake.ac}）。上限で長く待つときもスリープしない`,
+    sleepNote ? `* ${sleepNote}` : "",
     "",
   ];
   const file = join(DIR, `report-${new Date().toISOString().replace(/[:.]/g, "-")}.md`);
@@ -149,10 +184,84 @@ function writeReport(runs, reason) {
   return file;
 }
 
-async function sleepWhenIdle() {
-  // 人が触っている間はスリープしない。触らなくなるまで待つ
-  while (personUsing(IDLE_MIN)) {
-    log(`人が ${IDLE_MIN} 分以内に PC を触っているので、スリープを待つ`);
+// ---- 回す ----
+async function main() {
+  const runs = [];
+  let reason = "";
+  log(`始めた：${IDEA}、最大 ${MAX_RUNS} セッション${SLEEP_WHEN_DONE ? "、終わったらスリープ" : ""}${DRY ? "（試し）" : ""}`);
+  while (true) {
+    if (runs.length >= MAX_RUNS) {
+      reason = `決めたセッションの数（${MAX_RUNS}）を回した`;
+      break;
+    }
+    const decisions = openDecisions();
+    const blocked = blockedSteps(decisions);
+    const step = readSteps().find((s) => s.status !== "完了" && !state.done.includes(s.no) && !blocked[s.no]);
+    if (!step) {
+      reason = Object.keys(blocked).length ? `残りのステップがない（止めた流れ：${Object.keys(blocked).join("、")}）` : "ステップを回し終えた";
+      break;
+    }
+    const target = sessionFor(step);
+    log(`ステップ ${step.no}（${step.title}）を ${target.name ?? target.resumeKey} で${target.resumeKey ? "続ける" : "始める"}`);
+    if (DRY) {
+      runs.push({ step: step.no, name: target.name ?? target.resumeKey, kind: "dry-run", line: target.resumeKey ? "続けるはず" : "始めるはず" });
+      state.done.push(step.no); // 試しでは、次のステップを見るために済んだことにする（state は書かない）
+      continue;
+    }
+
+    let out;
+    try {
+      out = await runSession({ ...target, prompt: promptFor(step, decisions), onLimitWait, log });
+    } catch (e) {
+      out = { kind: "error", detail: e.message };
+    }
+    const parsed = out.kind === "ok" ? parseReply(out.result) : { status: "stopped" };
+    const run = { step: step.no, ...out, ...parsed };
+    delete run.result;
+    runs.push(run);
+    log(`ステップ ${step.no}：${out.kind} ${parsed.line || out.detail || ""}`);
+
+    if (out.kind === "limit") {
+      reason = `利用の上限から戻れなかった（${out.detail ?? "?"}）`;
+      break;
+    }
+    if (parsed.status === "done") {
+      state.done.push(step.no);
+      delete fails[step.no];
+      saveState();
+    } else if (parsed.status === "blocked") {
+      blockedThisRun[step.no] = parsed.line || "人の判断";
+    } else {
+      fails[step.no] = (fails[step.no] ?? 0) + 1;
+      if (fails[step.no] >= MAX_SAME_STEP_FAILS) {
+        reason = `ステップ ${step.no} が ${MAX_SAME_STEP_FAILS} 回続けて終わらなかった（${out.detail || parsed.line || "?"}）`;
+        break;
+      }
+    }
+  }
+
+  if (DRY) {
+    for (const r of runs) console.log(`ステップ ${r.step}（${r.name}）：${r.line}`);
+    console.log(`止まる理由：${reason}`);
+    const w = wakeTimersAllowed();
+    const u = personUsing(IDLE_MIN);
+    console.log(`スリープ解除タイマー：${w.allowed ? "使える" : `使えない（AC の値 ${w.ac}）`}。人が使っているとみなすか：${u.using}（${u.why}、${idleSeconds()} 秒）`);
+    return;
+  }
+
+  let sleepNote = "";
+  const using = personUsing(IDLE_MIN);
+  if (SLEEP_WHEN_DONE) sleepNote = using.using ? `スリープしなかった：${using.why}。触らなくなるまで待つ` : `スリープした（${using.why}）`;
+  const report = writeReport(runs, reason, openDecisions(), sleepNote);
+  log(`止めた：${reason}。報告：${report}`);
+  console.log(report);
+  if (!SLEEP_WHEN_DONE) return;
+  // 人が使っている（読めないときも含む）間はスリープしない。使わなくなるまで待つ
+  for (let u = using; u.using; u = personUsing(IDLE_MIN)) {
+    if (u.why === "触ってからの時間が読めない") {
+      log("触ってからの時間が読めないので、スリープしない");
+      return;
+    }
     await new Promise((r) => setTimeout(r, 5 * 60_000));
   }
   log("スリープする");
@@ -160,73 +269,16 @@ async function sleepWhenIdle() {
   sleepNow();
 }
 
-// ---- 回す ----
-const runs = [];
-let reason = "";
-if (!DRY) stopAwake = keepAwake();
-log(`始めた：${IDEA}、最大 ${MAX_STEPS} 段${SLEEP_WHEN_DONE ? "、終わったらスリープ" : ""}${DRY ? "（試し）" : ""}`);
-while (true) {
-  if (runs.length >= MAX_STEPS) {
-    reason = `決めた段数（${MAX_STEPS}）を回した`;
-    break;
-  }
-  const steps = readSteps();
-  const step = nextStep(steps);
-  if (!step) {
-    reason = Object.keys(state.blocked).length ? `残りのステップは、人の判断待ちで止めた流れの外にない（止めた：${Object.keys(state.blocked).join("、")}）` : "ステップを回し終えた";
-    break;
-  }
-  const name = `step-${step.no}`;
-  const rec = findRecord(name);
-  const resumeKey = rec?.sessionId && !rec.removed ? name : undefined;
-  log(`ステップ ${step.no}（${step.title}）を${resumeKey ? "続ける" : "始める"}`);
-  if (DRY) {
-    runs.push({ step: step.no, kind: "dry-run", line: resumeKey ? "続けるはず" : "始めるはず" });
-    state.done.push(step.no); // 試しでは、次のステップを見るために済んだことにする（state は書かない）
-    continue;
-  }
-
-  let out;
-  try {
-    out = await runSession({ name: resumeKey ? undefined : name, resumeKey, prompt: promptFor(step), onLimitWait, log });
-  } catch (e) {
-    out = { kind: "error", detail: e.message };
-  }
-  const parsed = out.kind === "ok" ? parseReply(out.result) : { status: "stopped" };
-  const run = { step: step.no, ...out, ...parsed };
-  delete run.result;
-  runs.push(run);
-  log(`ステップ ${step.no}：${out.kind} ${parsed.line ?? out.detail ?? ""}`);
-
-  if (out.kind === "limit") {
-    reason = `利用の上限から戻れなかった（${out.detail ?? "?"}）`;
-    break;
-  }
-  if (parsed.status === "done") {
-    state.done.push(step.no);
-    delete state.fails[step.no];
-  } else if (parsed.status === "blocked") {
-    state.blocked[step.no] = parsed.line || "人の判断";
-  } else {
-    state.fails[step.no] = (state.fails[step.no] ?? 0) + 1;
-    if (state.fails[step.no] >= MAX_SAME_STEP_FAILS) {
-      saveState();
-      reason = `ステップ ${step.no} が ${MAX_SAME_STEP_FAILS} 回続けて終わらなかった（${out.detail ?? parsed.line ?? "?"}）`;
-      break;
-    }
-  }
-  saveState();
+if (!DRY) {
+  unscheduleWake(); // 前の回が落ちて残した起こすタスクを消す
+  stopAwake = keepAwake();
 }
-
-if (DRY) {
-  for (const r of runs) console.log(`ステップ ${r.step}：${r.line}`);
-  console.log(`止まる理由：${reason}`);
-  const w = wakeTimersAllowed();
-  console.log(`スリープ解除タイマー：${w.allowed ? "使える" : `使えない（AC の値 ${w.ac}）`}。人が触ってから：${idleSeconds()} 秒、ロック：${locked()}、人が使っているとみなすか：${personUsing(IDLE_MIN)}`);
-  process.exit(0);
+try {
+  await main();
+} catch (e) {
+  log(`落ちた：${e.stack ?? e.message}`);
+  process.exitCode = 1;
+} finally {
+  stopAwake();
+  if (!DRY) unscheduleWake();
 }
-const report = writeReport(runs, reason);
-log(`止めた：${reason}。報告：${report}`);
-console.log(report);
-if (SLEEP_WHEN_DONE) await sleepWhenIdle();
-stopAwake();

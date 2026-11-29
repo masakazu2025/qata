@@ -1,9 +1,9 @@
 // autopilot.mjs が使う、Windows の電源まわり。PC の設定は読むだけで、変えない。
 // * keepAwake：回している間、Windows が勝手にスリープしないようにする（SetThreadExecutionState）
-// * idleSeconds：人が最後にキーかマウスを触ってからの秒数。locked：画面がロックされているか（LogonUI が動いているか）
-// * personUsing：人が使っているか。ロック中なら使っていない。ロックしていなければ、触ってからの秒数で見る。
-//   ただし、その秒数が起動してからの時間とほぼ同じなら読めていない（このセッションの入力を見られない）ので、使っていないとみなす
-//   （--sleep-when-done は、人が離れるときに付ける合図なので）
+// * idleSeconds：人が最後にキーかマウスを触ってからの秒数（このプロセスのセッションの入力）
+// * personUsing：人が使っているか。触ってからの秒数が読めて、決めた分より長いときだけ「使っていない」とする。
+//   読めないとき（起動からの時間とほぼ同じ。人の画面と別のセッションから起動したときなど）は、「使っている」とみなしてスリープしない。
+//   画面のロックは見ない（ほかのセッションのロック画面や Ctrl+Alt+Del の画面と見分けられないため）
 // * wakeTimersAllowed：電源の設定「スリープ解除タイマーの許可」が「有効」か（「重要なスリープ解除タイマーのみ」では、タスク スケジューラで起こせない）
 // * scheduleWake / unscheduleWake：起こす時刻に、タスク スケジューラの「タスクを実行するためにスリープを解除する」のタスクを置く・消す
 // * sleepNow：スリープ（休止状態ではなく）にする
@@ -14,11 +14,12 @@ const ps = (script) =>
   execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
 export function keepAwake() {
-  // ES_CONTINUOUS | ES_SYSTEM_REQUIRED。この PowerShell が生きている間だけ効く
+  // ES_CONTINUOUS | ES_SYSTEM_REQUIRED。この PowerShell が生きている間だけ効く。
+  // Windows では親の node が落ちても子は残るので、親の pid が消えたら自分で終わる
   const script = `
 $sig = '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint esFlags);'
 $k = Add-Type -MemberDefinition $sig -Name Power -Namespace QataAutopilot -PassThru
-while ($true) { [void]$k::SetThreadExecutionState([uint32]"0x80000001"); Start-Sleep -Seconds 30 }`;
+while (Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue) { [void]$k::SetThreadExecutionState([uint32]"0x80000001"); Start-Sleep -Seconds 30 }`;
   const child = spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { stdio: "ignore", windowsHide: true });
   return () => {
     try {
@@ -45,20 +46,11 @@ if ($d -lt 0) { $d += 0x100000000L }
   return Number(ps(script));
 }
 
-export function locked() {
-  try {
-    return ps("[bool](Get-Process LogonUI -ErrorAction SilentlyContinue)") === "True";
-  } catch {
-    return false;
-  }
-}
-
 export function personUsing(idleMinutes) {
-  if (locked()) return false;
   const idle = idleSeconds();
   const uptime = Number(ps("[long]((Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime).TotalSeconds"));
-  if (idle >= uptime - 120) return false;
-  return idle < idleMinutes * 60;
+  if (idle >= uptime - 120) return { using: true, why: "触ってからの時間が読めない" };
+  return idle < idleMinutes * 60 ? { using: true, why: `${Math.floor(idle / 60)} 分前に触った` } : { using: false, why: `${Math.floor(idle / 60)} 分触っていない` };
 }
 
 // powercfg の出力は言語で変わるので、最後の二つの 16 進数（AC と DC の今の値）を読む
