@@ -36,6 +36,10 @@ uv run qata-agent --port 8123  # ポートを変える
 | --- | --- |
 | `GET /screenshot` | 全モニターを一枚に撮ったスクリーンショット（`200`、`image/png`） |
 
+### 制限
+
+* リモートデスクトップでつないだ側が、その窓を最小化している間は、正しく撮れない（黒い画像が `200` で返るか、`screenshot_failed` になる）。状態では見分けられないため、制限としている（[docs/design/screen-state.md](docs/design/screen-state.md)）
+
 ### エラー
 
 エラーは Problem Details に `code` を足した形（`application/problem+json`）で返す。
