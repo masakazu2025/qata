@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import ctypes
+import dataclasses
 import sys
+from collections.abc import Callable
 from typing import Any, cast
 
 import pytest
@@ -37,8 +39,22 @@ windows_only = pytest.mark.skipif(
 )
 
 
-def with_(**changes) -> SessionInfo:
-    return SessionInfo(**{**UNLOCKED.__dict__, **changes})
+def with_(**changes: Any) -> SessionInfo:
+    return dataclasses.replace(UNLOCKED, **changes)
+
+
+def returns(value: object) -> Callable[..., object]:
+    """どんな引数で呼ばれても value を返す、Windows の API の偽物。"""
+
+    def stub(*args: object) -> object:
+        return value
+
+    return stub
+
+
+def collect(into: list[int]) -> Callable[[int], None]:
+    """渡されたハンドルを into に集める、閉じる API の偽物。"""
+    return into.append
 
 
 @pytest.mark.parametrize(
@@ -134,12 +150,12 @@ def with_(**changes) -> SessionInfo:
         pytest.param(SessionInfo(), ScreenState.AVAILABLE, id="STATE-COMB-08"),
     ],
 )
-def test_classify(info, expected):
+def test_classify(info: SessionInfo, expected: ScreenState):
     """STATE-COMB-01〜08：上の行から順に見て、最初に当てはまった行で決まる。"""
     assert classify(info) is expected
 
 
-def test_not_windows_is_available(monkeypatch):
+def test_not_windows_is_available(monkeypatch: pytest.MonkeyPatch):
     """STATE-READ-08：Windows でなければ、調べずに撮れるとする。"""
 
     def read() -> SessionInfo:
@@ -150,12 +166,14 @@ def test_not_windows_is_available(monkeypatch):
     assert screen_state() is ScreenState.AVAILABLE
 
 
+@pytest.mark.real_screen
 @windows_only
 def test_real_session_is_available():
     """STATE-READ-01：本物のセッション。テストはロックしていないデスクトップで回す。"""
     assert screen_state() is ScreenState.AVAILABLE
 
 
+@pytest.mark.real_screen
 @windows_only
 def test_real_session_info_is_read():
     """STATE-READ-01：本物のセッションで、どの値も読める。"""
@@ -166,17 +184,23 @@ def test_real_session_info_is_read():
 
 
 @pytest.fixture
-def freed(monkeypatch) -> list[int | None]:
+def freed(monkeypatch: pytest.MonkeyPatch) -> list[int | None]:
     """WTSFreeMemory に渡されたアドレスを集める（本物は呼ばない）。"""
     seen: list[int | None] = []
-    monkeypatch.setattr(win, "_free", lambda p: seen.append(p.value))
+
+    def free(pointer: ctypes.c_void_p) -> None:
+        seen.append(pointer.value)
+
+    monkeypatch.setattr(win, "_free", free)
     return seen
 
 
 @windows_only
-def test_session_query_failure_is_unread(monkeypatch, freed):
+def test_session_query_failure_is_unread(
+    monkeypatch: pytest.MonkeyPatch, freed: list[int | None]
+):
     """STATE-READ-02：問い合わせが失敗したら、セッションの値は None。領域は放さない。"""
-    monkeypatch.setattr(win, "_query", lambda *args: False)
+    monkeypatch.setattr(win, "_query", returns(False))
     info = win._read_session_info()
     assert (info.user_name, info.connect_state, info.session_flags) == (
         None,
@@ -188,14 +212,16 @@ def test_session_query_failure_is_unread(monkeypatch, freed):
 
 
 @windows_only
-def test_session_level_other_than_1_is_unread(monkeypatch, freed):
+def test_session_level_other_than_1_is_unread(
+    monkeypatch: pytest.MonkeyPatch, freed: list[int | None]
+):
     """STATE-READ-03：Level が 1 でなければ、値は None。読んだ領域は放す。"""
-    data = win._WTSINFOEXW()
+    data = win._WtsInfoExW()
     data.Level = 2
     address = ctypes.addressof(data)
 
-    def query(server, session_id, info_class, buffer, size) -> bool:
-        buffer._obj.value = address  # byref で渡された c_void_p に書く
+    def query(*args: Any) -> bool:
+        args[3]._obj.value = address  # byref で渡された c_void_p（4 つ目）に書く
         return True
 
     monkeypatch.setattr(win, "_query", query)
@@ -204,9 +230,11 @@ def test_session_level_other_than_1_is_unread(monkeypatch, freed):
 
 
 @windows_only
-def test_session_level_1_is_read(monkeypatch, freed):
+def test_session_level_1_is_read(
+    monkeypatch: pytest.MonkeyPatch, freed: list[int | None]
+):
     """STATE-READ-01：Level 1 の値を読み、読んだ領域は放す。"""
-    data = win._WTSINFOEXW()
+    data = win._WtsInfoExW()
     data.Level = 1
     level1 = data.Data.WTSInfoExLevel1
     level1.UserName = "tester"
@@ -214,8 +242,8 @@ def test_session_level_1_is_read(monkeypatch, freed):
     level1.SessionFlags = WTS_SESSIONSTATE_LOCK
     address = ctypes.addressof(data)
 
-    def query(server, session_id, info_class, buffer, size) -> bool:
-        buffer._obj.value = address
+    def query(*args: Any) -> bool:
+        args[3]._obj.value = address
         return True
 
     monkeypatch.setattr(win, "_query", query)
@@ -224,32 +252,32 @@ def test_session_level_1_is_read(monkeypatch, freed):
 
 
 @windows_only
-def test_input_desktop_not_opened_is_unread(monkeypatch):
+def test_input_desktop_not_opened_is_unread(monkeypatch: pytest.MonkeyPatch):
     """STATE-READ-04：入力のデスクトップを開けなければ None。閉じる処理は呼ばない。"""
     closed: list[int] = []
-    monkeypatch.setattr(win, "_open_input_desktop", lambda *args: None)
-    monkeypatch.setattr(win, "_close_desktop", lambda h: closed.append(h))
+    monkeypatch.setattr(win, "_open_input_desktop", returns(None))
+    monkeypatch.setattr(win, "_close_desktop", collect(closed))
     assert win._input_desktop() is None
     assert closed == []
 
 
 @windows_only
-def test_input_desktop_name_unread_still_closes(monkeypatch):
+def test_input_desktop_name_unread_still_closes(monkeypatch: pytest.MonkeyPatch):
     """STATE-READ-05：名前を読めなければ None。開いたデスクトップは閉じる。"""
     closed: list[int] = []
-    monkeypatch.setattr(win, "_open_input_desktop", lambda *args: 1234)
-    monkeypatch.setattr(win, "_get_object_info", lambda *args: False)
-    monkeypatch.setattr(win, "_close_desktop", lambda h: closed.append(h))
+    monkeypatch.setattr(win, "_open_input_desktop", returns(1234))
+    monkeypatch.setattr(win, "_get_object_info", returns(False))
+    monkeypatch.setattr(win, "_close_desktop", collect(closed))
     assert win._input_desktop() is None
     assert closed == [1234]
 
 
 @windows_only
 @pytest.mark.parametrize("cause", ["no-handle", "no-name"])
-def test_own_desktop_unread(monkeypatch, cause):
+def test_own_desktop_unread(monkeypatch: pytest.MonkeyPatch, cause: str):
     """STATE-READ-06：このプロセスのデスクトップを読めなければ None。"""
     if cause == "no-handle":
-        monkeypatch.setattr(win, "_get_thread_desktop", lambda *args: None)
+        monkeypatch.setattr(win, "_get_thread_desktop", returns(None))
     else:
-        monkeypatch.setattr(win, "_get_object_info", lambda *args: False)
+        monkeypatch.setattr(win, "_get_object_info", returns(False))
     assert win._own_desktop() is None

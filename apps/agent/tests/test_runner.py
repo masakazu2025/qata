@@ -5,10 +5,12 @@ from __future__ import annotations
 import asyncio
 import threading
 import time
+from collections.abc import Awaitable, Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 
+import httpx
 import pytest
-from fastapi.testclient import TestClient
+from jsonschema import Draft202012Validator
 
 from qata_agent import runner
 from qata_agent.app import create_app
@@ -16,8 +18,8 @@ from qata_agent.problem import Code
 from qata_agent.runner import CAPTURE_TIMEOUT, CaptureRunner
 from qata_agent.screenshot import ScreenshotError
 
-from .conftest import png_bytes
-from .test_app import LOCAL, assert_problem
+from .conftest import make_client, png_bytes
+from .test_app import assert_problem
 
 TIMEOUT = 0.3
 TIMEOUT_DETAIL = "画面を撮れなかった: 撮る処理が 0.3 秒のうちに終わらなかった"
@@ -54,19 +56,22 @@ class Gates:
 
 
 @pytest.fixture
-def gates():
+def gates() -> Iterator[Gates]:
     g = Gates()
     yield g
     g.open_all()  # 残ったスレッドを止める
 
 
-def client_and_runner(capture, timeout: float = TIMEOUT):
+def client_and_runner(
+    capture: Callable[[], bytes], timeout: float = TIMEOUT
+) -> tuple[httpx.Client, CaptureRunner]:
     app = create_app(capture, capture_timeout=timeout)
-    client = TestClient(app, client=LOCAL, raise_server_exceptions=False)
-    return client, app.state.runner
+    client = make_client(app)
+    state: CaptureRunner = app.state.runner
+    return client, state
 
 
-def wait_until(condition, limit: float = 10.0) -> None:
+def wait_until(condition: Callable[[], bool], limit: float = 10.0) -> None:
     deadline = time.monotonic() + limit
     while not condition():
         assert time.monotonic() < deadline, "待っても、そうならなかった"
@@ -77,7 +82,8 @@ def test_timeout_is_shorter_than_server():
     """SHOT-RANGE-02：上限は 10 秒で、qata-server が待つ 15 秒より短い。"""
     assert CAPTURE_TIMEOUT == 10.0
     assert CAPTURE_TIMEOUT < 15
-    assert create_app().state.runner.timeout == CAPTURE_TIMEOUT
+    state: CaptureRunner = create_app().state.runner
+    assert state.timeout == CAPTURE_TIMEOUT
 
 
 def test_capture_within_timeout_returns_result():
@@ -108,7 +114,7 @@ def test_capture_runs_in_its_own_thread():
     assert names == ["qata-capture"]
 
 
-def test_errors_within_timeout_pass_through(problem_validator):
+def test_errors_within_timeout_pass_through(problem_validator: Draft202012Validator):
     """SHOT-WAIT-03：上限のうちに撮る処理が投げた ScreenshotError は、そのまま返す。"""
 
     def fail() -> bytes:
@@ -122,7 +128,11 @@ def test_errors_within_timeout_pass_through(problem_validator):
     assert state.abandoned == 0
 
 
-def test_timeout_then_busy_then_recovers(problem_validator, gates, caplog):
+def test_timeout_then_busy_then_recovers(
+    problem_validator: Draft202012Validator,
+    gates: Gates,
+    caplog: pytest.LogCaptureFixture,
+):
     """SHOT-SEQ-05・SHOT-SEQ-06・SHOT-WAIT-05・SHOT-WAIT-02・SHOT-WAIT-08・ERR-CAUSE-14・ERR-CAUSE-15：
     上限を過ぎたら 503。残っている間はすぐ 503。終われば次は撮れる。"""
     client, state = client_and_runner(gates)
@@ -153,7 +163,7 @@ def test_timeout_then_busy_then_recovers(problem_validator, gates, caplog):
     assert gates.calls == 2
 
 
-def test_late_error_is_logged_with_type_and_message(caplog):
+def test_late_error_is_logged_with_type_and_message(caplog: pytest.LogCaptureFixture):
     """SHOT-WAIT-08・ERR-SECRET-02：上限を過ぎた撮る処理が例外で終わったら、型と文をログに。"""
     gate = threading.Event()
     finished = threading.Event()
@@ -177,12 +187,16 @@ def test_late_error_is_logged_with_type_and_message(caplog):
     assert "s3cret" not in caplog.text
 
 
-def test_more_timeouts_are_counted(gates):
+def test_more_timeouts_are_counted(gates: Gates):
     """SHOT-WAIT-06・SHOT-WAIT-08：上限を過ぎた撮る処理は数えて、全部終わるまで残りあり。"""
     client, state = client_and_runner(gates)
     # 二つを同時に始め、どちらも上限を過ぎさせる
     with ThreadPoolExecutor(2) as pool:
-        results = list(pool.map(lambda _: client.get("/screenshot"), range(2)))
+
+        def get(_: int) -> httpx.Response:
+            return client.get("/screenshot")
+
+        results = list(pool.map(get, range(2)))
     assert [r.status_code for r in results] == [503, 503]
     assert sorted(r.json()["detail"] for r in results) == [TIMEOUT_DETAIL] * 2
     assert state.abandoned == 2
@@ -199,7 +213,7 @@ def test_more_timeouts_are_counted(gates):
     assert client.get("/screenshot").status_code == 200
 
 
-def test_capture_started_before_timeout_still_returns(gates):
+def test_capture_started_before_timeout_still_returns(gates: Gates):
     """SHOT-WAIT-04：残りありになる前に始めた呼び出しは、上限のうちに終われば結果を返す。"""
     client, state = client_and_runner(gates, timeout=2.0)
     with ThreadPoolExecutor(2) as pool:
@@ -215,7 +229,7 @@ def test_capture_started_before_timeout_still_returns(gates):
     assert state.abandoned == 1
 
 
-def test_finished_capture_is_not_counted(caplog):
+def test_finished_capture_is_not_counted(caplog: pytest.LogCaptureFixture):
     """SHOT-WAIT-07：空きのまま終わった撮る処理は数えず、終わったログも出さない。"""
     client, state = client_and_runner(png_bytes)
     for _ in range(3):
@@ -224,7 +238,7 @@ def test_finished_capture_is_not_counted(caplog):
     assert "上限を過ぎた撮る処理" not in caplog.text
 
 
-def test_result_ready_at_timeout_is_returned(monkeypatch):
+def test_result_ready_at_timeout_is_returned(monkeypatch: pytest.MonkeyPatch):
     """SHOT-WAIT-05：上限を過ぎたちょうどそのときに終わっていたら、数えずに結果を返す。"""
     data = png_bytes(3, 3)
     finished = threading.Event()
@@ -233,11 +247,12 @@ def test_result_ready_at_timeout_is_returned(monkeypatch):
         finished.set()
         return data
 
-    async def late_wait_for(awaitable, timeout):
+    async def late_wait_for(awaitable: Awaitable[object], timeout: float) -> None:  # noqa: ASYNC109  asyncio.wait_for と同じ引数で差し替える
         # 撮る処理が終わるのを待ってから、上限を過ぎたことにする
+        assert asyncio.iscoroutine(awaitable)
         awaitable.close()
         assert finished.wait(5)
-        time.sleep(0.05)
+        time.sleep(0.05)  # noqa: ASYNC251  撮る処理のスレッドが先に進むよう、loop ごと止める
         raise TimeoutError
 
     monkeypatch.setattr(runner.asyncio, "wait_for", late_wait_for)

@@ -76,7 +76,8 @@ if sys.platform == "win32":
     _UOI_NAME = 2
     _DESKTOP_READOBJECTS = 0x0001
 
-    class _WTSINFOEX_LEVEL1_W(ctypes.Structure):
+    # 構造体の名前は、Windows の WTSINFOEX_LEVEL1_W・WTSINFOEX_LEVEL_W・WTSINFOEXW
+    class _WtsInfoExLevel1W(ctypes.Structure):
         _fields_ = [
             ("SessionId", wintypes.ULONG),
             ("SessionState", ctypes.c_int),
@@ -97,11 +98,11 @@ if sys.platform == "win32":
             ("OutgoingCompressedBytes", wintypes.DWORD),
         ]
 
-    class _WTSINFOEX_LEVEL_W(ctypes.Union):
-        _fields_ = [("WTSInfoExLevel1", _WTSINFOEX_LEVEL1_W)]
+    class _WtsInfoExLevelW(ctypes.Union):
+        _fields_ = [("WTSInfoExLevel1", _WtsInfoExLevel1W)]
 
-    class _WTSINFOEXW(ctypes.Structure):
-        _fields_ = [("Level", wintypes.DWORD), ("Data", _WTSINFOEX_LEVEL_W)]
+    class _WtsInfoExW(ctypes.Structure):
+        _fields_ = [("Level", wintypes.DWORD), ("Data", _WtsInfoExLevelW)]
 
     _wtsapi32 = ctypes.WinDLL("wtsapi32", use_last_error=True)
     _user32 = ctypes.WinDLL("user32", use_last_error=True)
@@ -154,7 +155,7 @@ if sys.platform == "win32":
         ):
             return None
         try:
-            info = ctypes.cast(buffer, ctypes.POINTER(_WTSINFOEXW)).contents
+            info = ctypes.cast(buffer, ctypes.POINTER(_WtsInfoExW)).contents
             if info.Level != 1:
                 return None
             level1 = info.Data.WTSInfoExLevel1

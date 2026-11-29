@@ -20,7 +20,7 @@ NOT_VISIBLE = [
 ]
 
 
-def states(monkeypatch, *values: ScreenState) -> list[ScreenState]:
+def states(monkeypatch: pytest.MonkeyPatch, *values: ScreenState) -> list[ScreenState]:
     """screen_state が順に values を返すようにする。最後の値は繰り返す。"""
     seen: list[ScreenState] = []
 
@@ -33,23 +33,28 @@ def states(monkeypatch, *values: ScreenState) -> list[ScreenState]:
     return seen
 
 
-def grab_fails(monkeypatch) -> None:
-    def fail(**kwargs):
+def grab_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    def fail(**kwargs: object) -> Image.Image:
         raise OSError("screen grab failed")
 
     monkeypatch.setattr(ImageGrab, "grab", fail)
 
 
-def grab_returns(monkeypatch) -> None:
-    monkeypatch.setattr(ImageGrab, "grab", lambda **kwargs: Image.new("RGB", (5, 2)))
+def grab_returns(monkeypatch: pytest.MonkeyPatch) -> None:
+    def grab(**kwargs: object) -> Image.Image:
+        return Image.new("RGB", (5, 2))
+
+    monkeypatch.setattr(ImageGrab, "grab", grab)
 
 
 @pytest.mark.parametrize("state", NOT_VISIBLE)
-def test_not_visible_is_error_without_grabbing(monkeypatch, state):
+def test_not_visible_is_error_without_grabbing(
+    monkeypatch: pytest.MonkeyPatch, state: ScreenState
+):
     """SHOT-COMB-01・SHOT-SEQ-02・ERR-CAUSE-05・ERR-CAUSE-06・ERR-CAUSE-07：撮る前に撮れなければ、撮らない。"""
     seen = states(monkeypatch, state)
 
-    def grab(**kwargs):
+    def grab(**kwargs: object) -> Image.Image:
         raise AssertionError("撮らない")
 
     monkeypatch.setattr(ImageGrab, "grab", grab)
@@ -59,12 +64,12 @@ def test_not_visible_is_error_without_grabbing(monkeypatch, state):
     assert len(seen) == 1
 
 
-def test_grabs_all_screens(monkeypatch):
+def test_grabs_all_screens(monkeypatch: pytest.MonkeyPatch):
     """SHOT-COMB-02・SHOT-SEQ-01：撮る前もあとも撮れれば、全モニターを撮って PNG。"""
     seen_states = states(monkeypatch, ScreenState.AVAILABLE)
-    seen = {}
+    seen: dict[str, object] = {}
 
-    def grab(**kwargs):
+    def grab(**kwargs: object) -> Image.Image:
         seen.update(kwargs)
         return Image.new("RGB", (5, 2))
 
@@ -77,7 +82,9 @@ def test_grabs_all_screens(monkeypatch):
 
 
 @pytest.mark.parametrize("state", NOT_VISIBLE)
-def test_not_visible_after_grabbing_does_not_return_image(monkeypatch, state):
+def test_not_visible_after_grabbing_does_not_return_image(
+    monkeypatch: pytest.MonkeyPatch, state: ScreenState
+):
     """SHOT-COMB-03・SHOT-SEQ-04・ERR-CAUSE-08：撮る間に撮れなくなったら返さない。"""
     seen = states(monkeypatch, ScreenState.AVAILABLE, state)
     grab_returns(monkeypatch)
@@ -87,7 +94,7 @@ def test_not_visible_after_grabbing_does_not_return_image(monkeypatch, state):
     assert len(seen) == 2
 
 
-def test_grab_failure_becomes_screenshot_error(monkeypatch):
+def test_grab_failure_becomes_screenshot_error(monkeypatch: pytest.MonkeyPatch):
     """SHOT-COMB-04・SHOT-SEQ-03・ERR-CAUSE-09：撮る処理の例外の文を detail に。"""
     seen = states(monkeypatch, ScreenState.AVAILABLE)
     grab_fails(monkeypatch)
@@ -98,7 +105,9 @@ def test_grab_failure_becomes_screenshot_error(monkeypatch):
 
 
 @pytest.mark.parametrize("state", NOT_VISIBLE)
-def test_grab_failure_while_not_visible_reports_state(monkeypatch, state):
+def test_grab_failure_while_not_visible_reports_state(
+    monkeypatch: pytest.MonkeyPatch, state: ScreenState
+):
     """SHOT-COMB-05・ERR-CAUSE-10：撮る処理が失敗し、調べ直すと撮れないなら、その理由。"""
     states(monkeypatch, ScreenState.AVAILABLE, state)
     grab_fails(monkeypatch)
@@ -107,8 +116,10 @@ def test_grab_failure_while_not_visible_reports_state(monkeypatch, state):
     assert str(info.value) == "画面を撮れなかった: " + REASONS[state]
 
 
-def test_state_check_failure_still_grabs(monkeypatch, caplog):
-    """SHOT-COMB-06・STATE-READ-07：調べる処理が例外なら、ログに残して撮る。"""
+def test_state_check_failure_still_grabs(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+    """SHOT-COMB-06・STATE-READ-07・LOG-LEVEL-02：調べる処理が例外なら、警告に残して撮る。"""
 
     def broken() -> ScreenState:
         raise OSError("query failed")
@@ -121,15 +132,18 @@ def test_state_check_failure_still_grabs(monkeypatch, caplog):
     assert all(r.levelname == "WARNING" for r in caplog.records)
 
 
-def test_png_encoding_failure_is_not_screenshot_error(monkeypatch):
+def test_png_encoding_failure_is_not_screenshot_error(monkeypatch: pytest.MonkeyPatch):
     """SHOT-COMB-07：PNG にできないときは ScreenshotError にしない（口で 500）。"""
 
     class Broken:
-        def save(self, *args, **kwargs):
+        def save(self, *args: object, **kwargs: object) -> None:
             raise ValueError("encoder failed")
 
+    def grab(**kwargs: object) -> Broken:
+        return Broken()
+
     states(monkeypatch, ScreenState.AVAILABLE)
-    monkeypatch.setattr(ImageGrab, "grab", lambda **kwargs: Broken())
+    monkeypatch.setattr(ImageGrab, "grab", grab)
     with pytest.raises(ValueError, match="encoder failed"):
         capture_png()
 
@@ -160,6 +174,7 @@ def virtual_screen_size() -> tuple[int, int]:
         set_context(ctypes.c_void_p(old))
 
 
+@pytest.mark.real_screen
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows の画面を撮る")
 def test_real_capture_covers_all_monitors():
     """SHOT-RANGE-01・SHOT-COMB-02：本物の画面で、仮想画面の実際の画素の大きさに撮る。"""
