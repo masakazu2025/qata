@@ -44,15 +44,7 @@ uv run qata-agent --port 8123  # ポートを変える
 {"type": "about:blank", "title": "Screenshot failed", "status": 503, "detail": "...", "code": "screenshot_failed"}
 ```
 
-| `code` | HTTP | どんなとき |
-| --- | --- | --- |
-| `screenshot_failed` | 503 | 画面を撮れなかった（画面がロックされている、ログオフしている、ユーザーの切り替えやリモートデスクトップの切断でこのセッションが画面に出ていない、デスクトップのないセッションで動いているなど）。どれかは `detail` で分かる |
-| `client_not_allowed` | 403 | 相手が同じ端末（ループバックのアドレス）でない |
-| `not_found` | 404 | ないパスを呼んだ |
-| `method_not_allowed` | 405 | `/screenshot` を `GET` 以外で呼んだ |
-| `internal_error` | 500 | 予期しないエラー |
-
-決めた理由は [0002 エラーの code と HTTP のステータス](docs/adr/0002-error-codes.md)。ロック中・ログオフ中の見分け方は [0005](docs/adr/0005-locked-screen.md)。
+どんなときにどの `code` と HTTP のステータスを返すかは、原因ごとの表（[docs/design/errors.md の「失敗の原因」](docs/design/errors.md#失敗の原因原因ごとの表)）を正とする。起動で止まるときは [docs/design/startup.md](docs/design/startup.md)、ロック中・ログオフ中の見分け方は [docs/design/screen-state.md](docs/design/screen-state.md) にある。
 
 ### ロックした状態で確かめる
 
@@ -66,6 +58,10 @@ uv run qata-agent --port 8123  # ポートを変える
 3. 20 秒ほど待ってからサインインし直し、`Get-Content $env:TEMP\locked.txt` で中を見る。`503` と、`code` が `screenshot_failed`、`detail` に「ロックされている」が入っていればよい
 
 Win+L の代わりに、スタートのメニューの「ユーザーの切り替え」でも試せる。そのときの `detail` は「このセッションが画面に出ていない」になる。
+
+## 設計
+
+機能ごとの設計の図や表は [docs/design/](docs/design/) にある。テストは図や表の番号を指す。
 
 ## 契約
 

@@ -1,3 +1,5 @@
+"""撮る処理の分かれ道。docs/design/screenshot.md（SHOT-COMB・SHOT-SEQ・SHOT-RANGE）。"""
+
 from __future__ import annotations
 
 import ctypes
@@ -10,6 +12,12 @@ from PIL import Image, ImageGrab
 from qata_agent import screenshot
 from qata_agent.screenshot import REASONS, ScreenshotError, capture_png
 from qata_agent.session import ScreenState
+
+NOT_VISIBLE = [
+    pytest.param(ScreenState.LOCKED, id="locked"),
+    pytest.param(ScreenState.DISCONNECTED, id="disconnected"),
+    pytest.param(ScreenState.LOGGED_OFF, id="logged-off"),
+]
 
 
 def states(monkeypatch, *values: ScreenState) -> list[ScreenState]:
@@ -25,21 +33,35 @@ def states(monkeypatch, *values: ScreenState) -> list[ScreenState]:
     return seen
 
 
-@pytest.fixture
-def available(monkeypatch):
-    states(monkeypatch, ScreenState.AVAILABLE)
-
-
-def test_grab_failure_becomes_screenshot_error(monkeypatch, available):
+def grab_fails(monkeypatch) -> None:
     def fail(**kwargs):
         raise OSError("screen grab failed")
 
     monkeypatch.setattr(ImageGrab, "grab", fail)
-    with pytest.raises(ScreenshotError, match="screen grab failed"):
+
+
+def grab_returns(monkeypatch) -> None:
+    monkeypatch.setattr(ImageGrab, "grab", lambda **kwargs: Image.new("RGB", (5, 2)))
+
+
+@pytest.mark.parametrize("state", NOT_VISIBLE)
+def test_not_visible_is_error_without_grabbing(monkeypatch, state):
+    """SHOT-COMB-01・SHOT-SEQ-02・ERR-CAUSE-05・ERR-CAUSE-06・ERR-CAUSE-07：撮る前に撮れなければ、撮らない。"""
+    seen = states(monkeypatch, state)
+
+    def grab(**kwargs):
+        raise AssertionError("撮らない")
+
+    monkeypatch.setattr(ImageGrab, "grab", grab)
+    with pytest.raises(ScreenshotError) as info:
         capture_png()
+    assert str(info.value) == "画面を撮れなかった: " + REASONS[state]
+    assert len(seen) == 1
 
 
-def test_grabs_all_screens(monkeypatch, available):
+def test_grabs_all_screens(monkeypatch):
+    """SHOT-COMB-02・SHOT-SEQ-01：撮る前もあとも撮れれば、全モニターを撮って PNG。"""
+    seen_states = states(monkeypatch, ScreenState.AVAILABLE)
     seen = {}
 
     def grab(**kwargs):
@@ -51,57 +73,72 @@ def test_grabs_all_screens(monkeypatch, available):
     assert seen == {"all_screens": True}
     assert image.format == "PNG"
     assert image.size == (5, 2)
+    assert len(seen_states) == 2
 
 
-@pytest.mark.parametrize(
-    "state",
-    [ScreenState.LOCKED, ScreenState.DISCONNECTED, ScreenState.LOGGED_OFF],
-)
-def test_not_visible_is_error_without_grabbing(monkeypatch, state):
-    states(monkeypatch, state)
+@pytest.mark.parametrize("state", NOT_VISIBLE)
+def test_not_visible_after_grabbing_does_not_return_image(monkeypatch, state):
+    """SHOT-COMB-03・SHOT-SEQ-04・ERR-CAUSE-08：撮る間に撮れなくなったら返さない。"""
+    seen = states(monkeypatch, ScreenState.AVAILABLE, state)
+    grab_returns(monkeypatch)
+    with pytest.raises(ScreenshotError) as info:
+        capture_png()
+    assert str(info.value) == "画面を撮れなかった: " + REASONS[state]
+    assert len(seen) == 2
 
-    def grab(**kwargs):
-        raise AssertionError("撮らない")
 
-    monkeypatch.setattr(ImageGrab, "grab", grab)
+def test_grab_failure_becomes_screenshot_error(monkeypatch):
+    """SHOT-COMB-04・SHOT-SEQ-03・ERR-CAUSE-09：撮る処理の例外の文を detail に。"""
+    seen = states(monkeypatch, ScreenState.AVAILABLE)
+    grab_fails(monkeypatch)
+    with pytest.raises(ScreenshotError) as info:
+        capture_png()
+    assert str(info.value) == "画面を撮れなかった: screen grab failed"
+    assert len(seen) == 2
+
+
+@pytest.mark.parametrize("state", NOT_VISIBLE)
+def test_grab_failure_while_not_visible_reports_state(monkeypatch, state):
+    """SHOT-COMB-05・ERR-CAUSE-10：撮る処理が失敗し、調べ直すと撮れないなら、その理由。"""
+    states(monkeypatch, ScreenState.AVAILABLE, state)
+    grab_fails(monkeypatch)
     with pytest.raises(ScreenshotError) as info:
         capture_png()
     assert str(info.value) == "画面を撮れなかった: " + REASONS[state]
 
 
-def test_locked_while_grabbing_does_not_return_image(monkeypatch):
-    seen = states(monkeypatch, ScreenState.AVAILABLE, ScreenState.LOCKED)
-    monkeypatch.setattr(ImageGrab, "grab", lambda **kwargs: Image.new("RGB", (5, 2)))
-    with pytest.raises(ScreenshotError, match="ロック"):
-        capture_png()
-    assert len(seen) == 2
-
-
-def test_grab_failure_while_locking_reports_lock(monkeypatch):
-    states(monkeypatch, ScreenState.AVAILABLE, ScreenState.LOCKED)
-
-    def fail(**kwargs):
-        raise OSError("screen grab failed")
-
-    monkeypatch.setattr(ImageGrab, "grab", fail)
-    with pytest.raises(ScreenshotError, match="ロック"):
-        capture_png()
-
-
 def test_state_check_failure_still_grabs(monkeypatch, caplog):
+    """SHOT-COMB-06・STATE-READ-07：調べる処理が例外なら、ログに残して撮る。"""
+
     def broken() -> ScreenState:
         raise OSError("query failed")
 
     monkeypatch.setattr(screenshot, "screen_state", broken)
-    monkeypatch.setattr(ImageGrab, "grab", lambda **kwargs: Image.new("RGB", (5, 2)))
+    grab_returns(monkeypatch)
     image = Image.open(io.BytesIO(capture_png()))
     assert image.size == (5, 2)
     assert "query failed" in caplog.text
+    assert all(r.levelname == "WARNING" for r in caplog.records)
+
+
+def test_png_encoding_failure_is_not_screenshot_error(monkeypatch):
+    """SHOT-COMB-07：PNG にできないときは ScreenshotError にしない（口で 500）。"""
+
+    class Broken:
+        def save(self, *args, **kwargs):
+            raise ValueError("encoder failed")
+
+    states(monkeypatch, ScreenState.AVAILABLE)
+    monkeypatch.setattr(ImageGrab, "grab", lambda **kwargs: Broken())
+    with pytest.raises(ValueError, match="encoder failed"):
+        capture_png()
 
 
 def test_every_state_but_available_has_reason():
+    """ERR-CAUSE-05・ERR-CAUSE-06・ERR-CAUSE-07：状態ごとに detail の文がある。"""
     assert set(REASONS) == set(ScreenState) - {ScreenState.AVAILABLE}
     assert "ロック" in REASONS[ScreenState.LOCKED]
+    assert "画面に出ていない" in REASONS[ScreenState.DISCONNECTED]
     assert "ログオフ" in REASONS[ScreenState.LOGGED_OFF]
 
 
@@ -125,6 +162,7 @@ def virtual_screen_size() -> tuple[int, int]:
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows の画面を撮る")
 def test_real_capture_covers_all_monitors():
+    """SHOT-RANGE-01・SHOT-COMB-02：本物の画面で、仮想画面の実際の画素の大きさに撮る。"""
     image = Image.open(io.BytesIO(capture_png()))
     assert image.format == "PNG"
     assert image.size == virtual_screen_size()

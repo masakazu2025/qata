@@ -1,4 +1,8 @@
-"""アプリの口が契約（ルートの contracts/qata-agent/openapi.yaml）とそろっているか。"""
+"""アプリの口が契約（ルートの contracts/qata-agent/openapi.yaml）に合っているか。
+
+契約に口や応答が足されても落ちないよう、アプリにあるものが契約にあるかを確かめる。
+作ると決めた口は、名前を挙げて確かめる（docs/adr/0006-contract-test-direction.md）。
+"""
 
 from __future__ import annotations
 
@@ -11,8 +15,10 @@ from qata_agent.app import create_app
 from .conftest import CONTRACTS
 
 METHODS = {"get", "put", "post", "delete", "patch", "head", "options", "trace"}
-# FastAPI が足す、画面から試すための口。契約の外
+# FastAPI が足す、画面から試すための口。契約の外（SHOT-ROUTE-03）
 FRAMEWORK_PATHS = {"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"}
+# docs/design/screenshot.md で作ると決めた口（SHOT-ROUTE-01）
+IMPLEMENTED = {("/screenshot", "get"): "getScreenshot"}
 
 
 def operations(spec: dict[str, Any]) -> dict[tuple[str, str], dict[str, Any]]:
@@ -33,23 +39,36 @@ def app_openapi() -> dict[str, Any]:
     return create_app().openapi()
 
 
-def test_same_operations():
-    assert operations(app_openapi()).keys() == operations(contract()).keys()
-
-
-def test_same_operation_ids_and_response_types():
+def test_implemented_operations_are_in_contract_and_app():
+    """SHOT-ROUTE-01：作ると決めた口が、契約にもアプリにも同じ operationId である。"""
+    expected = operations(contract())
     actual = operations(app_openapi())
-    for key, expected in operations(contract()).items():
-        op = actual[key]
-        assert op["operationId"] == expected["operationId"]
-        assert op["responses"].keys() == expected["responses"].keys()
-        for status, response in expected["responses"].items():
-            assert (
-                op["responses"][status]["content"].keys() == response["content"].keys()
-            ), (key, status)
+    for key, operation_id in IMPLEMENTED.items():
+        assert expected[key]["operationId"] == operation_id, key
+        assert actual[key]["operationId"] == operation_id, key
+
+
+def test_app_operations_are_in_contract():
+    """SHOT-ROUTE-01：アプリの口は、どれも契約にある（契約からはみ出さない）。"""
+    assert operations(app_openapi()).keys() <= operations(contract()).keys()
+
+
+def test_app_responses_are_in_contract():
+    """SHOT-ROUTE-01：アプリの口の応答と応答の形は、どれも契約にある。"""
+    expected = operations(contract())
+    for key, op in operations(app_openapi()).items():
+        assert op["operationId"] == expected[key]["operationId"], key
+        responses = expected[key]["responses"]
+        assert op["responses"].keys() <= responses.keys(), key
+        for status, response in op["responses"].items():
+            assert response["content"].keys() <= responses[status]["content"].keys(), (
+                key,
+                status,
+            )
 
 
 def test_routes_outside_contract_are_framework_only():
+    """SHOT-ROUTE-03：契約にないパスは、FastAPI が足す口だけ。"""
     app = create_app()
     paths = {getattr(route, "path", "") for route in app.routes}
     assert paths - set(contract()["paths"]) <= FRAMEWORK_PATHS
