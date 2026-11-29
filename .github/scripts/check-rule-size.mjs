@@ -1,47 +1,53 @@
-// 決まりのファイルと設計の図や表の行数が、上限を超えていないかを確かめる。
-// 上限とその理由は .claude/lead/rules-upkeep.md の「行数の目安」にある。上限を変えるときは、両方を直す。
+// 決まり・設計の図や表・契約・製品ドキュメントの行数が、上限を超えていないかを確かめる。
+// 上限は .github/rule-limits.json にだけ書く（決まりの文には数を写さない）。
 // 使い方：node .github/scripts/check-rule-size.mjs（リポジトリの根で回す）
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { readdirSync, readFileSync, statSync } from "node:fs";
 
-const LIMITS = [
-  { label: "ルートの CLAUDE.md", max: 60, files: () => ["CLAUDE.md"] },
-  { label: "apps/*/CLAUDE.md", max: 30, files: () => inDirs("apps", (d) => [join(d, "CLAUDE.md")]) },
-  { label: ".claude/agents/*.md", max: 120, files: () => mdIn(".claude/agents") },
-  { label: ".claude/skills/*/SKILL.md", max: 200, files: () => inDirs(".claude/skills", (d) => [join(d, "SKILL.md")]) },
-  { label: ".claude/lead/*.md", max: 200, files: () => mdIn(".claude/lead") },
-  { label: "apps/*/docs/design/*.md", max: 400, files: () => inDirs("apps", (d) => mdIn(join(d, "docs", "design"))) },
-];
+const { limits } = JSON.parse(readFileSync(".github/rule-limits.json", "utf8"));
 
-function inDirs(root, pick) {
-  if (!existsSync(root)) return [];
-  return readdirSync(root)
-    .map((n) => join(root, n))
-    .filter((p) => statSync(p).isDirectory())
-    .flatMap(pick);
-}
-function mdIn(dir) {
-  if (!existsSync(dir)) return [];
-  return readdirSync(dir)
-    .filter((n) => n.endsWith(".md"))
-    .map((n) => join(dir, n));
+// glob の形：`*` はフォルダ名かファイル名の一部、`**/` は何段のフォルダでも（0 段も）
+const toRegExp = (glob) => {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    if (glob.startsWith("**/", i)) {
+      re += "(?:.*/)?";
+      i += 2;
+    } else if (glob[i] === "*") re += "[^/]*";
+    else re += glob[i].replace(/[.+?^${}()|[\]\\]/, "\\$&");
+  }
+  return new RegExp(`^${re}$`);
+};
+
+const SKIP = new Set([".git", "node_modules", "local", ".venv", "worktrees"]);
+function walk(dir, out = []) {
+  for (const n of readdirSync(dir)) {
+    if (SKIP.has(n)) continue;
+    const p = dir === "." ? n : `${dir}/${n}`;
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (n.endsWith(".md")) out.push(p);
+  }
+  return out;
 }
 const lines = (p) => {
   const s = readFileSync(p, "utf8");
   return s === "" ? 0 : s.replace(/\n$/, "").split("\n").length;
 };
 
+const files = walk(".");
 let failed = false;
-for (const { label, max, files } of LIMITS) {
-  for (const f of files().filter((p) => existsSync(p))) {
+for (const { glob, max, why } of limits) {
+  const re = toRegExp(glob);
+  for (const f of files.filter((f) => re.test(f))) {
     const n = lines(f);
-    const mark = n > max ? "超えた" : "";
     if (n > max) failed = true;
-    console.log(`${String(n).padStart(4)} / ${max}  ${f.split("\\").join("/")}  ${mark}`);
+    console.log(`${String(n).padStart(4)} / ${max}  ${f}${n > max ? `  超えた（${why}）` : ""}`);
   }
 }
 if (failed) {
-  console.error("行数の上限を超えたファイルがある。分ける・スキルに逃がす・消すを先に考える（.claude/lead/rules-upkeep.md）");
+  console.error(
+    "行数の上限を超えたファイルがある。持ち主が、分ける・スキルに逃がす・消すを先に考える。" +
+      "リードは決まりのレビュアー（qata-rules-reviewer）に見せる（.claude/lead/rules-upkeep.md）",
+  );
   process.exit(1);
 }
-console.log(`みな上限の内に収まっている（${LIMITS.map((l) => l.label).join("、")}）`);
+console.log("みな上限の内に収まっている（.github/rule-limits.json）");

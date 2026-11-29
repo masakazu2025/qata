@@ -11,6 +11,6 @@ retrospectives/
 
 * 振り返りで決まったことは、README・CLAUDE.md・担当の定義・スキルなど、正の置き場所に移す
 
-* 振り返りは、製品ドキュメントの PR（`Closes #N` を書くもの）に入れる。`## 決まりの見直し` の節を置き、[.claude/lead/rules-upkeep.md](../.claude/lead/rules-upkeep.md) の「見直すこと」の 1〜3 を見た結果を書く。CI の lead-rules が、この節があるかを確かめる
+* 振り返りは、要件を閉じる PR（製品ドキュメントの作業者が出し、`Closes #N` を書くもの）に、リードが足す。`## 決まりの見直し` の節を置き、決まりのレビュアー（qata-rules-reviewer）の指摘をどう片づけたか（直した PR・持ち主に振った先・見送った理由）を書く。CI の lead-rules が、この節があるかを確かめる
 
 * 読み直すのは、直近の三つだけにする
