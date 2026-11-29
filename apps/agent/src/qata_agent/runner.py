@@ -81,9 +81,18 @@ class CaptureRunner:
                     job.finished = True
                     if job.abandoned:  # SHOT-WAIT-08
                         self._abandoned -= 1
+                        # 例外の型と文だけを添える。要求の中身は撮る処理に渡らないので、
+                        # 秘密は入らない（ERR-SECRET-02）
+                        error = job.error
+                        outcome = (
+                            "画像が撮れた"
+                            if error is None
+                            else f"例外で終わった: {type(error).__name__}: {error}"
+                        )
                         logger.warning(
-                            "上限を過ぎた撮る処理が終わった（結果は捨てた）。"
+                            "上限を過ぎた撮る処理が終わった（%s。結果は捨てた）。"
                             "残っている撮る処理は %d",
+                            outcome,
                             self._abandoned,
                         )
                 notify()

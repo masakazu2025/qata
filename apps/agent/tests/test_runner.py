@@ -153,6 +153,30 @@ def test_timeout_then_busy_then_recovers(problem_validator, gates, caplog):
     assert gates.calls == 2
 
 
+def test_late_error_is_logged_with_type_and_message(caplog):
+    """SHOT-WAIT-08・ERR-SECRET-02：上限を過ぎた撮る処理が例外で終わったら、型と文をログに。"""
+    gate = threading.Event()
+    finished = threading.Event()
+
+    def capture() -> bytes:
+        try:
+            assert gate.wait(30)
+            raise OSError("screen grab failed")
+        finally:
+            finished.set()
+
+    client, state = client_and_runner(capture)
+    res = client.get(
+        "/screenshot?token=s3cret-query", headers={"Authorization": "s3cret-header"}
+    )
+    assert res.status_code == 503
+    gate.set()
+    assert finished.wait(5)
+    wait_until(lambda: state.abandoned == 0)
+    assert "例外で終わった: OSError: screen grab failed" in caplog.text
+    assert "s3cret" not in caplog.text
+
+
 def test_more_timeouts_are_counted(gates):
     """SHOT-WAIT-06・SHOT-WAIT-08：上限を過ぎた撮る処理は数えて、全部終わるまで残りあり。"""
     client, state = client_and_runner(gates)
