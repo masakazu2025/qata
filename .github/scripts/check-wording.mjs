@@ -1,7 +1,8 @@
 // 用語集（general）の「避ける言い方」の表にある言い方が、書いたものに出ていないかを知らせる。
 // 決まりはスキル wording（.claude/skills/wording/SKILL.md）。知らせるだけで、落とさない。
 // 見ないところ：アイディアの README の `## 人の言葉` の節（人の言葉をそのまま写す場所）、
-// 「避ける言い方」の表そのもの、「」と `` で囲んだところ（言い方そのものを話すとき）。
+// 「避ける言い方」の表そのもの、「」と `` で囲んだところ（言い方そのものを話すとき）、``` で囲んだコードの塊。
+// 表の言い方は部分一致で探すので、一文字の言い方は前後を付けた形で表に書く（例：`MCP の口`）。
 // 使い方（リポジトリの根で回す）：
 //   node .github/scripts/check-wording.mjs          PR で足した行（BASE_REF との差分）と PR の説明（PR_BODY）
 //   node .github/scripts/check-wording.mjs --all    git に入っている .md の全部
@@ -30,7 +31,10 @@ function readRules() {
 // 行ごとに、見ない節（人の言葉・避ける言い方の表）の中かどうか
 function skippedLines(text) {
   let skip = false;
+  let fence = false;
   return text.split("\n").map((line) => {
+    if (/^\s*```/.test(line)) { fence = !fence; return true; }
+    if (fence) return true;
     if (/^#{1,2}\s/.test(line)) skip = HUMAN_HEADING.test(line) || TABLE_HEADING.test(line);
     return skip;
   });
@@ -56,13 +60,13 @@ const mdFiles = (list) => list.split("\n").filter((f) => f.endsWith(".md") && ex
 if (rules.length === 0) {
   console.log(`${GLOSSARY} に「避ける言い方」の表がないので、確かめない`);
 } else if (process.argv.includes("--all")) {
-  for (const f of mdFiles(git("ls-files"))) scan(f, readFileSync(f, "utf8"));
+  for (const f of mdFiles(git("-c", "core.quotepath=off", "ls-files"))) scan(f, readFileSync(f, "utf8"));
 } else {
   const base = process.env.BASE_REF ? `origin/${process.env.BASE_REF}` : "origin/main";
   // 足した行の番号を、ファイルごとに集める
   const added = new Map();
   let file = null;
-  for (const line of git("diff", "-U0", "--no-color", `${base}...HEAD`, "--", "*.md").split("\n")) {
+  for (const line of git("-c", "core.quotepath=off", "diff", "-U0", "--no-color", `${base}...HEAD`, "--", "*.md").split("\n")) {
     const f = line.match(/^\+\+\+ b\/(.+)$/);
     if (f) { file = f[1]; added.set(file, new Set()); continue; }
     const h = line.match(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/);
