@@ -45,7 +45,7 @@ src/qata_server/
   app.py                        FastAPI を組み立てる。口を差し込むだけ
   errors.py                     コードの一覧と、例外を契約のコードに変える表（一か所）
   log.py                        ログの形と文脈（coding-rules.md の「ログ」）
-  loopback.py                   相手の確かめ（ループバックだけ。ASGI のミドルウェア）
+  loopback.py                   接続元の確かめ（ループバックからだけ受ける。ASGI のミドルウェア）
   mcp/                          MCP の口
     server.py                   道具の登録
     tools/<機能>.py             道具の組ごとに一つ（screenshot・operations・procedures・testcases・evidence・settings・agents）
