@@ -36,6 +36,10 @@ uv run qata-agent --port 8123  # ポートを変える
 | --- | --- |
 | `GET /screenshot` | 全モニターを一枚に撮ったスクリーンショット（`200`、`image/png`） |
 
+### 制限
+
+* リモートデスクトップでつないだ側が、その窓を最小化している間は、正しく撮れない（黒い画像が `200` で返るか、`screenshot_failed` になる）。状態では見分けられないため、制限としている（[docs/design/screen-state.md](docs/design/screen-state.md)）
+
 ### エラー
 
 エラーは Problem Details に `code` を足した形（`application/problem+json`）で返す。
@@ -44,15 +48,7 @@ uv run qata-agent --port 8123  # ポートを変える
 {"type": "about:blank", "title": "Screenshot failed", "status": 503, "detail": "...", "code": "screenshot_failed"}
 ```
 
-| `code` | HTTP | どんなとき |
-| --- | --- | --- |
-| `screenshot_failed` | 503 | 画面を撮れなかった（画面がロックされている、ログオフしている、ユーザーの切り替えやリモートデスクトップの切断でこのセッションが画面に出ていない、デスクトップのないセッションで動いているなど）。どれかは `detail` で分かる |
-| `client_not_allowed` | 403 | 相手が同じ端末（ループバックのアドレス）でない |
-| `not_found` | 404 | ないパスを呼んだ |
-| `method_not_allowed` | 405 | `/screenshot` を `GET` 以外で呼んだ |
-| `internal_error` | 500 | 予期しないエラー |
-
-決めた理由は [0002 エラーの code と HTTP のステータス](docs/adr/0002-error-codes.md)。ロック中・ログオフ中の見分け方は [0005](docs/adr/0005-locked-screen.md)。
+どんなときにどの `code` と HTTP のステータスを返すかは、原因ごとの表（[docs/design/errors.md の「失敗の原因」](docs/design/errors.md#失敗の原因原因ごとの表)）を正とする。起動で止まるときは [docs/design/startup.md](docs/design/startup.md)、ロック中・ログオフ中の見分け方は [docs/design/screen-state.md](docs/design/screen-state.md) にある。
 
 ### ロックした状態で確かめる
 
@@ -66,6 +62,18 @@ uv run qata-agent --port 8123  # ポートを変える
 3. 20 秒ほど待ってからサインインし直し、`Get-Content $env:TEMP\locked.txt` で中を見る。`503` と、`code` が `screenshot_failed`、`detail` に「ロックされている」が入っていればよい
 
 Win+L の代わりに、スタートのメニューの「ユーザーの切り替え」でも試せる。そのときの `detail` は「このセッションが画面に出ていない」になる。
+
+### モニター2枚以上・拡大率を変えて確かめる
+
+CI（windows-latest）はモニター1枚・拡大率 100% なので、モニターが2枚以上のときと、拡大率がモニターごとに違うときは、手元で確かめる。
+
+1. モニターを2枚以上つなぎ、設定の「ディスプレイ」で、どれかのモニターの拡大率を変える（例：一枚を 100%、もう一枚を 150%）
+2. `uv run pytest -k test_real_capture_covers_all_monitors` を回す。撮った PNG の大きさが、全モニターを合わせた範囲（仮想画面）の実際の画素の大きさと同じか確かめる。通ればよい
+3. 目でも見るときは、`uv run qata-agent` で起動し、別の PowerShell で `curl.exe -s http://127.0.0.1:8000/screenshot -o $env:TEMP\shot.png` を打ち、`$env:TEMP\shot.png` を開く。全部のモニターが、縮まずに一枚に写っていればよい
+
+## 設計
+
+機能ごとの設計の図や表は [docs/design/](docs/design/) にある。テストは図や表の番号を指す。
 
 ## 契約
 
