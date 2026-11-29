@@ -8,7 +8,7 @@ on:
     types: [opened, edited, synchronize, reopened]
   push:
     branches: [main]
-    paths: [apps/**, .github/scripts/**, .github/workflows/worker-rules.yml]
+    paths: [apps/**, .github/scripts/**, .github/rule-limits.json, .github/workflows/worker-rules.yml]
 
 jobs:
   design-ids:
@@ -38,3 +38,32 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_BRANCH: ${{ github.head_ref }}
+
+  code-size:
+    # ファイルと関数の大きさ（.github/rule-limits.json の code）。code.enforce にないアプリは知らせるだけ
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - run: |
+          for app in agent server web; do
+            python -I .github/scripts/check_code_size.py "$app" || failed=1
+          done
+          exit ${failed:-0}
+
+  pr-diff:
+    # 差分の大きさは知らせるだけ。マージした DB の移行を直していたら落とす
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node .github/scripts/check-pr-diff.mjs
+        env:
+          BASE_REF: ${{ github.base_ref }}

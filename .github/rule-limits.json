@@ -1,13 +1,80 @@
 {
   "$comment": "決まり・設計の図や表・契約・製品ドキュメントの行数の上限。上限を書くのはこのファイルだけにし、決まりの文には数を写さない。CI（lead-rules の rule-size）が超えたものを出す。上限を変えるのはリードで、決まりのレビュアー（qata-rules-reviewer）に見せてから。公式の目安は CLAUDE.md 一つにつき 200 行より少なく",
   "limits": [
-    { "glob": "CLAUDE.md", "max": 60, "why": "リードにも担当にも毎回読み込まれる" },
-    { "glob": "apps/*/CLAUDE.md", "max": 30, "why": "担当に重ねて読み込まれる。中身は README を指すだけにする" },
-    { "glob": ".claude/agents/*.md", "max": 120, "why": "担当の起動のときに、スキルと重ねて読み込まれる" },
-    { "glob": ".claude/skills/*/SKILL.md", "max": 200, "why": "担当に読み込まれる。見本などは別のファイルに分ける" },
-    { "glob": ".claude/lead/*.md", "max": 200, "why": "仕事のセッションに足される。公式の目安" },
-    { "glob": "apps/*/docs/design/*.md", "max": 400, "why": "作業者とレビュアーが機能ごとにまるごと読む。超えたら機能を分ける" },
-    { "glob": "contracts/**/*.md", "max": 300, "why": "担当が直接読む。超えたら道具の組ごとに分け、元のファイルは目次にする" },
-    { "glob": "docs/**/*.md", "max": 300, "why": "超えたら steps.md のカテゴリごとのファイルに分ける" }
-  ]
+    {
+      "glob": "CLAUDE.md",
+      "max": 60,
+      "why": "リードにも担当にも毎回読み込まれる"
+    },
+    {
+      "glob": "apps/*/CLAUDE.md",
+      "max": 30,
+      "why": "担当に重ねて読み込まれる。中身は README を指すだけにする"
+    },
+    {
+      "glob": ".claude/agents/*.md",
+      "max": 120,
+      "why": "担当の起動のときに、スキルと重ねて読み込まれる"
+    },
+    {
+      "glob": ".claude/skills/*/SKILL.md",
+      "max": 200,
+      "why": "担当に読み込まれる。見本などは別のファイルに分ける"
+    },
+    {
+      "glob": ".claude/skills/*/*.md",
+      "max": 200,
+      "why": "スキルから読む決まり（app-structure.md・coding-rules.md など）。作業者とレビュアーがまるごと読む"
+    },
+    {
+      "glob": ".claude/lead/*.md",
+      "max": 200,
+      "why": "仕事のセッションに足される。公式の目安"
+    },
+    {
+      "glob": "apps/*/docs/design/*.md",
+      "max": 400,
+      "why": "作業者とレビュアーが機能ごとにまるごと読む。超えたら機能を分ける"
+    },
+    {
+      "glob": "contracts/**/*.md",
+      "max": 300,
+      "why": "担当が直接読む。超えたら道具の組ごとに分け、元のファイルは目次にする"
+    },
+    {
+      "glob": "docs/**/*.md",
+      "max": 300,
+      "why": "超えたら steps.md のカテゴリごとのファイルに分ける"
+    }
+  ],
+  "code": {
+    "$comment": "アプリのコードの大きさの目安。決まりの文は .claude/skills/worker-flow/coding-rules.md。空行とコメントも数える。CI（worker-rules の code-size）が Python のファイルと関数の行数を、web の eslint がこのファイルを読んで TS の関数の行数・複雑さ・引数を確かめる。ruff の複雑さと引数の数は pyproject に書き、code-size がこの値と同じかを確かめる",
+    "source_file_lines": 200,
+    "test_file_lines": 400,
+    "function_lines": 50,
+    "complexity": 10,
+    "params": 5,
+    "enforce": [],
+    "enforce_why": "ここに入れたアプリだけ、超えたら CI を落とす。ほかは知らせるだけ。作業者の PR で今のコードを収めたら、リードがマージの前にその PR に足す",
+    "test_paths": [
+      "apps/*/tests/**",
+      "apps/web/e2e/**",
+      "**/*.test.ts",
+      "**/*.test.tsx"
+    ],
+    "generated": [
+      "apps/web/src/api/*.gen.ts",
+      "apps/web/src/routeTree.gen.ts",
+      "apps/server/src/qata_server/db/migrations/versions/*.py"
+    ],
+    "pr_diff_lines": 600,
+    "pr_diff_why": "目安。超えたら CI が知らせる（落とさない）。ロックファイルと機械で作るファイルは数えない",
+    "pr_diff_skip": [
+      "**/uv.lock",
+      "**/package-lock.json",
+      "apps/web/src/api/*.gen.ts",
+      "apps/web/src/routeTree.gen.ts"
+    ],
+    "migrations": "apps/server/src/qata_server/db/migrations/versions/*.py"
+  }
 }

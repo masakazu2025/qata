@@ -12,6 +12,8 @@ contracts/
 
 ## 形式
 
+* 名前（道具・欄・エラーのコード・REST の道）は、[コーディングの決まり](../.claude/skills/worker-flow/coding-rules.md)の「命名」に従う
+
 * HTTP の口は OpenAPI 3.1 で書く。データの形は JSON Schema（2020-12）で書き、OpenAPI から `$ref` で指す
 
 * MCP の口は、つなぎ方・道具の名前・引数（JSON Schema）・結果の形を Markdown で書く。MCP の道具のエラーは、結果の `isError` を `true` にし、文字の一行目に `code` を書く
