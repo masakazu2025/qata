@@ -11,7 +11,7 @@ import pytest
 from mcp import Client
 from mcp.types import CallToolResult, ImageContent, TextContent
 
-from qata_server.errors import Code, ToolFailure
+from qata_server.errors import Code, QataError
 from qata_server.mcp_server import create_mcp_server, take_screenshot
 
 from .conftest import png_bytes
@@ -98,7 +98,7 @@ async def test_failure_puts_code_on_first_line(code: Code):
 
     一行目に code、二行目から説明をそのまま。
     """
-    result = await call(FakeSource(ToolFailure(code, "説明の一行目\n説明の二行目")))
+    result = await call(FakeSource(QataError(code, "説明の一行目\n説明の二行目")))
     assert error_lines(result) == [str(code), "説明の一行目", "説明の二行目"]
 
 

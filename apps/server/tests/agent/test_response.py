@@ -22,11 +22,27 @@ pytestmark = pytest.mark.anyio
 # ---- AGT-COMB：応答の見分け ----
 
 
-async def test_png_with_media_type_parameters_is_accepted():
-    """AGT-COMB-01：content-type に引数が付いていても PNG として受ける。"""
-    response = httpx.Response(
-        200, content=png_bytes(), headers={"content-type": "image/png; q=1"}
-    )
+@pytest.mark.parametrize(
+    "headers",
+    [
+        pytest.param({"content-type": "image/png; q=1"}, id="AGT-COMB-01"),
+        pytest.param({"content-type": "IMAGE/PNG"}, id="AGT-COMB-05"),
+        pytest.param({"content-type": "Image/Png; q=1"}, id="AGT-COMB-05-params"),
+        *(
+            pytest.param(
+                {"content-type": "image/png", "content-encoding": encoding},
+                id=f"AGT-COMB-18-{encoding or 'empty'}",
+            )
+            for encoding in ["identity", "IDENTITY", ""]
+        ),
+    ],
+)
+async def test_png_is_accepted(headers: dict[str, str]):
+    """AGT-COMB-01、AGT-COMB-05、AGT-COMB-18
+
+    型の名前に引数や大文字があっても、identity（圧縮なし）でも、PNG として受ける。
+    """
+    response = httpx.Response(200, content=png_bytes(), headers=headers)
     assert await answering(response).get_screenshot() == png_bytes()
 
 
@@ -61,15 +77,6 @@ async def test_success_that_is_not_png_is_agent_error(
     assert exc.message == (
         f"{PLACE}の応答が PNG でない（HTTP 200、content-type {media_type}）"
     )
-
-
-@pytest.mark.parametrize("media_type", ["IMAGE/PNG", "Image/Png; q=1"])
-async def test_upper_case_media_type_is_png(media_type: str):
-    """AGT-COMB-05：型の名前は、大文字・小文字を区別せずに比べる。"""
-    response = httpx.Response(
-        200, content=png_bytes(), headers={"content-type": media_type}
-    )
-    assert await answering(response).get_screenshot() == png_bytes()
 
 
 async def test_asks_for_uncompressed_response():
@@ -126,17 +133,6 @@ async def test_long_content_encoding_is_cut():
     assert exc.message == (
         f"{PLACE}の応答が圧縮されている（Content-Encoding {'x' * 40}…）"
     )
-
-
-@pytest.mark.parametrize("encoding", ["identity", "IDENTITY", ""])
-async def test_identity_encoding_is_accepted(encoding: str):
-    """AGT-COMB-18、AGT-COMB-01：identity（圧縮なし）は受ける。"""
-    response = httpx.Response(
-        200,
-        content=png_bytes(),
-        headers={"content-type": "image/png", "content-encoding": encoding},
-    )
-    assert await answering(response).get_screenshot() == png_bytes()
 
 
 class Chunks(httpx.AsyncByteStream):

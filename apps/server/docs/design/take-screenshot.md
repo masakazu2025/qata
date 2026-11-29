@@ -30,13 +30,13 @@ sequenceDiagram
         T->>G: get_screenshot()
         G->>A: GET /screenshot
         A--xG: エラー・つながらない・遅い・形が違う
-        G-->>T: ToolFailure（code、説明）
+        G-->>T: QataError（code、説明）
         T-->>C: isError, "<code>\n<説明>"
     else SHOT-SEQ-03 引数を渡した
         T-->>C: isError, "invalid_arguments\n..."（qata-agent は呼ばない）
     else SHOT-SEQ-04 予期しない例外
         T->>G: get_screenshot()
-        G-->>T: 例外（ToolFailure でない）
+        G-->>T: 例外（QataError でない）
         T-->>C: isError, "internal_error"（説明なし。様子はログに出す）
     end
 ```

@@ -98,7 +98,12 @@ async def run_middleware(scope: dict[str, Any]) -> tuple[list[dict[str, Any]], b
 @pytest.mark.anyio
 async def test_http_without_client_is_refused():
     """EP-COMB-04：相手が分からない http は、403 で断る。"""
-    scope = {"type": "http", "method": "POST", "path": "/mcp", "headers": []}
+    scope: dict[str, Any] = {
+        "type": "http",
+        "method": "POST",
+        "path": "/mcp",
+        "headers": [],
+    }
     sent, reached = await run_middleware(scope)
     assert reached is False
     assert sent[0]["type"] == "http.response.start"
@@ -134,5 +139,5 @@ async def test_websocket_without_client_is_closed():
 @pytest.mark.anyio
 async def test_lifespan_passes():
     """EP-COMB-08：lifespan は確かめずに通す。"""
-    sent, reached = await run_middleware({"type": "lifespan"})
+    _, reached = await run_middleware({"type": "lifespan"})
     assert reached is True

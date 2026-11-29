@@ -14,6 +14,7 @@ import httpx
 import pytest
 import uvicorn
 from jsonschema import Draft202012Validator
+from jsonschema.protocols import Validator
 
 from qata_server.agent import AgentClient
 from qata_server.app import create_app
@@ -82,7 +83,7 @@ def anyio_backend() -> str:
 
 
 @pytest.fixture(scope="session")
-def problem_validator() -> Draft202012Validator:
+def problem_validator() -> Validator:
     schema: dict[str, Any] = json.loads(
         (CONTRACTS / "schemas" / "problem.schema.json").read_text(encoding="utf-8")
     )

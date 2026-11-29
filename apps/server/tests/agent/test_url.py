@@ -62,7 +62,7 @@ def test_normalize_agent_url(url: str, expected: str):
 )
 def test_normalize_agent_url_rejects(url: str):
     """BOOT-RANGE-03、BOOT-RANGE-04、BOOT-RANGE-05、BOOT-RANGE-06、BOOT-RANGE-07、BOOT-RANGE-08、BOOT-RANGE-09：受け付けない場所。"""
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match=r"^qata-agent の場所"):
         normalize_agent_url(url)
 
 
@@ -124,6 +124,6 @@ def test_agent_url_error_message(url: str, expected: str):
 
     誤りの文は、何が誤りかだけ。入れた URL は一部も出さない。
     """
-    with pytest.raises(ValueError) as info:
+    with pytest.raises(ValueError, match=r"^qata-agent の場所") as info:
         normalize_agent_url(url)
     assert str(info.value) == expected

@@ -88,7 +88,12 @@ uv run pytest
 uv run ruff check
 uv run ruff format --check
 uv run pyright
+uv run lint-imports
 ```
+
+* ruff の規則の組と pyright の `strict` は、`.claude/skills/worker-flow/coding-rules.md` の「lint と型」に合わせている。場所ごとに外すものは `pyproject.toml` の `per-file-ignores` に理由と一緒に書く
+* `lint-imports`（import-linter）は、import の向き（中身は口を import しない、口どうしは import しない、など）を確かめる。決まりは `pyproject.toml` の `[tool.importlinter]` にあり、モジュールを足したり移したりしたら同じ PR で直す
+* 大きさ（ファイル・関数の行数）は、リポジトリの根で `python -I .github/scripts/check_code_size.py server --strict` を回して確かめる
 
 CI（GitHub Actions）は ubuntu-latest で、同じものを回す。
 

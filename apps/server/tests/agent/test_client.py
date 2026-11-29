@@ -54,13 +54,13 @@ async def test_agent_url_may_have_a_path():
 
 
 async def test_agent_error_becomes_tool_failure():
-    """AGT-SEQ-02：qata-agent のエラーは ToolFailure にして投げる。"""
+    """AGT-SEQ-02：qata-agent のエラーは QataError にして投げる。"""
     exc = await failure(answering(problem_response("screenshot_failed", 503, "x")))
     assert exc.code == Code.SCREENSHOT_FAILED
 
 
 async def test_transport_failure_becomes_tool_failure():
-    """AGT-SEQ-03：つながらないなどは ToolFailure にして投げる。"""
+    """AGT-SEQ-03：つながらないなどは QataError にして投げる。"""
 
     def handler(request: httpx.Request) -> httpx.Response:
         raise httpx.ConnectError("refused", request=request)
@@ -177,13 +177,13 @@ def test_limits():
 
 
 @pytest.mark.parametrize(
-    ("timeout", "connect"),
+    ("whole", "connect"),
     [
         pytest.param(15.0, 5.0, id="AGT-RANGE-04"),
         pytest.param(2.0, 2.0, id="AGT-RANGE-04-short"),
     ],
 )
-async def test_connect_timeout(timeout: float, connect: float):
+async def test_connect_timeout(whole: float, connect: float):
     """AGT-RANGE-03、AGT-RANGE-04
 
     つなぐまでは 5 秒。全体のほうが短ければ全体の秒数。
@@ -194,6 +194,6 @@ async def test_connect_timeout(timeout: float, connect: float):
         seen.append(request.extensions["timeout"])
         return png_response()
 
-    await AgentClient(timeout=timeout, transport=fake_agent(handler)).get_screenshot()
+    await AgentClient(timeout=whole, transport=fake_agent(handler)).get_screenshot()
     assert seen[0]["connect"] == connect
-    assert seen[0]["read"] == timeout
+    assert seen[0]["read"] == whole

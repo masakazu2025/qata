@@ -6,7 +6,7 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
@@ -43,7 +43,9 @@ def problem_response(
 
 async def common_http_problem(request: Request, exc: Exception) -> Response:
     """FastAPI の 404・405 を、アプリ共通の code の Problem に置き換える。"""
-    assert isinstance(exc, HTTPException)
+    if not isinstance(exc, HTTPException):
+        # HTTPException だけに付ける処理なので、ほかは来ない
+        raise TypeError(type(exc).__name__)
     if exc.status_code not in COMMON_PROBLEMS:
         # ほかの HTTP のエラーは、まだ決めていないので FastAPI の既定のまま
         return await http_exception_handler(request, exc)
@@ -60,7 +62,7 @@ def create_app(source: ScreenshotSource | None = None) -> FastAPI:
     )
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         async with server.session_manager.run():
             yield
 

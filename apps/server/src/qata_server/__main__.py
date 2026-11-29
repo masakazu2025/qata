@@ -18,6 +18,7 @@ from .app import create_app
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8100
 AGENT_URL_ENV = "QATA_AGENT_URL"
+MAX_PORT = 65535
 
 
 def port(value: str) -> int:
@@ -26,7 +27,7 @@ def port(value: str) -> int:
     if not re.fullmatch(r"[0-9]+", value):
         raise ValueError(value)
     n = int(value)
-    if not 1 <= n <= 65535:
+    if not 1 <= n <= MAX_PORT:
         raise argparse.ArgumentTypeError("ポートは 1〜65535")
     return n
 

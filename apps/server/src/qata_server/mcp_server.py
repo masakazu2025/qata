@@ -24,7 +24,7 @@ from mcp.types import (
 )
 
 from . import __version__
-from .errors import Code, ToolFailure
+from .errors import Code, QataError
 
 logger = logging.getLogger(__name__)
 
@@ -59,7 +59,7 @@ async def take_screenshot(
         )
     try:
         png = await source.get_screenshot()
-    except ToolFailure as exc:
+    except QataError as exc:
         logger.info("%s が撮れなかった：%s", TAKE_SCREENSHOT, exc.code)
         return error_result(exc.code, exc.message)
     except Exception:

@@ -16,8 +16,8 @@ class Code(StrEnum):
     INVALID_ARGUMENTS = "invalid_arguments"
 
 
-class ToolFailure(Exception):
-    """道具が撮れなかったこと。code と、人が読める説明を持つ。"""
+class QataError(Exception):
+    """qata-server の中身が投げる例外の基底。code と、人が読める説明を持つ。"""
 
     def __init__(self, code: Code, message: str = "") -> None:
         super().__init__(f"{code}: {message}" if message else str(code))
