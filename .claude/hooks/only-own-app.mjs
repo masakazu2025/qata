@@ -3,6 +3,7 @@
 // 直そうとしたファイルが apps/<アプリの名前>/ の下になければ、終了コード 2 で止める。
 
 import { readFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 const app = process.argv[2];
@@ -18,6 +19,13 @@ const root = input.cwd ?? process.cwd();
 const relative = path.relative(root, path.resolve(root, target)).split(path.sep).join("/");
 
 if (relative.startsWith(`apps/${app}/`)) {
+  process.exit(0);
+}
+
+// 一時フォルダ（動作確認の使い捨てのファイル）は、リポジトリの外なので許す
+const absolute = path.resolve(root, target);
+const temp = path.relative(os.tmpdir(), absolute);
+if (temp !== "" && !temp.startsWith("..") && !path.isAbsolute(temp)) {
   process.exit(0);
 }
 

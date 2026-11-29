@@ -26,7 +26,7 @@ jobs:
           exit ${failed:-0}
 
   pr-body:
-    # 作業者のブランチの PR だけ、説明の節を確かめる
+    # 作業者のブランチの PR だけ、説明の節とブランチの名前を確かめる
     if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'agent/') || startsWith(github.head_ref, 'server/') || startsWith(github.head_ref, 'web/'))
     runs-on: ubuntu-latest
     steps:
@@ -37,3 +37,4 @@ jobs:
       - run: node .github/scripts/check-pr-body.mjs
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
+          PR_BRANCH: ${{ github.head_ref }}

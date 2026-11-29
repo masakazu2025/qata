@@ -1,9 +1,14 @@
-// 作業者の PR の説明に、決まった節があるかを確かめる。
-// 使い方：PR_BODY に PR の説明を入れて、node .github/scripts/check-pr-body.mjs を回す。
+// 作業者の PR の説明に決まった節があるかと、ブランチの名前を確かめる。
+// 使い方：PR_BODY に PR の説明、PR_BRANCH にブランチの名前を入れて、node .github/scripts/check-pr-body.mjs を回す。
 // 作業者のブランチ（agent/・server/・web/ で始まる）の PR だけに掛ける。
 
 const body = process.env.PR_BODY ?? "";
+const branch = process.env.PR_BRANCH ?? "";
 const problems = [];
+
+if (branch && !/^(agent|server|web)\/\d+-[a-z0-9-]+$/.test(branch)) {
+  problems.push(`ブランチの名前を「<アプリ>/<要件の issue の番号>-<短い名前>」にする（今：${branch}）`);
+}
 
 if (!/\bRefs #\d+/.test(body)) problems.push("要件の issue を `Refs #<番号>` で書く");
 if (/\b(Closes|Close|Closed|Fixes|Fix|Fixed|Resolves|Resolve|Resolved) #\d+/i.test(body)) {
