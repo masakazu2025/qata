@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import gzip
 import json
 import socket
 
@@ -128,71 +127,80 @@ async def test_success_that_is_not_png_is_agent_error(
     )
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="AGT-COMB-05：不具合。大文字の型を断る",
-)
-async def test_upper_case_media_type_is_png():
-    """AGT-COMB-05：型の名前は大文字・小文字を区別しないのが正しい。"""
+@pytest.mark.parametrize("media_type", ["IMAGE/PNG", "Image/Png; q=1"])
+async def test_upper_case_media_type_is_png(media_type: str):
+    """AGT-COMB-05：型の名前は、大文字・小文字を区別せずに比べる。"""
     response = httpx.Response(
-        200, content=png_bytes(), headers={"content-type": "IMAGE/PNG"}
-    )
-    try:
-        got: bytes | ToolFailure = await answering(response).get_screenshot()
-    except ToolFailure as exc:
-        got = exc
-    assert got == png_bytes()
-
-
-async def test_gzip_body_is_counted_after_decoding():
-    """AGT-RANGE-01：上限は、展開したあとの大きさで数える。
-
-    圧縮した本文の Content-Length が上限の内でも、展開して超えれば agent_error。
-    """
-    seen: list[str] = []
-    packed = gzip.compress(png_bytes()[:8] + b"\0" * 10_000)
-
-    def handler(request: httpx.Request) -> httpx.Response:
-        seen.append(request.headers["accept-encoding"])
-        return httpx.Response(
-            200,
-            headers={
-                "content-type": "image/png",
-                "content-encoding": "gzip",
-                "content-length": str(len(packed)),
-            },
-            stream=httpx.ByteStream(packed),
-        )
-
-    assert len(packed) < 4096
-    exc = await failure(AgentClient(max_png_bytes=4096, transport=fake_agent(handler)))
-    assert exc.code == Code.AGENT_ERROR
-    assert "大きすぎる" in exc.message
-    assert "gzip" in seen[0]
-
-
-async def test_gzip_body_within_limit_is_decoded():
-    """AGT-RANGE-01：圧縮して返されれば、展開して受ける。"""
-    packed = gzip.compress(png_bytes())
-    response = httpx.Response(
-        200,
-        headers={"content-type": "image/png", "content-encoding": "gzip"},
-        stream=httpx.ByteStream(packed),
+        200, content=png_bytes(), headers={"content-type": media_type}
     )
     assert await answering(response).get_screenshot() == png_bytes()
 
 
-async def test_broken_gzip_is_unreadable():
-    """AGT-CAUSE-10：展開できなければ、応答を読めない agent_error。"""
+async def test_asks_for_uncompressed_response():
+    """AGT-RANGE-01、AGT-SEQ-01：圧縮を受けないことを、Accept-Encoding で知らせる。"""
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["accept-encoding"])
+        return png_response()
+
+    await AgentClient(transport=fake_agent(handler)).get_screenshot()
+    assert seen == ["identity"]
+
+
+class Untouchable(httpx.AsyncByteStream):
+    """読まれたら落ちる本文。"""
+
+    async def __aiter__(self):  # type: ignore[override]
+        raise AssertionError("本文を読んだ")
+        yield b""
+
+
+@pytest.mark.parametrize(
+    ("status", "encoding"),
+    [
+        pytest.param(200, "gzip", id="AGT-COMB-18-gzip"),
+        pytest.param(200, "deflate", id="AGT-COMB-18-deflate"),
+        pytest.param(200, "GZIP", id="AGT-COMB-18-upper"),
+        pytest.param(503, "gzip", id="AGT-COMB-18-error"),
+        pytest.param(200, "br", id="AGT-CAUSE-10"),
+    ],
+)
+async def test_compressed_response_is_refused(status: int, encoding: str):
+    """AGT-COMB-18、AGT-CAUSE-10：圧縮した応答は、読まず、展開せずに agent_error。"""
     response = httpx.Response(
-        200,
-        headers={"content-type": "image/png", "content-encoding": "gzip"},
-        stream=httpx.ByteStream(b"not gzip"),
+        status,
+        headers={"content-type": "image/png", "content-encoding": encoding},
+        stream=Untouchable(),
     )
     exc = await failure(answering(response))
     assert exc.code == Code.AGENT_ERROR
-    assert exc.message == f"{PLACE}の応答を読めない（DecodingError）"
+    assert (
+        exc.message == f"{PLACE}の応答が圧縮されている（Content-Encoding {encoding}）"
+    )
+
+
+async def test_long_content_encoding_is_cut():
+    """AGT-COMB-18：Content-Encoding の値は、先頭の 40 文字までを書く。"""
+    value = "x" * 40 + "y" * 1000
+    response = httpx.Response(
+        200, headers={"content-encoding": value}, stream=Untouchable()
+    )
+    exc = await failure(answering(response))
+    assert exc.message == (
+        f"{PLACE}の応答が圧縮されている（Content-Encoding {'x' * 40}…）"
+    )
+
+
+@pytest.mark.parametrize("encoding", ["identity", "IDENTITY", ""])
+async def test_identity_encoding_is_accepted(encoding: str):
+    """AGT-COMB-18、AGT-COMB-01：identity（圧縮なし）は受ける。"""
+    response = httpx.Response(
+        200,
+        content=png_bytes(),
+        headers={"content-type": "image/png", "content-encoding": encoding},
+    )
+    assert await answering(response).get_screenshot() == png_bytes()
 
 
 class Chunks(httpx.AsyncByteStream):
@@ -374,11 +382,26 @@ async def test_redirect_is_not_followed():
     assert seen == ["http://127.0.0.1:8000/screenshot"]
 
 
-async def test_other_2xx_is_agent_error():
-    """AGT-COMB-17：200 以外の 2xx も、エラーを返したとして扱う（未決）。"""
-    exc = await failure(answering(httpx.Response(204)))
+@pytest.mark.parametrize(
+    "response",
+    [
+        pytest.param(httpx.Response(204), id="AGT-COMB-17-204"),
+        pytest.param(
+            httpx.Response(
+                201, content=png_bytes(), headers={"content-type": "image/png"}
+            ),
+            id="AGT-COMB-17-201",
+        ),
+        pytest.param(problem_response("screenshot_failed", 202, "x"), id="AGT-COMB-17"),
+    ],
+)
+async def test_other_2xx_is_unexpected_response(response: httpx.Response):
+    """AGT-COMB-17：200 以外の 2xx は、本文を見ずに agent_error。"""
+    exc = await failure(answering(response))
     assert exc.code == Code.AGENT_ERROR
-    assert exc.message == f"{PLACE}がエラーを返した（HTTP 204）"
+    assert exc.message == (
+        f"{PLACE}が思っていない応答を返した（HTTP {response.status_code}）"
+    )
 
 
 # ---- AGT-CAUSE：つなぐ・読むときの失敗 ----
@@ -455,7 +478,9 @@ async def test_invalid_url_at_call_is_agent_error():
     client.base_url = "http://127.0.0.1:abc"
     exc = await failure(client)
     assert exc.code == Code.AGENT_ERROR
-    assert "の場所を URL として使えない（InvalidURL）" in exc.message
+    assert exc.message == (
+        "qata-agent（http://127.0.0.1:abc）の場所を URL として使えない（InvalidURL）"
+    )
 
 
 async def test_other_exceptions_are_not_caught():
@@ -623,24 +648,75 @@ def test_normalize_agent_url(url: str, expected: str):
         pytest.param("http://h/?a=1", id="BOOT-RANGE-08-query"),
         pytest.param("http://h/#x", id="BOOT-RANGE-08-fragment"),
         pytest.param("http://a b/", id="BOOT-RANGE-09"),
+        pytest.param("http://h/a@b", id="BOOT-RANGE-06-at"),
+        pytest.param("http://user:secret@h", id="BOOT-RANGE-07"),
+        pytest.param("http://user@h", id="BOOT-RANGE-07-user"),
     ],
 )
 def test_normalize_agent_url_rejects(url: str):
-    """BOOT-RANGE-03、BOOT-RANGE-04、BOOT-RANGE-05、BOOT-RANGE-08、BOOT-RANGE-09：受け付けない場所。"""
+    """BOOT-RANGE-03、BOOT-RANGE-04、BOOT-RANGE-05、BOOT-RANGE-06、BOOT-RANGE-07、BOOT-RANGE-08、BOOT-RANGE-09：受け付けない場所。"""
     with pytest.raises(ValueError):
         normalize_agent_url(url)
 
 
+Q = "qata-agent の場所に ? や # は付けない"
+AT = "qata-agent の場所に、ユーザー名やパスワード（…@）は付けない"
+BOTH = "qata-agent の場所に、ユーザー名やパスワード（…@）や、? や # は付けない"
+UNREADABLE = (
+    "qata-agent の場所を URL として読めない（ポートは数字、IPv6 は [ ] で囲む）"
+)
+SCHEME = (
+    "qata-agent の場所は、http:// か https:// で始まり、名前（ホスト）のある URL にする"
+)
+PORT = "qata-agent の場所のポートは 1〜65535 にする"
+SPACE = "qata-agent の場所に空白は入れない"
+
+
 @pytest.mark.parametrize(
-    "url",
+    ("url", "expected"),
     [
-        pytest.param("http://user:secret@127.0.0.1:8000", id="BOOT-RANGE-07"),
-        pytest.param("http://user@127.0.0.1:8000", id="BOOT-RANGE-07-user"),
+        pytest.param("http://h/?token=secret", Q, id="BOOT-MSG-01"),
+        pytest.param("http://h/#secret", Q, id="BOOT-MSG-01-fragment"),
+        pytest.param("http://h:abc/?token=secret", Q, id="BOOT-MSG-01-port"),
+        pytest.param("http://user:secret@127.0.0.1:8000", AT, id="BOOT-MSG-02"),
+        pytest.param("http://user@127.0.0.1:8000", AT, id="BOOT-MSG-02-user"),
+        pytest.param("http://h/a@b", AT, id="BOOT-MSG-02-path"),
+        pytest.param("user:pw@h/x://y", AT, id="BOOT-MSG-02-no-scheme"),
+        pytest.param("u:pw@h:8000/a://b@c", AT, id="BOOT-MSG-02-later-scheme"),
+        pytest.param("user://secret@h:8000", AT, id="BOOT-MSG-02-slashes"),
+        pytest.param("http://us/er:p://w@h:8000", AT, id="BOOT-MSG-02-slash"),
+        pytest.param("http://user:secret@127.0.0.1:abc", AT, id="BOOT-MSG-02-port"),
+        pytest.param("ftp://user:secret@127.0.0.1", AT, id="BOOT-MSG-02-scheme"),
+        pytest.param("http://user:secret@", AT, id="BOOT-MSG-02-no-host"),
+        pytest.param("http://u:p@ss@h:8000", AT, id="BOOT-MSG-02-at-in-password"),
+        pytest.param("http://user:pa#ss@127.0.0.1:8000", BOTH, id="BOOT-MSG-03"),
+        pytest.param("http://user:pa?ss@127.0.0.1:8000", BOTH, id="BOOT-MSG-03-query"),
+        pytest.param(
+            "http://127.0.0.1:8000/?token=abc@SECRETTAIL", BOTH, id="BOOT-MSG-03-tail"
+        ),
+        pytest.param(
+            "http://127.0.0.1:8000/#k=v@SECRETTAIL", BOTH, id="BOOT-MSG-03-hash-tail"
+        ),
+        pytest.param("http://u:p@h/?q=a@b", BOTH, id="BOOT-MSG-03-both"),
+        pytest.param("http://127.0.0.1:abc", UNREADABLE, id="BOOT-MSG-08"),
+        pytest.param("http://[::1", UNREADABLE, id="BOOT-MSG-04"),
+        pytest.param("ftp://[::1", UNREADABLE, id="BOOT-MSG-04-ftp"),
+        pytest.param("ftp://127.0.0.1", SCHEME, id="BOOT-MSG-05"),
+        pytest.param("127.0.0.1:8000", SCHEME, id="BOOT-MSG-05-no-scheme"),
+        pytest.param("http://", SCHEME, id="BOOT-MSG-05-no-host"),
+        pytest.param("", SCHEME, id="BOOT-MSG-05-empty"),
+        pytest.param("ftp://h:99999", SCHEME, id="BOOT-MSG-05-port-range"),
+        pytest.param("ftp://h:abc", SCHEME, id="BOOT-MSG-05-port-text"),
+        pytest.param("http://127.0.0.1:0", PORT, id="BOOT-MSG-06"),
+        pytest.param("http://127.0.0.1:99999", PORT, id="BOOT-MSG-06-high"),
+        pytest.param("http://a b/", SPACE, id="BOOT-MSG-07"),
     ],
 )
-def test_normalize_agent_url_rejects_credentials_without_echoing(url: str):
-    """BOOT-RANGE-07、BOOT-CAUSE-05：ユーザー名・パスワードは、文に出さずに断る。"""
+def test_agent_url_error_message(url: str, expected: str):
+    """BOOT-MSG（番号はパラメータの id）、BOOT-CAUSE-05、BOOT-CAUSE-06
+
+    誤りの文は、何が誤りかだけ。入れた URL は一部も出さない。
+    """
     with pytest.raises(ValueError) as info:
         normalize_agent_url(url)
-    assert "secret" not in str(info.value)
-    assert "user" not in str(info.value)
+    assert str(info.value) == expected

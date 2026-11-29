@@ -139,71 +139,116 @@ def test_rejects_bad_port(value: str, message: str, capsys: pytest.CaptureFixtur
     assert message in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("value", ["+8100", "8_100", " 8100 ", "８１００"])
-def test_port_spelling_variants_are_accepted(value: str):
-    """BOOT-RANGE-02：Python の int が読む書き方は受け付ける（未決）。"""
-    assert entry.parse_args(["--port", value], environ={}).port == 8100
+@pytest.mark.parametrize(
+    "value", ["+8100", "8_100", " 8100 ", "８１００", "-1", "0x1f"]
+)
+def test_port_spelling_variants_are_rejected(
+    value: str, capsys: pytest.CaptureFixture[str]
+):
+    """BOOT-RANGE-02、BOOT-CAUSE-01：半角の数字だけを受け付ける。"""
+    with pytest.raises(SystemExit) as info:
+        entry.parse_args(["--port", value], environ={})
+    assert info.value.code == 2
+    assert "invalid port value" in capsys.readouterr().err
+
+
+def test_port_with_leading_zero_is_accepted():
+    """BOOT-RANGE-02：前の 0 は受け付ける。"""
+    assert entry.parse_args(["--port", "08100"], environ={}).port == 8100
+
+
+AT = "qata-agent の場所に、ユーザー名やパスワード（…@）は付けない"
+Q = "qata-agent の場所に ? や # は付けない"
+BOTH = "qata-agent の場所に、ユーザー名やパスワード（…@）や、? や # は付けない"
+SCHEME = (
+    "qata-agent の場所は、http:// か https:// で始まり、名前（ホスト）のある URL にする"
+)
+UNREADABLE = (
+    "qata-agent の場所を URL として読めない（ポートは数字、IPv6 は [ ] で囲む）"
+)
+PORT = "qata-agent の場所のポートは 1〜65535 にする"
+
+# 秘密を入れた場所と、出す文。どれも、入れた URL を一部も出さない
+SECRET_URLS = [
+    pytest.param("http://user:secret@127.0.0.1:8000", AT, id="BOOT-CAUSE-05"),
+    pytest.param("http://user:secret@127.0.0.1:abc", AT, id="BOOT-CAUSE-05-port"),
+    pytest.param("http://user:secret@127.0.0.1:99999", AT, id="BOOT-CAUSE-05-range"),
+    pytest.param("ftp://user:secret@127.0.0.1", AT, id="BOOT-CAUSE-05-scheme"),
+    pytest.param("http://user:secret@", AT, id="BOOT-CAUSE-05-no-host"),
+    pytest.param("user://secret@h:8000", AT, id="BOOT-CAUSE-05-slashes"),
+    pytest.param("user:pw@h/x://y", AT, id="BOOT-CAUSE-05-no-scheme"),
+    pytest.param("u:pw@h:8000/a://b@c", AT, id="BOOT-CAUSE-05-later-scheme"),
+    pytest.param("http://127.0.0.1:8000/?token=secret", Q, id="BOOT-CAUSE-06-query"),
+    pytest.param("http://127.0.0.1:8000/#secret", Q, id="BOOT-CAUSE-06-fragment"),
+    pytest.param("http://user:pa#ss@127.0.0.1:8000", BOTH, id="BOOT-CAUSE-06-hash"),
+    pytest.param("http://user:pa?ss@127.0.0.1:8000", BOTH, id="BOOT-CAUSE-06-qmark"),
+    pytest.param(
+        "http://127.0.0.1:8000/?token=abc@SECRETTAIL", BOTH, id="BOOT-CAUSE-06-tail"
+    ),
+    pytest.param(
+        "http://127.0.0.1:8000/#k=v@SECRETTAIL", BOTH, id="BOOT-CAUSE-06-hash-tail"
+    ),
+    pytest.param("http://u:p@h/?q=a@b", BOTH, id="BOOT-CAUSE-06"),
+]
+
+
+def error_line(capsys: pytest.CaptureFixture[str]) -> str:
+    err = capsys.readouterr().err
+    return err.split("error:", 1)[1].strip()
 
 
 @pytest.mark.parametrize(
-    "argv",
+    ("url", "expected"),
     [
-        pytest.param(["--agent-url", "127.0.0.1:8000"], id="BOOT-RANGE-03"),
-        pytest.param(["--agent-url", BAD], id="BOOT-RANGE-05"),
-        pytest.param(["--agent-url", "http://h/?a=1"], id="BOOT-RANGE-08"),
+        pytest.param("127.0.0.1:8000", SCHEME, id="BOOT-RANGE-03"),
+        pytest.param(BAD, UNREADABLE, id="BOOT-RANGE-05"),
+        pytest.param("http://127.0.0.1:0", PORT, id="BOOT-RANGE-05-0"),
+        pytest.param("http://h/?a=1", Q, id="BOOT-RANGE-08"),
+        pytest.param("http://h/#a", Q, id="BOOT-RANGE-08-fragment"),
     ],
 )
-def test_rejects_bad_agent_url(argv: list[str], capsys: pytest.CaptureFixture[str]):
+def test_rejects_bad_agent_url(
+    url: str, expected: str, capsys: pytest.CaptureFixture[str]
+):
     """BOOT-CAUSE-03：使えない場所は、--agent-url の誤りとして止まる。
 
-    いまは入れた URL もそのまま出すが、秘密が出る不具合（BOOT-CAUSE-06）と
-    つながるので、URL を出すことは確かめない。
+    文は、どの設定から来たかと、何が誤りかだけ。入れた URL は出さない。
     """
     with pytest.raises(SystemExit) as info:
-        entry.parse_args(argv, environ={})
-    assert info.value.code == 2
-    message = capsys.readouterr().err.split("error:", 1)[1]
-    assert "--agent-url" in message
-
-
-def test_credentials_are_rejected_without_echoing(capsys: pytest.CaptureFixture[str]):
-    """BOOT-CAUSE-05、BOOT-RANGE-07：ユーザー名・パスワードは、出さずに断る。"""
-    with pytest.raises(SystemExit) as info:
-        entry.parse_args(["--agent-url", "http://user:secret@127.0.0.1:8000"], {})
-    assert info.value.code == 2
-    err = capsys.readouterr().err
-    assert "secret" not in err
-    assert "user" not in err
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="BOOT-CAUSE-06：不具合。いまは入れた URL をそのまま出す",
-)
-@pytest.mark.parametrize(
-    "url",
-    [
-        pytest.param("http://user:secret@127.0.0.1:abc", id="port"),
-        pytest.param("http://user:secret@127.0.0.1:99999", id="port-range"),
-        pytest.param("ftp://user:secret@127.0.0.1", id="scheme"),
-        pytest.param("http://user:secret@", id="no-host"),
-        pytest.param("http://127.0.0.1:8000/?token=secret", id="query"),
-        pytest.param("http://127.0.0.1:8000/#secret", id="fragment"),
-    ],
-)
-def test_secrets_with_other_errors_are_not_echoed(
-    url: str, capsys: pytest.CaptureFixture[str]
-):
-    """BOOT-CAUSE-06：ほかの誤りと一緒でも、秘密は出さないのが正しい。
-
-    BOOT-CAUSE-05 と同じく、ユーザー名も出さない。
-    """
-    with pytest.raises(SystemExit):
         entry.parse_args(["--agent-url", url], environ={})
+    assert info.value.code == 2
+    assert error_line(capsys) == f"argument --agent-url: {expected}"
+
+
+@pytest.mark.parametrize(("url", "expected"), SECRET_URLS)
+def test_secrets_in_argument_are_not_echoed(
+    url: str, expected: str, capsys: pytest.CaptureFixture[str]
+):
+    """BOOT-CAUSE-05、BOOT-CAUSE-06、BOOT-RANGE-07：秘密のある場所でも、URL を出さない。
+
+    ほかの誤りと一緒でも、確かめの順番によらない。
+    """
+    with pytest.raises(SystemExit) as info:
+        entry.parse_args(["--agent-url", url], environ={})
+    assert info.value.code == 2
     err = capsys.readouterr().err
-    assert "secret" not in err
-    assert "user" not in err
+    assert err.split("error:", 1)[1].strip() == f"argument --agent-url: {expected}"
+    for piece in ("secret", "SECRETTAIL", "user", "pa", "ss", "pw", "127.0.0.1"):
+        assert piece not in err
+
+
+@pytest.mark.parametrize(("url", "expected"), SECRET_URLS)
+def test_secrets_in_environment_are_not_echoed(
+    url: str, expected: str, capsys: pytest.CaptureFixture[str]
+):
+    """BOOT-CAUSE-06、BOOT-CAUSE-04：環境変数の誤りの文にも、URL を出さない。"""
+    with pytest.raises(SystemExit) as info:
+        entry.parse_args([], environ={"QATA_AGENT_URL": url})
+    assert info.value.code == 2
+    err = capsys.readouterr().err
+    assert err.split("error:", 1)[1].strip() == f"環境変数 QATA_AGENT_URL：{expected}"
+    for piece in ("secret", "SECRETTAIL", "user", "pa", "ss", "pw", "127.0.0.1"):
+        assert piece not in err
 
 
 def test_unknown_argument_stops(capsys: pytest.CaptureFixture[str]):

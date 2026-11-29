@@ -2,7 +2,7 @@
 
 `http://127.0.0.1:<ポート>/mcp` で MCP の Streamable HTTP を待ち受ける。同じ端末からだけ受け、道具の呼び出しを [take-screenshot.md](take-screenshot.md) に渡す。
 
-関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）
+関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md）
 関わる契約：contracts/qata-server/mcp.md（つなぎ方）、contracts/schemas/problem.schema.json、contracts/README.md（アプリ共通の code）
 
 コード：`src/qata_server/app.py`、`src/qata_server/mcp_server.py` の `create_mcp_server`、`src/qata_server/__main__.py` の `HOST`
@@ -75,16 +75,19 @@ sequenceDiagram
 
 同じ端末から、正しい `Host` で呼んだとき。
 
+`/mcp` の中は MCP の SDK の振る舞いのままにし、MCP の決まりに従う（アプリ共通の code は当てない）。`/mcp` のほかは、アプリ共通の code（contracts/README.md）を Problem Details（`application/problem+json`）で返す。Problem は `type`（`about:blank`）・`title`・`status`・`code` だけで、`detail` は付けない（呼ばれた道を文に入れない）。
+
 | 番号 | 道 | メソッドなど | 結果 |
 | --- | --- | --- | --- |
 | EP-ROUTE-01 | `/mcp` | `POST`（JSON-RPC） | MCP として受け、`200 application/json` で返す |
 | EP-ROUTE-02 | `/mcp` | `POST`。`Accept` を付けない | 受け付けて、`200 application/json` で返す（MCP の SDK が確かめない） |
-| EP-ROUTE-03 | `/mcp` | `GET` | `200 text/event-stream` で流れを開いたままにする（MCP の SDK の振る舞い。未決） |
+| EP-ROUTE-03 | `/mcp` | `GET` | `200 text/event-stream` で流れを開いたままにする（MCP の SDK の振る舞いのまま。0003 で決めた） |
 | EP-ROUTE-04 | `/mcp` | `DELETE` | `405`。本文は JSON-RPC のエラー（`-32600`。セッションがないため） |
-| EP-ROUTE-05 | `/mcp` | `PUT` など、ほかのメソッド | `405`。本文は JSON-RPC のエラー（`-32600`）。Problem でない（未決） |
-| EP-ROUTE-06 | `/docs`・`/redoc`・`/openapi.json` | `GET` | `200`。FastAPI が自動で置く説明の画面（未決） |
-| EP-ROUTE-07 | `/docs` など FastAPI が置いた道 | 受け付けないメソッド | いまは `405` の `{"detail": "Method Not Allowed"}`（`application/json`）。契約のアプリ共通の `method_not_allowed`（Problem）と違う（不具合。未決） |
-| EP-ROUTE-08 | ほかの道 | どれでも | いまは `404` の `{"detail": "Not Found"}`（`application/json`）。契約のアプリ共通の `not_found`（Problem）と違う（不具合。未決） |
+| EP-ROUTE-05 | `/mcp` | `PUT` など、ほかのメソッド | `405`。本文は JSON-RPC のエラー（`-32600`）。MCP の口の中なので Problem にしない（0003 で決めた） |
+| EP-ROUTE-06 | `/docs`・`/redoc`・`/openapi.json` | どれでも | 置かない。ない道として EP-ROUTE-08 と同じ `404` の `not_found`（0003 で決めた。HTTP の口を足すときに決め直す） |
+| EP-ROUTE-07 | `/mcp` のほかの、ある道 | 受け付けないメソッド | `405`、`code` は `method_not_allowed`、`title` は `Method Not Allowed`。`Allow` を付ける。いまは `/mcp` のほかに道がないので起きず、道を足したときに当たる |
+| EP-ROUTE-08 | ない道 | どれでも（`HEAD` は本文なし） | `404`、`code` は `not_found`、`title` は `Not Found` |
+| EP-ROUTE-09 | `/mcp/`（末尾に `/`） | どれでも | 転送（`307`）せず、ない道として EP-ROUTE-08 と同じ `404` の `not_found` |
 
 ## 待ち受け（値の範囲の表）
 
@@ -108,17 +111,17 @@ sequenceDiagram
 | EP-CAUSE-04 | 本文が JSON として読めない | MCP の SDK | `400`、JSON-RPC のエラー（`-32700`） | 読めなかったところ |
 | EP-CAUSE-05 | 知らない JSON-RPC のメソッドを呼んだ | MCP の SDK | `200`、JSON-RPC のエラー（`-32601`、`Method not found`） | メソッドの名前 |
 | EP-CAUSE-06 | `/mcp` を受け付けないメソッドで呼んだ | MCP の SDK | EP-ROUTE-04・05 | `Method Not Allowed` |
-| EP-CAUSE-07 | ない道を呼んだ | FastAPI | EP-ROUTE-08 | `Not Found` |
+| EP-CAUSE-07 | ない道を呼んだ（`/docs`・`/mcp/` も） | FastAPI（`app.py` の Problem に置き換える処理） | EP-ROUTE-06・08・09。`404`、`application/problem+json`、`code` は `not_found` | ない道を呼んだこと |
+| EP-CAUSE-08 | `/mcp` のほかの道を、受け付けないメソッドで呼んだ | FastAPI（同上） | EP-ROUTE-07。`405`、`application/problem+json`、`code` は `method_not_allowed`、`Allow` | 受け付けないメソッドであることと、受け付けるメソッド |
 
 EP-CAUSE-03〜06 は、要件にも契約にもなく、作り方（MCP の SDK の Streamable HTTP の口を使う）を選んだことで生まれた原因。
 
+404・405 のほかの、フレームワークが出す HTTP のエラー（`/mcp` のほかで起きるもの）は、FastAPI の既定の形のまま。いまは `/mcp` のほかに道がないので起きない。
+
 ## 要件の段への提案
 
-* EP-ROUTE-07・08：`contracts/README.md` の「アプリ共通の code」では、ない道は `404` の `not_found`、受け付けないメソッドは `405` の `method_not_allowed` を Problem で返すことになっているが、qata-server は FastAPI の既定の形（`{"detail": ...}`）で返している。qata-server にもこの決まりを当てるか、MCP の口だけのアプリは外すかを決めてほしい。当てるなら、FastAPI の 404・405 を Problem に置き換える（テストは `xfail(strict=True, raises=AssertionError)` で、直したら落ちて知らせる）
-* EP-ROUTE-05：`/mcp` を受け付けないメソッドで呼んだときは、MCP の SDK が JSON-RPC のエラーで返す。Problem にそろえるかは、上と一緒に決めてほしい。MCP の仕様の範囲なので、いまの形のままがよいと考える
-* EP-ROUTE-06：FastAPI の説明の画面（`/docs`・`/redoc`・`/openapi.json`）が、決めずに出ている。いまは同じ端末からだけ見えるので漏れはないが、置くかどうかを決めてほしい。HTTP の口（web とのやり取り）を足すまでは、消してよいと考える
+* EP-ROUTE-09：`/mcp/`（末尾に `/`）は、いままで FastAPI が `/mcp` に転送（`307`）していた。決めずに出ていたので、qata-agent の `/screenshot/` を `404` にしたのとそろえ、転送せずに `404` の `not_found` にすると仮に決めた。`claude mcp add` で末尾に `/` を付けて登録すると、つながらなくなる（`404` と分かる）
 
 ## 未決
 
-* EP-ROUTE-03：`GET /mcp` は、MCP の SDK が SSE の流れを開いたままにする。セッションを持たない形では通知を送らないので、開いても何も届かない。困ってはいない
-* EP-ROUTE-05・06・07・08：上の提案のとおり
+* 404・405 のほかの、フレームワークが出す HTTP のエラーの `code`（`/mcp` のほかの道）。いまは道がないので起きない。HTTP の口に引数が増えるときに決める（0003 の「やらないこと」）

@@ -34,7 +34,9 @@ uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を
 
 * qata-agent の場所は、`--agent-url` か環境変数 `QATA_AGENT_URL` で変えられる。両方あれば `--agent-url` が勝ち、環境変数が空なら設定していないものとして扱う。既定は `http://127.0.0.1:8000`。場所の後ろに `/screenshot` を付けて呼ぶ
 
-* 場所が URL として使えない（ポートが数字でない・範囲の外、`?`・`#`・空白がある、`ユーザー名:パスワード@` が付いているなど）ときは、起動のときに止まる
+* 場所が URL として使えない（ポートが数字でない・範囲の外、`?`・`#`・空白がある、`@` がある（`ユーザー名:パスワード@` も、道の `@` も）など）ときは、起動のときに止まる。エラーの文には、何が誤りかと、どの設定（`--agent-url` か `QATA_AGENT_URL`）から来たかだけを書き、入れた URL は出さない（秘密が入っていても漏らさないため）
+
+* `--port` は半角の数字だけを受け付ける
 
 ### Claude Code に登録する
 
@@ -62,7 +64,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 どんなときにどれを返すかの一覧は、設計の原因ごとの表を正にする。
 
 * 道具の結果で返すエラー：[take-screenshot.md の「失敗の原因」](docs/design/take-screenshot.md#失敗の原因)、[agent-client.md の「応答の見分け」](docs/design/agent-client.md#応答の見分け)と[「つなぐ・読むときの失敗」](docs/design/agent-client.md#つなぐ読むときの失敗)
-* HTTP の口で返すエラー（ほかの端末から呼んだときなど）：[mcp-endpoint.md の「HTTP の口の失敗」](docs/design/mcp-endpoint.md#http-の口の失敗)
+* HTTP の口で返すエラー（ほかの端末から呼んだとき、`/mcp` のほかの道を呼んだときなど）：[mcp-endpoint.md の「HTTP の口の失敗」](docs/design/mcp-endpoint.md#http-の口の失敗)
 * 起動のときに止まる原因：[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)
 
 `code` を決めた理由は [ADR 0002](docs/adr/0002-error-codes.md)。

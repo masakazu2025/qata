@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 
 import uvicorn
 
@@ -20,6 +21,10 @@ AGENT_URL_ENV = "QATA_AGENT_URL"
 
 
 def port(value: str) -> int:
+    # 半角の数字だけを受ける（int は +・_・空白・全角の数字も読むので、先に確かめる）。
+    # ValueError は、argparse が「invalid port value」にする
+    if not re.fullmatch(r"[0-9]+", value):
+        raise ValueError(value)
     n = int(value)
     if not 1 <= n <= 65535:
         raise argparse.ArgumentTypeError("ポートは 1〜65535")

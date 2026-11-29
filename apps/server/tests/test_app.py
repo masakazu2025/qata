@@ -281,7 +281,7 @@ def test_post_without_accept_is_answered_in_json(mcp_url: str):
 
 
 def test_get_opens_an_event_stream(mcp_url: str):
-    """EP-ROUTE-03：GET /mcp は、SSE の流れを開く（未決）。"""
+    """EP-ROUTE-03：GET /mcp は、SSE の流れを開く（MCP の SDK のまま）。"""
     with httpx.stream("GET", mcp_url, headers=ACCEPT, timeout=10) as response:
         assert response.status_code == 200
         assert response.headers["content-type"].startswith("text/event-stream")
@@ -305,55 +305,88 @@ def test_other_methods_on_mcp_are_405(mcp_url: str, method: str):
     assert response.json()["error"]["code"] == -32600
 
 
-@pytest.mark.parametrize("path", ["/docs", "/redoc", "/openapi.json"])
-def test_fastapi_docs_are_served(mcp_url: str, path: str):
-    """EP-ROUTE-06：FastAPI の説明の画面が出ている（未決）。"""
-    response = httpx.get(mcp_url.replace("/mcp", path))
-    assert response.status_code == 200
+def assert_problem(
+    response: httpx.Response, status: int, code: str, validator: Any
+) -> dict[str, Any]:
+    assert response.status_code == status
+    assert response.headers["content-type"].startswith("application/problem+json")
+    body = response.json()
+    validator.validate(body)
+    assert body["code"] == code
+    assert body["status"] == status
+    assert "detail" not in body
+    return body
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="EP-ROUTE-07：不具合。FastAPI の既定の 405",
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        pytest.param("GET", "/docs", id="EP-ROUTE-06-docs"),
+        pytest.param("GET", "/redoc", id="EP-ROUTE-06-redoc"),
+        pytest.param("GET", "/openapi.json", id="EP-ROUTE-06"),
+        pytest.param("POST", "/docs", id="EP-ROUTE-06-post"),
+    ],
 )
-def test_wrong_method_elsewhere_is_method_not_allowed(
-    mcp_url: str, problem_validator: Any
+def test_fastapi_docs_are_not_served(
+    mcp_url: str, method: str, path: str, problem_validator: Any
 ):
-    """EP-ROUTE-07：共通の method_not_allowed（Problem）で返すのが正しい。"""
-    response = httpx.post(mcp_url.replace("/mcp", "/docs"))
-    assert response.status_code == 405
-    assert response.headers["content-type"].startswith("application/problem+json")
-    body = response.json()
-    problem_validator.validate(body)
-    assert body["code"] == "method_not_allowed"
+    """EP-ROUTE-06：FastAPI の説明の画面は置かない。ない道として 404。"""
+    response = httpx.request(method, mcp_url.replace("/mcp", path))
+    assert_problem(response, 404, "not_found", problem_validator)
 
 
-def test_wrong_method_elsewhere_is_405(mcp_url: str):
-    """EP-ROUTE-07：いまは 405 の {"detail": ...} で返す。"""
-    response = httpx.post(mcp_url.replace("/mcp", "/docs"))
-    assert response.status_code == 405
-
-
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="EP-ROUTE-08：不具合。FastAPI の既定の 404",
+@pytest.mark.parametrize(
+    ("method", "path"),
+    [
+        pytest.param("GET", "/nope", id="EP-ROUTE-08"),
+        pytest.param("POST", "/nope", id="EP-ROUTE-08-post"),
+        pytest.param("GET", "/", id="EP-ROUTE-08-root"),
+        pytest.param("GET", "/mcp/", id="EP-ROUTE-09"),
+        pytest.param("POST", "/mcp/", id="EP-ROUTE-09-post"),
+    ],
 )
-def test_unknown_path_is_not_found(mcp_url: str, problem_validator: Any):
-    """EP-ROUTE-08、EP-CAUSE-07：ない道は、共通の not_found（Problem）が正しい。"""
-    response = httpx.get(mcp_url.replace("/mcp", "/nope"))
-    assert response.status_code == 404
-    assert response.headers["content-type"].startswith("application/problem+json")
-    body = response.json()
-    problem_validator.validate(body)
-    assert body["code"] == "not_found"
+def test_unknown_path_is_not_found(
+    mcp_url: str, method: str, path: str, problem_validator: Any
+):
+    """EP-ROUTE-08、EP-ROUTE-09、EP-CAUSE-07：ない道は、共通の not_found（Problem）。
+
+    /mcp/ も、/mcp に転送しない。
+    """
+    response = httpx.request(
+        method, mcp_url.replace("/mcp", path), headers=ACCEPT, json=LIST
+    )
+    body = assert_problem(response, 404, "not_found", problem_validator)
+    assert body["title"] == "Not Found"
+    assert "location" not in response.headers
 
 
-def test_unknown_path_is_404(mcp_url: str):
-    """EP-ROUTE-08、EP-CAUSE-07：いまは 404 の {"detail": ...} で返す。"""
-    response = httpx.get(mcp_url.replace("/mcp", "/nope"))
+def test_head_unknown_path_is_404_without_body(mcp_url: str):
+    """EP-ROUTE-08：HEAD でも 404。本文は付かない。"""
+    response = httpx.head(mcp_url.replace("/mcp", "/nope"))
     assert response.status_code == 404
+    assert response.content == b""
+
+
+@pytest.mark.anyio
+async def test_wrong_method_elsewhere_is_method_not_allowed(problem_validator: Any):
+    """EP-ROUTE-07、EP-CAUSE-08：/mcp のほかの道を、受け付けないメソッドで呼ぶと 405。
+
+    いまは /mcp のほかに道がないので、道を一つ足して確かめる。
+    """
+    app = create_app(AgentClient(transport=fake_agent(agent_handler)))
+
+    @app.get("/only-get")
+    async def only_get() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+        return {}
+
+    transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 1234))
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://127.0.0.1"
+    ) as client:
+        response = await client.post("/only-get")
+    body = assert_problem(response, 405, "method_not_allowed", problem_validator)
+    assert body["title"] == "Method Not Allowed"
+    assert set(response.headers["allow"].replace(" ", "").split(",")) >= {"GET"}
 
 
 def test_body_that_is_not_json_is_parse_error(mcp_url: str):
