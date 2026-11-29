@@ -17,7 +17,7 @@ qata の全体はルートの [README.md](../../README.md) に、決まりは [C
 
 Claude を server から直接呼ぶ道具は、まだ決めていない。
 
-設計の判断の理由は [docs/adr/](docs/adr/) にある。
+機能ごとの振る舞い（シーケンス図・条件の組み合わせの表・原因ごとの表・値の範囲の表）は [docs/design/](docs/design/) に、設計の判断の理由は [docs/adr/](docs/adr/) にある。
 
 ## 使い方
 
@@ -59,18 +59,13 @@ agent_unreachable
 qata-agent（http://127.0.0.1:8000）につながらない
 ```
 
-| `code` | どんなとき |
-| --- | --- |
-| `agent_unreachable` | qata-agent につながらない（起動していない、場所が違う、途中で切れた） |
-| `agent_timeout` | qata-agent が 15 秒のうちに応答しない（[ADR 0003](docs/adr/0003-agent-timeout.md)） |
-| `screenshot_failed` | qata-agent が `screenshot_failed` を返した（ロック中・ログオフ中など）。qata-agent の `detail` を説明に入れる |
-| `agent_error` | qata-agent の応答が使えない。ほかのエラーを返した、応答が PNG でない、大きすぎる（64 MB まで。[ADR 0005](docs/adr/0005-agent-response-limit.md)）、HTTP として読めない。説明に、分かれば HTTP のステータスと、何が起きたか（qata-agent の `code`、content-type、httpx の例外の種類）を入れる |
-| `invalid_arguments` | 引数を渡した（`take_screenshot` は引数を取らない） |
-| `internal_error` | 予期しないエラー。説明は付けない |
+どんなときにどれを返すかの一覧は、設計の原因ごとの表を正にする。
 
-ない道具の名前で呼んだときは、MCP のプロトコルのエラー（`-32602`）になる。決めた理由は [ADR 0002](docs/adr/0002-error-codes.md)。
+* 道具の結果で返すエラー：[take-screenshot.md の「失敗の原因」](docs/design/take-screenshot.md#失敗の原因)、[agent-client.md の「応答の見分け」](docs/design/agent-client.md#応答の見分け)と[「つなぐ・読むときの失敗」](docs/design/agent-client.md#つなぐ読むときの失敗)
+* HTTP の口で返すエラー（ほかの端末から呼んだときなど）：[mcp-endpoint.md の「HTTP の口の失敗」](docs/design/mcp-endpoint.md#http-の口の失敗)
+* 起動のときに止まる原因：[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)
 
-ほかの端末から HTTP で届いたものは、`403`（`application/problem+json`、`code` は `client_not_allowed`）で断る。websocket は受け入れる前に閉じる。
+`code` を決めた理由は [ADR 0002](docs/adr/0002-error-codes.md)。
 
 ## 契約
 
@@ -96,6 +91,8 @@ uv run pyright
 CI（GitHub Actions）は ubuntu-latest で、同じものを回す。
 
 テストでは qata-agent を本物で立てず、httpx の `MockTransport` で偽物に置き換える（`tests/conftest.py` の `fake_agent`）。MCP の口は、本物の uvicorn で立て、MCP の SDK のクライアントから Streamable HTTP でつないで確かめる（`tests/test_app.py`）。
+
+テストは設計の図や表（`docs/design/`）から作り、確かめている番号（`SHOT-CAUSE-03` など）を、説明の一行目かパラメータの `id` に書く。どの番号もどれかのテストに書かれていることを `tests/test_design.py` が確かめる。不具合と考えるマスは `xfail(strict=True)` にしている（[ADR 0006](docs/adr/0006-design-ids-in-tests.md)）。
 
 VS Code で開くと、入れるとよい拡張機能（Python・Pylance・Ruff）が表示される。保存すると ruff で整形され、テストはテストの画面から回せる。実行とデバッグの画面に「テストをデバッグ」がある。
 

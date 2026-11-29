@@ -1,0 +1,25 @@
+# 設計の図や表
+
+機能ごとに一つのファイル。要件のたびに、同じファイルを直して育てる。書き方はスキル design-models（ルートの `.claude/skills/design-models/`）にある。
+
+表の行やマスの番号（`SHOT-CAUSE-03` など）は、テストから指す。どの番号もどれかのテストに書かれていることを、`tests/test_design.py` が確かめる。
+
+| ファイル | 機能 | 番号の頭 | 図や表 |
+| --- | --- | --- | --- |
+| [mcp-endpoint.md](mcp-endpoint.md) | MCP の口（待ち受け・相手の確かめ・道とメソッド） | `EP` | シーケンス図、条件の組み合わせの表、値の範囲の表、原因ごとの表 |
+| [take-screenshot.md](take-screenshot.md) | 道具 `take_screenshot` | `SHOT` | シーケンス図、道具の一覧、条件の組み合わせの表、原因ごとの表 |
+| [agent-client.md](agent-client.md) | qata-agent の呼び出し | `AGT` | シーケンス図、条件の組み合わせの表、原因ごとの表、値の範囲の表 |
+| [startup.md](startup.md) | 起動の設定 | `BOOT` | 条件の組み合わせの表、値の範囲の表、原因ごとの表 |
+
+## エラーの一覧
+
+エラーの一覧は、各ファイルの原因ごとの表を正にする。
+
+* 道具の結果で返すエラー：[take-screenshot.md の「失敗の原因」](take-screenshot.md#失敗の原因)と、[agent-client.md の「つなぐ・読むときの失敗」](agent-client.md#つなぐ読むときの失敗)・[「応答の見分け」](agent-client.md#応答の見分け)
+* HTTP の口で返すエラー：[mcp-endpoint.md の「HTTP の口の失敗」](mcp-endpoint.md#http-の口の失敗)
+* 起動のときに止まる原因：[startup.md の「起動の失敗」](startup.md#起動の失敗)
+
+## 図や表とテストの決まり
+
+* 振る舞いが決まっているマスは、今の振る舞いを確かめるテストにする
+* 不具合と考えるマス（表に「不具合」と書いたもの）は、正しいと考える振る舞いを `xfail(strict=True)` のテストで書く。直すと xpass になって落ちるので、そのときに表とテストを直す（[ADR 0006](../adr/0006-design-ids-in-tests.md)）
