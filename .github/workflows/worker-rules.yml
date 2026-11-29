@@ -1,0 +1,39 @@
+name: worker-rules
+
+# 作業者の決まりのうち、機械で判定できるものを確かめる。
+# 作業者にもレビュアーにも文脈を使わせないために、ここで止める。
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+  push:
+    branches: [main]
+    paths: [apps/**, .github/scripts/**, .github/workflows/worker-rules.yml]
+
+jobs:
+  design-ids:
+    # 設計の図や表の番号が、どれもテストから指されているか
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: |
+          for app in agent server web; do
+            node .github/scripts/check-design-ids.mjs "$app" || failed=1
+          done
+          exit ${failed:-0}
+
+  pr-body:
+    # 作業者のブランチの PR だけ、説明の節を確かめる
+    if: github.event_name == 'pull_request' && (startsWith(github.head_ref, 'agent/') || startsWith(github.head_ref, 'server/') || startsWith(github.head_ref, 'web/'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node .github/scripts/check-pr-body.mjs
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
