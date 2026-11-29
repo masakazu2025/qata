@@ -9,4 +9,8 @@ retrospectives/
 
 * 回している途中で気づいたことは、その場でここに書きためておく
 
-* 振り返りで決まったことは、README・CLAUDE.md・各リポジトリのルールなど、正の置き場所に移す
+* 振り返りで決まったことは、README・CLAUDE.md・担当の定義・スキルなど、正の置き場所に移す
+
+* 振り返りは、製品ドキュメントの PR（`Closes #N` を書くもの）に入れる。`## 決まりの見直し` の節を置き、[.claude/lead/rules-upkeep.md](../.claude/lead/rules-upkeep.md) の「見直すこと」の 1〜3 を見た結果を書く。CI の lead-rules が、この節があるかを確かめる
+
+* 読み直すのは、直近の三つだけにする

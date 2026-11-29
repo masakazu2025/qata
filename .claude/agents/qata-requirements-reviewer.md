@@ -16,8 +16,9 @@ color: yellow
 
 * 渡された PR と、その PR が指す `ideas/` のフォルダ（README と steps.md）
 * qata-requirements の定義（`.claude/agents/qata-requirements.md`）の「この作業者が作る要件定義」
+* ステップの並びを見るときは、スキル steps-format（`.claude/skills/steps-format/SKILL.md`）
 * ルートの `CLAUDE.md`、`ideas/README.md`・`requirements/README.md`
-* 今ある要件・契約・製品ドキュメントと、振り分けたアプリの `apps/<名前>/README.md`・`apps/<名前>/docs/design/`
+* 製品ドキュメントの仕様書と用語集・契約と、振り分けたアプリの `apps/<名前>/README.md`・`apps/<名前>/docs/design/`。終わった要件は、PR の要件が前提とするステップのものだけを読む
 
 ## チェックリスト
 
