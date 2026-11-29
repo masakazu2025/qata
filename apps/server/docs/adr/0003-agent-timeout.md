@@ -15,7 +15,7 @@
 
 * 全体の上限は、httpx の timeout（一回の読み書きごとの上限）とは別に、`anyio.fail_after` で置く
 
-* 起動のときには変えられないようにする（`src/qata_server/agent.py` の `DEFAULT_TIMEOUT`）
+* 起動のときには変えられないようにする（`src/qata_server/agent/client.py` の `DEFAULT_TIMEOUT`）
 
 ## 理由
 

@@ -92,7 +92,7 @@ uv run pyright
 
 CI（GitHub Actions）は ubuntu-latest で、同じものを回す。
 
-テストでは qata-agent を本物で立てず、httpx の `MockTransport` で偽物に置き換える（`tests/conftest.py` の `fake_agent`）。MCP の口は、本物の uvicorn で立て、MCP の SDK のクライアントから Streamable HTTP でつないで確かめる（`tests/test_app.py`）。
+テストでは qata-agent を本物で立てず、httpx の `MockTransport` で偽物に置き換える（`tests/conftest.py` の `fake_agent`）。MCP の口は、本物の uvicorn で立て、MCP の SDK のクライアントから Streamable HTTP でつないで確かめる（`tests/test_app.py`・`tests/test_loopback.py`）。
 
 テストは設計の図や表（`docs/design/`）から作り、確かめている番号（`SHOT-CAUSE-03` など）を、説明の一行目かパラメータの `id` に書く。どの番号もどれかのテストに書かれていることを `tests/test_design.py` が確かめる。不具合と考えるマスは `xfail(strict=True, raises=AssertionError)` にしている（[ADR 0006](docs/adr/0006-design-ids-in-tests.md)）。
 

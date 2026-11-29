@@ -2,99 +2,28 @@
 
 from __future__ import annotations
 
-import json
 import logging
-import re
-from typing import Any
-from urllib.parse import urlsplit
 
 import anyio
 import httpx
 
-from .errors import Code, ToolFailure
+from ..errors import Code, ToolFailure
+from .response import (
+    MAX_ENCODING_CHARS,
+    MAX_PNG_BYTES,
+    MAX_PROBLEM_BYTES,
+    PNG_SIGNATURE,
+    TooLarge,
+    read_limited,
+    read_problem,
+)
+from .url import DEFAULT_AGENT_URL, normalize_agent_url
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_AGENT_URL = "http://127.0.0.1:8000"
 # 待つ時間の上限（秒）。理由は docs/adr/0003-agent-timeout.md
 DEFAULT_TIMEOUT = 15.0
 CONNECT_TIMEOUT = 5.0
-# 読む応答の大きさの上限（バイト）。理由は docs/adr/0005-agent-response-limit.md
-MAX_PNG_BYTES = 64 * 1024 * 1024
-MAX_PROBLEM_BYTES = 64 * 1024
-
-# 文に書く Content-Encoding の値の長さの上限（文字）
-MAX_ENCODING_CHARS = 40
-
-PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
-
-
-def normalize_agent_url(url: str) -> str:
-    """qata-agent の場所を確かめ、末尾の / を除いて返す。使えなければ ValueError。
-
-    エラーの文には、入れた URL を一部も出さない。秘密がどこに入っていても漏らさないため
-    （docs/design/startup.md の「場所の誤りの文」）。
-    """
-    url = url.strip()
-    # 秘密の区切りは、URL として読む前に、文字にあるかどうかだけで見る。
-    # 秘密に # や ? が入ると、読んだときに区切りを取りちがえるため
-    has_at = "@" in url
-    has_query = "?" in url or "#" in url
-    if has_at and has_query:
-        raise ValueError(
-            "qata-agent の場所に、ユーザー名やパスワード（…@）や、? や # は付けない"
-        )
-    if has_at:
-        raise ValueError("qata-agent の場所に、ユーザー名やパスワード（…@）は付けない")
-    if has_query:
-        raise ValueError("qata-agent の場所に ? や # は付けない")
-    unreadable = (
-        "qata-agent の場所を URL として読めない（ポートは数字、IPv6 は [ ] で囲む）"
-    )
-    port_out_of_range = "qata-agent の場所のポートは 1〜65535 にする"
-    try:
-        parts = urlsplit(url)
-    except ValueError:
-        # 元の例外の文には URL が入りうるので、つながない
-        raise ValueError(unreadable) from None
-    if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
-        raise ValueError(
-            "qata-agent の場所は、http:// か https:// で始まり、"
-            "名前（ホスト）のある URL にする"
-        )
-    try:
-        port = parts.port
-    except ValueError:
-        # urlsplit は 65535 を超える数字も読めないとするので、数字なら範囲の外と書く
-        if re.search(r":[0-9]+$", parts.netloc):
-            raise ValueError(port_out_of_range) from None
-        raise ValueError(unreadable) from None
-    if port is not None and not 1 <= port <= 65535:
-        raise ValueError(port_out_of_range)
-    if any(c.isspace() for c in url):
-        raise ValueError("qata-agent の場所に空白は入れない")
-    try:
-        httpx.URL(url)
-    except httpx.InvalidURL:
-        raise ValueError(unreadable) from None
-    return url.rstrip("/")
-
-
-class _TooLarge(Exception):
-    pass
-
-
-async def _read_limited(response: httpx.Response, limit: int) -> bytes:
-    """応答の本文を、上限を超えない分だけ読む。超えたら _TooLarge。"""
-    length = response.headers.get("content-length", "")
-    if length.isdigit() and int(length) > limit:
-        raise _TooLarge
-    body = bytearray()
-    async for chunk in response.aiter_bytes():
-        body += chunk
-        if len(body) > limit:
-            raise _TooLarge
-    return bytes(body)
 
 
 class AgentClient:
@@ -144,14 +73,14 @@ class AgentClient:
                             # 200 のほかの 2xx は、本文を見ない
                             body = b""
                         elif status == 200:
-                            body = await _read_limited(response, self.max_png_bytes)
+                            body = await read_limited(response, self.max_png_bytes)
                         else:
                             try:
-                                body = await _read_limited(response, MAX_PROBLEM_BYTES)
-                            except _TooLarge:
+                                body = await read_limited(response, MAX_PROBLEM_BYTES)
+                            except TooLarge:
                                 # 大きすぎるエラーの本文は読まず、ステータスだけで返す
                                 body = b""
-        except _TooLarge as exc:
+        except TooLarge as exc:
             logger.warning("qata-agent の応答が大きすぎる")
             raise self._fail(
                 Code.AGENT_ERROR,
@@ -214,7 +143,7 @@ class AgentClient:
         return body
 
     def _failure(self, status: int, body: bytes) -> ToolFailure:
-        problem = _problem(body)
+        problem = read_problem(body)
         code = problem.get("code")
         detail = problem.get("detail") or problem.get("title")
         if code == Code.SCREENSHOT_FAILED:
@@ -230,12 +159,3 @@ class AgentClient:
         if detail:
             failure.message += f"\n{detail}"
         return failure
-
-
-def _problem(body: bytes) -> dict[str, Any]:
-    """エラーの応答を Problem として読む。読めなければ空にする。"""
-    try:
-        data = json.loads(body)
-    except ValueError:
-        return {}
-    return data if isinstance(data, dict) else {}

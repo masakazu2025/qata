@@ -5,8 +5,8 @@ qata-agent の `GET /screenshot` を呼び、撮れた PNG を返すか、失敗
 関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md）
 関わる契約：contracts/qata-agent/openapi.yaml、contracts/schemas/problem.schema.json、contracts/qata-server/mcp.md（エラーの code）、contracts/README.md（秘密を出さない）
 
-コード：`src/qata_server/agent.py` の `AgentClient`
-テスト：`tests/test_agent.py`
+コード：`src/qata_server/agent/`（`client.py` の `AgentClient`、応答の見分けは `response.py`）
+テスト：`tests/agent/test_client.py`、`tests/agent/test_response.py`
 
 ## やり取り（シーケンス図）
 

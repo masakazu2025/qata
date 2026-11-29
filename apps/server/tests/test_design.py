@@ -24,7 +24,7 @@ def ids_in_tests() -> set[str]:
     me = Path(__file__).resolve()
     return {
         found
-        for path in TESTS.glob("*.py")
+        for path in TESTS.rglob("*.py")
         if path.resolve() != me
         for found in ID.findall(path.read_text(encoding="utf-8"))
     }
