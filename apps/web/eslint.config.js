@@ -17,6 +17,14 @@ const limits = JSON.parse(
     "utf8",
   ),
 ).code;
+// 欄の名前が変わる・消えると、規則が黙って緩むので、数でなければ設定の誤りとして止める
+for (const key of ["complexity", "function_lines", "params"]) {
+  if (!Number.isInteger(limits?.[key])) {
+    throw new Error(
+      `.github/rule-limits.json の code.${key} が整数でない（今：${String(limits?.[key])}）`,
+    );
+  }
+}
 
 // 部品のファイルの名前を PascalCase.tsx（テストは PascalCase.test.tsx）にそろえる
 const componentFileName = {
@@ -51,7 +59,8 @@ const namingConvention = [
     selector: "variable",
     format: ["camelCase", "PascalCase", "UPPER_CASE"],
   },
-  // 契約の欄（snake_case）を分けて受けるため、分けた名前は決まりの外にする
+  // 契約の欄（snake_case）を分けて受けるため、分けた名前は決まりの外にする。
+  // ただし真偽は下の is・has の決まりが勝つので外れない。分けるときに付け直す（{ is_done: isDone }）
   { selector: "variable", modifiers: ["destructured"], format: null },
   { selector: "function", format: ["camelCase", "PascalCase"] },
   // 使わない引数は _ で始めてよい

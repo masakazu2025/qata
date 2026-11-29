@@ -39,7 +39,7 @@ npm run e2e           # Playwright（初めは npx playwright install でブラ�
 
 ESLint の設定（`eslint.config.js`）には、リポジトリのコーディングの決まり（`.claude/skills/worker-flow/coding-rules.md`）を入れている。
 
-- typescript-eslint の `strictTypeChecked` と `naming-convention`（変数・関数は camelCase、型・部品は PascalCase、真偽は `is`・`has` で始める。欄の名前は契約に合わせるので外す）
+- typescript-eslint の `strictTypeChecked` と `naming-convention`（変数・関数は camelCase、型・部品は PascalCase、真偽は `is`・`has` で始める。欄の名前と、分けて受けた名前は契約に合わせるので外す。ただし真偽は外れないので、分けるときに `{ is_done: isDone }` と付け直す）
 - 部品のファイルの名前は `PascalCase.tsx`（`src/routes`・`src/components/ui`・`src/main.tsx` は外す）
 - 関数の行数・複雑さ・引数の数。数は `.github/rule-limits.json` の `code` を読んで使う
 - import の向き（`.claude/skills/worker-flow/app-structure.md`）。今は、`src/routes` をほかから import しないことだけ。フォルダを足すときに決まりも足す
