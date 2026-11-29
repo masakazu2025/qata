@@ -1,6 +1,6 @@
 # qata-web
 
-アプリの一つ。担当は [qata-web](../../.claude/agents/qata-web.md) の Agent。全体の決まり（リードと担当の分け方・仕事の振り方・PR・公開してよい内容）は、ルートの [CLAUDE.md](../../CLAUDE.md) にある。
+アプリの一つ。作業者は [qata-web](../../.claude/agents/qata-web.md)、レビュアーは [qata-web-reviewer](../../.claude/agents/qata-web-reviewer.md) の Agent。全体の決まり（リードと担当の分け方・仕事の振り方・PR・公開してよい内容）は、ルートの [CLAUDE.md](../../CLAUDE.md) にある。
 
 - 役割：テストケースの確認・管理、実行、結果の閲覧
 
