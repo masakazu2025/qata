@@ -49,15 +49,16 @@
 
 `--agent-url` と `QATA_AGENT_URL` の確かめで止まるときの文。どの文にも、入れた URL を一部も出さない（秘密がどこに入っていても漏らさないため。0003 でリードが決めた。[ADR 0008](../adr/0008-no-url-in-startup-errors.md)）。文は、何が誤りかだけを書き、前にどの設定から来たか（`argument --agent-url:` か「環境変数 QATA_AGENT_URL：」）が付く（BOOT-CAUSE-03・04）。
 
-秘密の区切り（`@`・`?`・`#`）は、URL として読む前に、入れた文字にあるかどうかだけで見る。そのあとで URL として読んで確かめる。上から順に見て、最初に当たった行の文を出す。
+秘密の区切り（`@`・`?`・`#`）は、URL として読む前に、入れた文字にあるかどうかだけで見る。そのあとで URL として読んで確かめる。表の上から順に見て、最初に当たった行の文を出す（並びは見る順で、番号の順ではない）。
 
 | 番号 | 入れた場所 | 文 |
 | --- | --- | --- |
 | BOOT-MSG-01 | `?` か `#` があり、`@` はない（`http://h/?token=secret`、`http://h/#secret`） | 「qata-agent の場所に ? や # は付けない」 |
 | BOOT-MSG-02 | `@` があり、`?`・`#` はない（`http://user:secret@h`、`user@h`、道の `@` の `http://h/a@b`、方式のない `user:pw@h/x://y`、`user://secret@h:8000`） | 「qata-agent の場所に、ユーザー名やパスワード（…@）は付けない」 |
 | BOOT-MSG-03 | `@` と、`?` か `#` の両方がある（`http://user:pa#ss@h:8000`、`http://h/?token=abc@SECRETTAIL`、`http://h/#k=v@SECRETTAIL`、`http://u:p@h/?q=a@b`） | 「qata-agent の場所に、ユーザー名やパスワード（…@）や、? や # は付けない」。どちらが秘密の区切りかは見分けない |
-| BOOT-MSG-04 | URL として読めない（ポートが数字でない `http://h:abc`、`[` が閉じていない `http://[::1`、httpx が読めない） | 「qata-agent の場所を URL として読めない（ポートは数字、IPv6 は [ ] で囲む）」 |
-| BOOT-MSG-05 | 方式が `http`・`https` でない、方式がない、ホストがない（`ftp://h`、`127.0.0.1:8000`、`http://`、空） | 「qata-agent の場所は、http:// か https:// で始まり、名前（ホスト）のある URL にする」 |
+| BOOT-MSG-04 | URL として分けられない（`[` が閉じていない `http://[::1`、`ftp://[::1`） | 「qata-agent の場所を URL として読めない（ポートは数字、IPv6 は [ ] で囲む）」 |
+| BOOT-MSG-05 | 方式が `http`・`https` でない、方式がない、ホストがない（`ftp://h`、`127.0.0.1:8000`、`http://`、空。ポートが誤っていても方式を先に見る：`ftp://h:99999`、`ftp://h:abc`） | 「qata-agent の場所は、http:// か https:// で始まり、名前（ホスト）のある URL にする」 |
+| BOOT-MSG-08 | ポートが数字でない（`http://h:abc`）。空白を確かめたあとで httpx が読めないときも、同じ文 | 「qata-agent の場所を URL として読めない（ポートは数字、IPv6 は [ ] で囲む）」 |
 | BOOT-MSG-06 | ポートが 1〜65535 の外（`http://h:0`、`http://h:99999`） | 「qata-agent の場所のポートは 1〜65535 にする」 |
 | BOOT-MSG-07 | 中に空白がある（`http://a b/`） | 「qata-agent の場所に空白は入れない」 |
 

@@ -57,6 +57,11 @@ def normalize_agent_url(url: str) -> str:
     except ValueError:
         # 元の例外の文には URL が入りうるので、つながない
         raise ValueError(unreadable) from None
+    if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
+        raise ValueError(
+            "qata-agent の場所は、http:// か https:// で始まり、"
+            "名前（ホスト）のある URL にする"
+        )
     try:
         port = parts.port
     except ValueError:
@@ -64,11 +69,6 @@ def normalize_agent_url(url: str) -> str:
         if re.search(r":[0-9]+$", parts.netloc):
             raise ValueError(port_out_of_range) from None
         raise ValueError(unreadable) from None
-    if parts.scheme.lower() not in ("http", "https") or not parts.hostname:
-        raise ValueError(
-            "qata-agent の場所は、http:// か https:// で始まり、"
-            "名前（ホスト）のある URL にする"
-        )
     if port is not None and not 1 <= port <= 65535:
         raise ValueError(port_out_of_range)
     if any(c.isspace() for c in url):
