@@ -5,6 +5,7 @@ disallowedTools: Edit, Write, NotebookEdit, Agent
 isolation: worktree
 skills:
   - review-pr
+  - hold-or-stack
 color: yellow
 ---
 
