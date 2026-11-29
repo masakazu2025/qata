@@ -6,6 +6,7 @@ isolation: worktree
 skills:
   - worker-flow
   - design-models
+  - wording
 color: blue
 hooks:
   PreToolUse:
