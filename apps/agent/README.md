@@ -28,17 +28,25 @@ uv run qata-agent              # http://127.0.0.1:8000 で待ち受ける
 uv run qata-agent --port 8123  # ポートを変える
 ```
 
-待ち受けるのは `127.0.0.1` だけで、同じ端末からだけ呼べる。止めるときは Ctrl+C。
+待ち受けるのは `127.0.0.1` だけで、同じ端末からだけ呼べる。止めるときは Ctrl+C。ポートがほかのプロセスに使われているときは、そう伝える一行を出して止まる（終了コード 1）。
 
 同じ端末のブラウザで `http://127.0.0.1:8000/docs` を開くと、口を試せる。
 
 | 口 | 返すもの |
 | --- | --- |
-| `GET /screenshot` | 全モニターを一枚に撮ったスクリーンショット（`200`、`image/png`） |
+| `GET /screenshot` | 全モニターを一枚に撮ったスクリーンショット（`200`、`image/png`）。撮る処理が 10 秒のうちに終わらないときは `503` の `screenshot_failed` |
 
 ### 制限
 
 * リモートデスクトップでつないだ側が、その窓を最小化している間は、正しく撮れない（黒い画像が `200` で返るか、`screenshot_failed` になる）。状態では見分けられないため、制限としている（[docs/design/screen-state.md](docs/design/screen-state.md)）
+
+### 撮る処理が返らないとき
+
+撮る処理は 10 秒まで待ち、終わらなければ `503` の `screenshot_failed` を返す。撮る処理は途中で止められないので、終わらなかった撮る処理が残っている間は、撮らずにすぐ `screenshot_failed` を返す。残っていた撮る処理が終われば、次の呼び出しで撮れる。終わらないままなら、qata-agent を起動し直す（[docs/design/screenshot.md の SHOT-WAIT](docs/design/screenshot.md)）。
+
+### ログ
+
+アクセスのログには、パスの `?` から後ろを出さない（[docs/design/errors.md の「秘密を出さない」](docs/design/errors.md)）。
 
 ### エラー
 

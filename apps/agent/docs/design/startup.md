@@ -2,7 +2,7 @@
 
 `qata-agent` のコマンドで起動し、`127.0.0.1` の決まったポートで待ち受ける。変えられるのはポートだけ。
 
-関わる要件：0001（requirements/0001-screenshot/qata-agent.md）
+関わる要件：0001（requirements/0001-screenshot/qata-agent.md）、0003（requirements/0003-fixes-from-design/qata-agent.md）
 関わる契約：contracts/qata-agent/openapi.yaml（`servers` の `http://127.0.0.1:8000`）
 
 > 0001 で作ったものを、あとから図や表に起こした。待ち受けを固定した理由は [ADR 0003](../adr/0003-loopback-only.md)。
@@ -20,15 +20,17 @@
 | --- | --- | --- | --- | --- |
 | BOOT-CAUSE-01 | ポートが整数でない、または 1〜65535 の外 | 引数を読むとき | 終了コード 2 | 「ポートは 1〜65535」、または整数でないこと（argparse の文） |
 | BOOT-CAUSE-02 | 知らない引数を渡した（`--host` など） | 引数を読むとき | 終了コード 2 | 知らない引数の名前（argparse の文） |
-| BOOT-CAUSE-03 | ポートをほかのプロセスが使っている | 待ち受けを始めるとき | 0 でない終了コード（uvicorn の既定で 3） | uvicorn のエラーの行（`error while attempting to bind on address ...`） |
+| BOOT-CAUSE-03 | ポートをほかのプロセスが使っている（qata-agent を二つ起動したときも） | 待ち受けのソケットを開くとき（uvicorn に渡す前） | 終了コード 1 | 「ポート <番号> は、ほかのプロセスが使っているので待ち受けられない。そのプロセスを止めるか、--port でほかのポートを選ぶ」 |
+| BOOT-CAUSE-04 | ポートで待ち受けられない、ほかの理由（Windows が予約しているポートの範囲、権限がないなど） | 同上 | 終了コード 1 | 「ポート <番号> で待ち受けられない（<OS の文>）。--port でほかのポートを選ぶ」 |
 
-BOOT-CAUSE-03 は、要件にも契約にもなく、uvicorn で待ち受ける作り方を選んだことで生まれた原因。
+BOOT-CAUSE-03 は 0003 で要件に入った。BOOT-CAUSE-04 は、要件にも契約にもなく、待ち受けのソケットを自分で開く作り方を選んだことで生まれた原因。どちらも、uvicorn の英語のエラーの行の代わりに、日本語の文を一行出して止まる。そのために待ち受けのソケットを uvicorn に渡す前に自分で開く（[ADR 0008](../adr/0008-own-listen-socket.md)）。
 
 デスクトップのないセッション（サービスなど）で起動しても、起動では止まらない。撮るときに `screenshot_failed` になる（[screenshot.md](screenshot.md) の SHOT-COMB-04）。
 
 ## 要件の段への提案
 
-* BOOT-CAUSE-03：ポートが使われているときは、uvicorn のエラーの行が英語で出て止まる。要件にない。今はそのままにした
+* BOOT-CAUSE-03：終了コードは 1 にした（要件は「0 以外」）。使い方の誤り（BOOT-CAUSE-01・02）の 2 と分けた
+* BOOT-CAUSE-04：ポートが使われているほかに、Windows が予約しているポートの範囲（Hyper-V などが取る）では、権限がないとして待ち受けられないことがある。要件にない。BOOT-CAUSE-03 と同じく、日本語の文を出して終了コード 1 で止まるようにした。文には OS の文（日本語の Windows なら日本語）を添える
 
 ## 未決
 

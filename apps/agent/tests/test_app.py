@@ -70,7 +70,7 @@ def test_unexpected_error_is_internal_error(problem_validator):
 
     res = client_for(broken).get("/screenshot")
     assert_problem(res, Code.INTERNAL_ERROR, problem_validator)
-    assert "secret" not in res.text
+    assert "secret" not in res.text  # ERR-SECRET-03
 
 
 def test_png_encoding_failure_is_internal_error(problem_validator, monkeypatch):
@@ -188,11 +188,27 @@ def test_docs_is_served(path, method):
     assert client_for().request(method, path).status_code == 200
 
 
-def test_trailing_slash_redirects():
-    """SHOT-ROUTE-06：/screenshot/ は /screenshot へ 307 で送り直す。"""
-    res = client_for().get("/screenshot/", follow_redirects=False)
-    assert res.status_code == 307
-    assert res.headers["location"].endswith("/screenshot")
+@pytest.mark.parametrize("method", ["GET", "POST"])
+def test_trailing_slash_is_not_found(problem_validator, method):
+    """SHOT-ROUTE-06・ERR-CAUSE-03：/screenshot/ は送り直さずに 404。撮らない。"""
+    called = False
+
+    def capture() -> bytes:
+        nonlocal called
+        called = True
+        return png_bytes()
+
+    res = client_for(capture).request(method, "/screenshot/", follow_redirects=False)
+    assert_problem(res, Code.NOT_FOUND, problem_validator)
+    assert "location" not in res.headers
+    assert not called
+
+
+@pytest.mark.parametrize("path", ["/docs/", "/openapi.json/"])
+def test_framework_trailing_slash_is_not_found(problem_validator, path):
+    """SHOT-ROUTE-04：画面から試す口も、末尾に / を足すと 404。送り直さない。"""
+    res = client_for().get(path, follow_redirects=False)
+    assert_problem(res, Code.NOT_FOUND, problem_validator)
 
 
 @pytest.mark.parametrize(
@@ -211,8 +227,8 @@ def test_not_visible_screen_is_screenshot_failed(problem_validator, monkeypatch,
     assert body["detail"] == "画面を撮れなかった: " + REASONS[state]
 
 
-def test_slow_capture_is_waited_for():
-    """SHOT-RANGE-02・ERR-CAUSE-14：撮る処理に待つ時間の上限を置かず、返るまで待つ。"""
+def test_slow_capture_within_timeout_is_waited_for():
+    """SHOT-RANGE-02：上限（10 秒）より短ければ、遅くても待って返す。"""
 
     def slow() -> bytes:
         time.sleep(0.5)
@@ -220,6 +236,33 @@ def test_slow_capture_is_waited_for():
 
     res = client_for(slow).get("/screenshot")
     assert res.status_code == 200
+
+
+@pytest.mark.parametrize("encoding", ["gzip", "br", "deflate", "gzip, deflate, br"])
+def test_response_is_not_compressed(encoding):
+    """SHOT-RANGE-03：Accept-Encoding を送られても、圧縮せずに PNG のまま返す。"""
+    data = png_bytes(64, 64)
+    res = client_for(lambda: data).get(
+        "/screenshot", headers={"Accept-Encoding": encoding}
+    )
+    assert res.status_code == 200
+    assert "content-encoding" not in res.headers
+    assert res.content == data
+
+
+def test_detail_does_not_echo_request(problem_validator, caplog):
+    """ERR-SECRET-02：detail とそのログに、受けた要求の中身を入れない。"""
+
+    def fail() -> bytes:
+        raise ScreenshotError("画面を撮れなかった: screen grab failed")
+
+    res = client_for(fail).get(
+        "/screenshot?token=s3cret-query", headers={"Authorization": "s3cret-header"}
+    )
+    body = assert_problem(res, Code.SCREENSHOT_FAILED, problem_validator)
+    assert body["detail"] == "画面を撮れなかった: screen grab failed"
+    assert "s3cret" not in res.text
+    assert "s3cret" not in caplog.text
 
 
 def test_every_code_has_distinct_status():

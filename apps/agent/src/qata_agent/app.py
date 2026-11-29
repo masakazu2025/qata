@@ -11,6 +11,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__
 from .problem import MEDIA_TYPE, Code, Problem, problem_response
+from .runner import CAPTURE_TIMEOUT, CaptureRunner
 from .screenshot import ScreenshotError, capture_png
 
 logger = logging.getLogger(__name__)
@@ -29,12 +30,18 @@ def is_loopback(host: str | None) -> bool:
         return False
 
 
-def create_app(capture: Capture = capture_png) -> FastAPI:
+def create_app(
+    capture: Capture = capture_png, capture_timeout: float = CAPTURE_TIMEOUT
+) -> FastAPI:
+    runner = CaptureRunner(capture, capture_timeout)
     app = FastAPI(
         title="qata-agent",
         version=__version__,
         description="Windows 上で操作を実行し、結果とスクリーンショットを返す。",
+        # /screenshot/ などを 307 で送り直さず、404 にする（SHOT-ROUTE-06）
+        redirect_slashes=False,
     )
+    app.state.runner = runner
 
     @app.middleware("http")
     async def only_loopback(
@@ -86,8 +93,8 @@ def create_app(capture: Capture = capture_png) -> FastAPI:
             },
         },
     )
-    def get_screenshot() -> Response:
-        # 撮るのは止まる処理なので、同期の関数にしてスレッドで回させる
-        return Response(capture(), media_type="image/png")
+    async def get_screenshot() -> Response:
+        # 撮る処理は別のスレッドで回し、上限までだけ待つ（SHOT-WAIT）
+        return Response(await runner.run(), media_type="image/png")
 
     return app
