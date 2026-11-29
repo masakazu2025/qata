@@ -1,6 +1,7 @@
-"""エラーの形。RFC 9457 の Problem Details に、qata のエラーコード（code）を足したもの。
+"""エラーの形と、例外を契約のコードに変える表（qata-agent でこの一か所だけ）。
 
-契約はルートの contracts/schemas/problem.schema.json。
+形は RFC 9457 の Problem Details に、qata のエラーコード（code）を足したもの。
+契約はルートの contracts/schemas/problem.schema.json。決めた理由は docs/adr/0009。
 """
 
 from __future__ import annotations
@@ -8,6 +9,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from enum import StrEnum
+from typing import ClassVar
 
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
@@ -21,6 +23,16 @@ class Code(StrEnum):
     METHOD_NOT_ALLOWED = "method_not_allowed"
     SCREENSHOT_FAILED = "screenshot_failed"
     INTERNAL_ERROR = "internal_error"
+
+
+class AgentError(Exception):
+    """中身が投げる例外の基底。契約のコードを code に持つ。HTTP の形は知らない。
+
+    文（str(exc)）は detail になる（internal_error のときは付けない）。
+    受けた要求の中身を入れない（ERR-SECRET-02）。
+    """
+
+    code: ClassVar[Code] = Code.INTERNAL_ERROR
 
 
 @dataclass(frozen=True)
@@ -38,6 +50,10 @@ KINDS: dict[Code, ErrorKind] = {
     Code.INTERNAL_ERROR: ErrorKind(500, "Internal error"),
 }
 
+# フレームワークが出す HTTP のエラーの、ステータスごとの code。
+# ほかは internal_error（ERR-CAUSE-13）
+_STATUS_CODES: dict[int, Code] = {404: Code.NOT_FOUND, 405: Code.METHOD_NOT_ALLOWED}
+
 
 class Problem(BaseModel):
     type: str = "about:blank"
@@ -45,6 +61,11 @@ class Problem(BaseModel):
     status: int
     detail: str | None = None
     code: str
+
+
+def code_for_status(status: int) -> Code:
+    """フレームワークが出した HTTP のエラーのステータスを、契約の code にする。"""
+    return _STATUS_CODES.get(status, Code.INTERNAL_ERROR)
 
 
 def problem_response(
@@ -58,3 +79,14 @@ def problem_response(
         media_type=MEDIA_TYPE,
         headers=headers,
     )
+
+
+def error_response(error: AgentError) -> JSONResponse:
+    """中身が投げた例外を、その code の形にする。文を detail にする。
+
+    code を決めていない例外（internal_error）は、中の様子を出さないよう
+    detail を付けない（ERR-CAUSE-12・ERR-FORM-04）。
+    """
+    if error.code is Code.INTERNAL_ERROR:
+        return problem_response(Code.INTERNAL_ERROR)
+    return problem_response(error.code, str(error))

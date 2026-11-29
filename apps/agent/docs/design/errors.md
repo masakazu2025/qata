@@ -6,6 +6,8 @@ HTTP の口のエラーを、Problem Details に `code` を足した形（`appli
 関わる契約：contracts/schemas/problem.schema.json、contracts/README.md（アプリ共通の code）、contracts/qata-agent/openapi.yaml
 
 > 0001・0002 で作ったものを、あとから図や表に起こした。`code` と HTTP のステータスを決めた理由は [ADR 0002](../adr/0002-error-codes.md)。起動で止まる原因は [startup.md](startup.md) にある。
+>
+> 例外を `code` に変えるのは `problem.py` の一か所だけ（[ADR 0009](../adr/0009-error-handling.md)）。中身は `code` を持つ例外（`AgentError` の子）を投げる。
 
 ## 失敗の原因（原因ごとの表）
 
@@ -22,7 +24,7 @@ HTTP の口のエラーを、Problem Details に `code` を足した形（`appli
 | ERR-CAUSE-09 | 撮る処理が例外を投げた（デスクトップのないセッションなど） | 撮るとき（SHOT-COMB-04） | `503` `screenshot_failed` | `detail`：「画面を撮れなかった: <例外の文>」 |
 | ERR-CAUSE-10 | 撮る処理が例外を投げ、調べ直すと撮れない状態だった | 撮るとき（SHOT-COMB-05） | `503` `screenshot_failed` | `detail`：ERR-CAUSE-05〜07 のうち、調べ直したときの状態の文 |
 | ERR-CAUSE-11 | 撮れた画像を PNG にできなかった | PNG にするとき（SHOT-COMB-07） | `500` `internal_error` | なし（中の様子を漏らさない） |
-| ERR-CAUSE-12 | ほかの、予期しない例外 | どこでも | `500` `internal_error` | なし（中の様子を漏らさない）。スタックトレースは uvicorn がログに出す |
+| ERR-CAUSE-12 | ほかの、予期しない例外（`code` を決めていない `AgentError` も） | どこでも | `500` `internal_error` | なし（中の様子を漏らさない。`AgentError` の文も `detail` に付けない）。スタックトレースは uvicorn がログに出す |
 | ERR-CAUSE-13 | フレームワークが `404`・`405` のほかの HTTP のエラーを出した（今の口では起きない） | パスを振り分けるとき・口の中 | `500` `internal_error`。フレームワークが付けた見出しはそのまま返す | なし |
 | ERR-CAUSE-14 | 撮る処理が、待つ時間の上限（10 秒）までに終わらない | 撮るとき（SHOT-WAIT-05・06） | `503` `screenshot_failed` | `detail`：「画面を撮れなかった: 撮る処理が 10 秒のうちに終わらなかった」 |
 | ERR-CAUSE-15 | 上限を過ぎても終わっていない撮る処理が、まだ残っている | 撮り始める前（SHOT-WAIT-02） | `503` `screenshot_failed`。撮らずに、すぐ返す | `detail`：「画面を撮れなかった: 前に撮り始めた処理が、10 秒を過ぎてもまだ終わっていない」。残っていた処理が終われば、次の呼び出しで撮れる |

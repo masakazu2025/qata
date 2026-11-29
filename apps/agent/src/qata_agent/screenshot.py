@@ -7,6 +7,7 @@ import logging
 
 from PIL import ImageGrab
 
+from .problem import AgentError, Code
 from .session import ScreenState, screen_state
 
 logger = logging.getLogger(__name__)
@@ -28,8 +29,10 @@ REASONS: dict[ScreenState, str] = {
 }
 
 
-class ScreenshotError(Exception):
+class ScreenshotError(AgentError):
     """画面を撮れなかった。"""
+
+    code = Code.SCREENSHOT_FAILED
 
 
 def ensure_visible() -> None:
