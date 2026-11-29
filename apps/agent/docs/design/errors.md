@@ -6,6 +6,8 @@ HTTP の口のエラーを、Problem Details に `code` を足した形（`appli
 関わる契約：contracts/schemas/problem.schema.json、contracts/README.md（アプリ共通の code）、contracts/qata-agent/openapi.yaml
 
 > 0001・0002 で作ったものを、あとから図や表に起こした。`code` と HTTP のステータスを決めた理由は [ADR 0002](../adr/0002-error-codes.md)。起動で止まる原因は [startup.md](startup.md) にある。
+>
+> 例外を `code` に変えるのは `problem.py` の一か所だけ（[ADR 0009](../adr/0009-error-handling.md)）。中身は `code` を持つ例外（`AgentError` の子）を投げる。
 
 ## 失敗の原因（原因ごとの表）
 
