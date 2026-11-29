@@ -49,7 +49,9 @@ if ($d -lt 0) { $d += 0x100000000L }
 export function personUsing(idleMinutes) {
   const idle = idleSeconds();
   const uptime = Number(ps("[long]((Get-Date) - (Get-CimInstance Win32_OperatingSystem).LastBootUpTime).TotalSeconds"));
-  if (idle >= uptime - 120) return { using: true, why: "触ってからの時間が読めない" };
+  // 読めないときの値は「起動からの時間を 2^32 ミリ秒で割った余り」になる（dwTime が 32 ビットで回るため）。その余りと比べる
+  const wrapped = uptime % 4294967.296;
+  if (idle >= wrapped - 120 && idle <= wrapped + 120) return { using: true, why: "触ってからの時間が読めない" };
   return idle < idleMinutes * 60 ? { using: true, why: `${Math.floor(idle / 60)} 分前に触った` } : { using: false, why: `${Math.floor(idle / 60)} 分触っていない` };
 }
 

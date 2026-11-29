@@ -12,7 +12,7 @@ import { execFileSync, spawn } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { findRecord, ROOT, runSession, waitUntil } from "./lib/claude-session.mjs";
+import { findRecord, removeSession, ROOT, runSession, waitUntil } from "./lib/claude-session.mjs";
 import { idleSeconds, keepAwake, personUsing, scheduleWake, sleepNow, unscheduleWake, wakeTimersAllowed } from "./lib/power.mjs";
 
 const args = process.argv.slice(2);
@@ -82,7 +82,7 @@ function openDecisions() {
     const list = JSON.parse(execFileSync("gh", ["issue", "list", "--label", "人の判断", "--state", "open", "--json", "number,title,labels,body"], { cwd: ROOT, encoding: "utf8" }));
     const urgent = list.filter((i) => i.labels.some((l) => l.name === "急ぎ"));
     for (const i of urgent) {
-      const from = i.body.split(/^##\s*どこから\s*$/m)[1] ?? "";
+      const from = (i.body.split(/^##\s*どこから\s*$/m)[1] ?? "").split(/^##\s/m)[0]; // 次の節の前まで
       i.steps = [...from.matchAll(/ステップ\s*(\d+)/g)].map((m) => Number(m[1]));
     }
     return { urgent, normal: list.filter((i) => !urgent.includes(i)) };
@@ -128,6 +128,14 @@ function sessionFor(step) {
     const rec = findRecord(name);
     if (!rec || rec.legacy) return { name };
     if (rec.sessionId && !rec.removed) return { resumeKey: name };
+    // 一言も返らずに止まった記録は、worktree を片づけて次の名前にする（変更が残っていれば git が断るので、そのときは残す）
+    if (!rec.removed && !DRY) {
+      try {
+        removeSession(name);
+      } catch (e) {
+        log(`${name} の worktree を消せなかった：${e.message}`);
+      }
+    }
   }
 }
 
@@ -251,7 +259,11 @@ async function main() {
 
   let sleepNote = "";
   const using = personUsing(IDLE_MIN);
-  if (SLEEP_WHEN_DONE) sleepNote = using.using ? `スリープしなかった：${using.why}。触らなくなるまで待つ` : `スリープした（${using.why}）`;
+  if (SLEEP_WHEN_DONE) {
+    if (!using.using) sleepNote = `スリープした（${using.why}）`;
+    else if (using.why === "触ってからの時間が読めない") sleepNote = "触ってからの時間が読めないので、スリープしなかった";
+    else sleepNote = `報告を書いたときは人が使っていた（${using.why}）。触らなくなったらスリープする`;
+  }
   const report = writeReport(runs, reason, openDecisions(), sleepNote);
   log(`止めた：${reason}。報告：${report}`);
   console.log(report);
