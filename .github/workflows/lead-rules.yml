@@ -2,6 +2,7 @@ name: lead-rules
 
 # 決まりそのものの手入れを、機械で気づけるようにする（.claude/lead/rules-upkeep.md）。
 # 行数の上限（.github/rule-limits.json）と、要件を閉じる PR に製品ドキュメントと振り返りがそろっているか。
+# 用語集（general）の避ける言い方が出ていないか（知らせるだけ）。
 
 on:
   pull_request:
@@ -38,4 +39,21 @@ jobs:
         env:
           PR_BODY: ${{ github.event.pull_request.body }}
           PR_BRANCH: ${{ github.head_ref }}
+          BASE_REF: ${{ github.base_ref }}
+
+  wording:
+    # 用語集（general）の「避ける言い方」が、PR で足した行と PR の説明に出ていないかを知らせる（スキル wording）。
+    # 今あるものは少しずつ直すので、知らせるだけで落とさない
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node .github/scripts/check-wording.mjs
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
           BASE_REF: ${{ github.base_ref }}

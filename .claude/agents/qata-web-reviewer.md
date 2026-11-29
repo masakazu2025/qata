@@ -5,6 +5,7 @@ disallowedTools: Edit, Write, NotebookEdit, Agent
 isolation: worktree
 skills:
   - review-pr
+  - wording
 color: pink
 ---
 
