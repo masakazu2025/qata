@@ -1,70 +1,221 @@
+"""起動の設定。図や表は docs/design/startup.md。"""
+
 from __future__ import annotations
 
+import os
+import socket
+import subprocess
+import sys
 from typing import Any
 
 import pytest
 
 from qata_server import __main__ as entry
 
+DEFAULT = "http://127.0.0.1:8000"
+ARG = "http://127.0.0.1:8001"
+ENV = "http://192.0.2.5:8000"
+BAD = "http://127.0.0.1:abc"
+
 
 def test_defaults():
+    """BOOT-COMB-01、BOOT-RANGE-01：何も渡さなければ、既定のポートと場所。"""
     args = entry.parse_args([], environ={})
     assert args.port == 8100
-    assert args.agent_url == "http://127.0.0.1:8000"
+    assert args.agent_url == DEFAULT
 
 
 def test_port_and_agent_url_can_be_changed():
-    args = entry.parse_args(
-        ["--port", "8123", "--agent-url", "http://127.0.0.1:8001/"], environ={}
-    )
+    """BOOT-COMB-05、BOOT-RANGE-06：引数で変えられ、末尾の / は除く。"""
+    args = entry.parse_args(["--port", "8123", "--agent-url", ARG + "/"], environ={})
     assert args.port == 8123
-    assert args.agent_url == "http://127.0.0.1:8001"
+    assert args.agent_url == ARG
 
 
 def test_agent_url_from_environment():
-    environ = {"QATA_AGENT_URL": "http://192.0.2.5:8000"}
-    assert entry.parse_args([], environ=environ).agent_url == "http://192.0.2.5:8000"
-    # 引数のほうが勝つ
-    args = entry.parse_args(["--agent-url", "http://127.0.0.1:8001"], environ=environ)
-    assert args.agent_url == "http://127.0.0.1:8001"
+    """BOOT-COMB-03、BOOT-COMB-07：環境変数で変えられ、引数のほうが勝つ。"""
+    environ = {"QATA_AGENT_URL": ENV}
+    assert entry.parse_args([], environ=environ).agent_url == ENV
+    args = entry.parse_args(["--agent-url", ARG], environ=environ)
+    assert args.agent_url == ARG
 
 
 @pytest.mark.parametrize("value", ["", "  "])
 def test_empty_environment_is_not_set(value: str):
+    """BOOT-COMB-02：空の環境変数は、設定していないものとして扱う。"""
     args = entry.parse_args([], environ={"QATA_AGENT_URL": value})
-    assert args.agent_url == "http://127.0.0.1:8000"
+    assert args.agent_url == DEFAULT
 
 
 def test_bad_environment_names_the_variable(capsys: pytest.CaptureFixture[str]):
-    with pytest.raises(SystemExit):
-        entry.parse_args([], environ={"QATA_AGENT_URL": "http://127.0.0.1:abc"})
+    """BOOT-COMB-04、BOOT-CAUSE-04：誤りは環境変数の名前で知らせる。"""
+    with pytest.raises(SystemExit) as info:
+        entry.parse_args([], environ={"QATA_AGENT_URL": BAD})
+    assert info.value.code == 2
     err = capsys.readouterr().err
     assert "QATA_AGENT_URL" in err
     assert "--agent-url" not in err.split("error:", 1)[1]
 
 
 def test_argument_wins_over_bad_environment():
+    """BOOT-COMB-08：引数があれば、環境変数は確かめない。"""
     environ = {"QATA_AGENT_URL": "not a url"}
-    args = entry.parse_args(["--agent-url", "http://127.0.0.1:8001"], environ=environ)
-    assert args.agent_url == "http://127.0.0.1:8001"
+    args = entry.parse_args(["--agent-url", ARG], environ=environ)
+    assert args.agent_url == ARG
+
+
+# 組み合わせの表の、すべての列
+ARGS = {"なし": [], "正しい": ["--agent-url", ARG], "誤り": ["--agent-url", BAD]}
+ENVS: dict[str, dict[str, str]] = {
+    "ない": {},
+    "空": {"QATA_AGENT_URL": " "},
+    "正しい": {"QATA_AGENT_URL": ENV},
+    "誤り": {"QATA_AGENT_URL": BAD},
+}
+
+
+@pytest.mark.parametrize(
+    ("arg", "env", "expected"),
+    [
+        pytest.param("なし", "ない", DEFAULT, id="BOOT-COMB-01"),
+        pytest.param("なし", "空", DEFAULT, id="BOOT-COMB-02"),
+        pytest.param("なし", "正しい", ENV, id="BOOT-COMB-03"),
+        pytest.param("なし", "誤り", "QATA_AGENT_URL", id="BOOT-COMB-04"),
+        pytest.param("正しい", "ない", ARG, id="BOOT-COMB-05"),
+        pytest.param("正しい", "空", ARG, id="BOOT-COMB-06"),
+        pytest.param("正しい", "正しい", ARG, id="BOOT-COMB-07"),
+        pytest.param("正しい", "誤り", ARG, id="BOOT-COMB-08"),
+        pytest.param("誤り", "ない", "--agent-url", id="BOOT-COMB-09"),
+        pytest.param("誤り", "空", "--agent-url", id="BOOT-COMB-10"),
+        pytest.param("誤り", "正しい", "--agent-url", id="BOOT-COMB-11"),
+        pytest.param("誤り", "誤り", "--agent-url", id="BOOT-COMB-12"),
+    ],
+)
+def test_agent_url_resolution(
+    arg: str, env: str, expected: str, capsys: pytest.CaptureFixture[str]
+):
+    """BOOT-COMB-01〜12：引数と環境変数の、すべての組み合わせ。"""
+    if expected.startswith("http"):
+        assert entry.parse_args(ARGS[arg], environ=ENVS[env]).agent_url == expected
+        return
+    # 止まるときは、誤りのあるほうの名前だけで知らせる
+    with pytest.raises(SystemExit) as info:
+        entry.parse_args(ARGS[arg], environ=ENVS[env])
+    assert info.value.code == 2
+    message = capsys.readouterr().err.split("error:", 1)[1]
+    assert expected in message
+    other = "QATA_AGENT_URL" if expected == "--agent-url" else "--agent-url"
+    assert other not in message
+
+
+@pytest.mark.parametrize(
+    "value",
+    [
+        pytest.param("1", id="BOOT-RANGE-01-low"),
+        pytest.param("65535", id="BOOT-RANGE-01-high"),
+    ],
+)
+def test_port_boundaries_are_accepted(value: str):
+    """BOOT-RANGE-01：ポートの境界は受け付ける。"""
+    assert entry.parse_args(["--port", value], environ={}).port == int(value)
+
+
+@pytest.mark.parametrize(
+    ("value", "message"),
+    [
+        pytest.param("0", "1〜65535", id="BOOT-CAUSE-02-0"),
+        pytest.param("65536", "1〜65535", id="BOOT-CAUSE-02-65536"),
+        pytest.param("70000", "1〜65535", id="BOOT-CAUSE-02-70000"),
+        pytest.param("abc", "invalid port value", id="BOOT-CAUSE-01-abc"),
+        pytest.param("", "invalid port value", id="BOOT-CAUSE-01-empty"),
+        pytest.param("8100.5", "invalid port value", id="BOOT-CAUSE-01-float"),
+    ],
+)
+def test_rejects_bad_port(value: str, message: str, capsys: pytest.CaptureFixture[str]):
+    """BOOT-CAUSE-01、BOOT-CAUSE-02：使えないポートは、待ち受ける前に止まる。"""
+    with pytest.raises(SystemExit) as info:
+        entry.parse_args(["--port", value], environ={})
+    assert info.value.code == 2
+    assert message in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("value", ["+8100", "8_100", " 8100 ", "８１００"])
+def test_port_spelling_variants_are_accepted(value: str):
+    """BOOT-RANGE-02：Python の int が読む書き方は受け付ける（未決）。"""
+    assert entry.parse_args(["--port", value], environ={}).port == 8100
 
 
 @pytest.mark.parametrize(
     "argv",
     [
-        ["--port", "0"],
-        ["--port", "70000"],
-        ["--agent-url", "127.0.0.1:8000"],
-        ["--agent-url", "http://127.0.0.1:abc"],
-        ["--agent-url", "http://user:pass@127.0.0.1:8000"],
+        pytest.param(["--agent-url", "127.0.0.1:8000"], id="BOOT-RANGE-03"),
+        pytest.param(["--agent-url", BAD], id="BOOT-RANGE-05"),
+        pytest.param(["--agent-url", "http://h/?a=1"], id="BOOT-RANGE-08"),
     ],
 )
-def test_rejects_bad_values(argv: list[str]):
-    with pytest.raises(SystemExit):
+def test_rejects_bad_agent_url(argv: list[str], capsys: pytest.CaptureFixture[str]):
+    """BOOT-CAUSE-03：使えない場所は、--agent-url の誤りとして止まる。
+
+    いまは入れた URL もそのまま出すが、秘密が出る不具合（BOOT-CAUSE-06）と
+    つながるので、URL を出すことは確かめない。
+    """
+    with pytest.raises(SystemExit) as info:
         entry.parse_args(argv, environ={})
+    assert info.value.code == 2
+    message = capsys.readouterr().err.split("error:", 1)[1]
+    assert "--agent-url" in message
+
+
+def test_credentials_are_rejected_without_echoing(capsys: pytest.CaptureFixture[str]):
+    """BOOT-CAUSE-05、BOOT-RANGE-07：ユーザー名・パスワードは、出さずに断る。"""
+    with pytest.raises(SystemExit) as info:
+        entry.parse_args(["--agent-url", "http://user:secret@127.0.0.1:8000"], {})
+    assert info.value.code == 2
+    err = capsys.readouterr().err
+    assert "secret" not in err
+    assert "user" not in err
+
+
+@pytest.mark.xfail(
+    strict=True,
+    raises=AssertionError,
+    reason="BOOT-CAUSE-06：不具合。いまは入れた URL をそのまま出す",
+)
+@pytest.mark.parametrize(
+    "url",
+    [
+        pytest.param("http://user:secret@127.0.0.1:abc", id="port"),
+        pytest.param("http://user:secret@127.0.0.1:99999", id="port-range"),
+        pytest.param("ftp://user:secret@127.0.0.1", id="scheme"),
+        pytest.param("http://user:secret@", id="no-host"),
+        pytest.param("http://127.0.0.1:8000/?token=secret", id="query"),
+        pytest.param("http://127.0.0.1:8000/#secret", id="fragment"),
+    ],
+)
+def test_secrets_with_other_errors_are_not_echoed(
+    url: str, capsys: pytest.CaptureFixture[str]
+):
+    """BOOT-CAUSE-06：ほかの誤りと一緒でも、秘密は出さないのが正しい。
+
+    BOOT-CAUSE-05 と同じく、ユーザー名も出さない。
+    """
+    with pytest.raises(SystemExit):
+        entry.parse_args(["--agent-url", url], environ={})
+    err = capsys.readouterr().err
+    assert "secret" not in err
+    assert "user" not in err
+
+
+def test_unknown_argument_stops(capsys: pytest.CaptureFixture[str]):
+    """BOOT-CAUSE-07、EP-RANGE-01：待ち受けるアドレスは変えられない。"""
+    with pytest.raises(SystemExit) as info:
+        entry.parse_args(["--host", "0.0.0.0"], environ={})
+    assert info.value.code == 2
+    assert "unrecognized arguments" in capsys.readouterr().err
 
 
 def test_listens_on_loopback_only(monkeypatch: pytest.MonkeyPatch):
+    """EP-RANGE-01：127.0.0.1 だけで待ち受ける。"""
     seen: dict[str, Any] = {}
 
     def fake_run(app: object, **kwargs: Any) -> None:
@@ -74,3 +225,36 @@ def test_listens_on_loopback_only(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.delenv("QATA_AGENT_URL", raising=False)
     entry.main(["--port", "8123"])
     assert seen == {"host": "127.0.0.1", "port": 8123}
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def test_starts_without_agent(monkeypatch: pytest.MonkeyPatch):
+    """BOOT-CAUSE-09：起動のときは、qata-agent を確かめない。"""
+    started: list[bool] = []
+    monkeypatch.setattr(entry.uvicorn, "run", lambda app, **kw: started.append(True))
+    monkeypatch.delenv("QATA_AGENT_URL", raising=False)
+    entry.main(["--agent-url", f"http://127.0.0.1:{free_port()}"])
+    assert started == [True]
+
+
+def test_port_in_use_stops_with_startup_failure():
+    """BOOT-CAUSE-08：ポートが使われていれば、終了コード 3 で止まる。"""
+    with socket.socket() as busy:
+        busy.bind(("127.0.0.1", 0))
+        busy.listen()
+        port = busy.getsockname()[1]
+        done = subprocess.run(
+            [sys.executable, "-m", "qata_server", "--port", str(port)],
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=60,
+            env=os.environ | {"QATA_AGENT_URL": "", "PYTHONIOENCODING": "utf-8"},
+        )
+    assert done.returncode == 3
+    assert "error while attempting to bind on address" in done.stderr

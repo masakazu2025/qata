@@ -10,4 +10,5 @@
 | [0002](0002-error-codes.md) | エラーの `code` と HTTP のステータス | 決めた（仮） |
 | [0003](0003-loopback-only.md) | 同じ端末からだけ受ける | 決めた |
 | [0004](0004-read-root-contracts.md) | 契約をルートの `contracts/` から直接読む | 決めた |
-| [0005](0005-locked-screen.md) | ロック中・ログオフ中の見分け方 | 決めた（仮） |
+| [0005](0005-locked-screen.md) | ロック中・ログオフ中の見分け方 | 決めた |
+| [0006](0006-contract-test-direction.md) | 契約と突き合わせるテストの向き | 決めた |
