@@ -50,6 +50,7 @@
     "complexity": 10,
     "params": 5,
     "enforce": [
+      "agent",
       "web"
     ],
     "enforce_why": "ここに入れたアプリだけ、超えたら CI を落とす。ほかは知らせるだけ。作業者の PR で今のコードを収めたら、リードがマージの前にその PR に足す",
