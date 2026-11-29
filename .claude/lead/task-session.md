@@ -17,7 +17,7 @@
 
 ## 最後の返答
 
-短くし、次の節だけにする。窓口はこれだけを読む。
+短くし、次の節だけにする。窓口はこれだけを読む。「状態」の言葉は autopilot（`.claude/scripts/autopilot.mjs` の `parseReply`）が読むので、変えるときは autopilot.mjs と autopilot-prompt.md も直す。
 
 * 状態：終わった／人に聞くことがあって止まった（止めたステップ）／上限などで止まった
 * したこと：PR・issue の番号と、一行ずつの要約

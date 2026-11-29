@@ -14,7 +14,7 @@ Claude Code が何をいつ読み込むか（公式の案内、2026-11 に確か
 | `apps/<名前>/CLAUDE.md` | そのフォルダのファイルを読む・書くとき | 触れば載る |
 | `.claude/agents/<名前>.md` の本文 | その担当の起動のとき | その担当だけ |
 | スキルの本文 | 呼ばれたとき（説明の一行はいつも）。担当の `skills:` に書けば、その担当の起動のとき | `skills:` に書いた担当だけ |
-| `.claude/lead/`（どこからも読み込まない） | リードが読んだとき。仕事のセッションには、`task-session.mjs` が起動のときに足す | 載らない |
+| `.claude/lead/`（どこからも読み込まない） | リードが読んだとき。仕事のセッションには、`.claude/scripts/lib/claude-session.mjs` が起動のときに足す（task-session.mjs からも autopilot からも） | 載らない |
 
 決め方：
 

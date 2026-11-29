@@ -9,7 +9,7 @@
 1. 頼むことのファイルを `local/sessions/` に書く
 2. `node .claude/scripts/task-session.mjs --name <名前> --prompt-file <ファイル>` で仕事のセッションを立て、最後の返答だけを受け取る。窓口は経過のログ（`local/sessions/<名前>.jsonl`）を読まない
 3. 仕事のセッションが人に聞くことを返したら、人がいれば一つずつ聞き、答えをファイルに書いて `--resume <名前か ID> --prompt-file <ファイル>` で同じセッションに渡す。人がいなければ、ほかに進められる仕事を立てて先へ進む。人が戻ったら、[unattended.md](unattended.md) の「人が戻ったとき」の順で見せる
-4. 仕事のセッションそのものが利用の上限で止まったら、上限が戻ってから `--resume` で続きを頼む
+4. 仕事のセッションそのものが利用の上限で止まったら、`task-session.mjs` が戻る時刻まで待って、同じセッションに続きを頼む。ただし窓口の Bash の道具は時間で切るので、`task-session.mjs` は裏で回し（`run_in_background`）、それでも待つ途中で切られたら、上限が戻ってから `--continue <名前>` で続ける（「止まったところから続けて」を渡す）。人がいない間に回し続けるときは、道具から切り離して起動する autopilot（[unattended.md](unattended.md)）を使う
 5. 仕事が終わり、PR がみなマージか閉じられたら、`--remove <名前>` で worktree を消す（変更が残っていれば git が断る）
 
 ## 同時に立てるとき
