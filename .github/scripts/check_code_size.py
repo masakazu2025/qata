@@ -20,7 +20,7 @@ import tomllib
 from pathlib import Path
 
 EXEMPT = re.compile(r"size-exempt:\s*\S")
-EXEMPT_HEAD = 5  # 頭の何行に書くか
+
 LINE_EXEMPT = re.compile(
     r"noqa:[^\n]*\b(C901|PLR0913|PLR0915|PLR0912)\b"
     r"|eslint-disable[^\n]*\b(max-lines|max-lines-per-function|complexity|max-params)\b"
@@ -101,7 +101,7 @@ def main() -> int:
             continue
         text = Path(f).read_text("utf8")
         line_exempts += len(LINE_EXEMPT.findall(text))
-        if any(EXEMPT.search(line) for line in text.splitlines()[:EXEMPT_HEAD]):
+        if any(EXEMPT.search(line) for line in text.splitlines()[: code["exempt_head_lines"]]):
             exempt_files.append(f)
             continue
         is_test = matches(f, code["test_paths"])

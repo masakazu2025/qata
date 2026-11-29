@@ -17,14 +17,9 @@
       "why": "担当の起動のときに、スキルと重ねて読み込まれる"
     },
     {
-      "glob": ".claude/skills/*/SKILL.md",
-      "max": 200,
-      "why": "担当に読み込まれる。見本などは別のファイルに分ける"
-    },
-    {
       "glob": ".claude/skills/*/*.md",
       "max": 200,
-      "why": "スキルから読む決まり（app-structure.md・coding-rules.md など）。作業者とレビュアーがまるごと読む"
+      "why": "担当に読み込まれる（SKILL.md と、そこから読む app-structure.md・coding-rules.md など）。見本などは別のフォルダに分ける"
     },
     {
       "glob": ".claude/lead/*.md",
@@ -48,7 +43,7 @@
     }
   ],
   "code": {
-    "$comment": "アプリのコードの大きさの目安。決まりの文は .claude/skills/worker-flow/coding-rules.md。空行とコメントも数える。CI（worker-rules の code-size）が Python のファイルと関数の行数を、web の eslint がこのファイルを読んで TS の関数の行数・複雑さ・引数を確かめる。ruff の複雑さと引数の数は pyproject に書き、code-size がこの値と同じかを確かめる",
+    "$comment": "アプリのコードの大きさの目安。決まりの文は .claude/skills/worker-flow/coding-rules.md。空行とコメントも数える。CI（worker-rules の code-size）が Python のファイルと関数の行数を、web の eslint がこのファイルを読んで TS の関数の行数・複雑さ・引数を確かめる。ruff の複雑さと引数の数は pyproject に書き、code-size がこの値と同じかを確かめる。ruff の PLR のうち枝・文・戻りの数（PLR0912・PLR0915・PLR0911）は、ruff の既定のままにする（ここでは決めない）",
     "source_file_lines": 200,
     "test_file_lines": 400,
     "function_lines": 50,
@@ -75,6 +70,7 @@
       "apps/web/src/api/*.gen.ts",
       "apps/web/src/routeTree.gen.ts"
     ],
-    "migrations": "apps/server/src/qata_server/db/migrations/versions/*.py"
+    "migrations": "apps/server/src/qata_server/db/migrations/versions/*.py",
+    "exempt_head_lines": 5
   }
 }

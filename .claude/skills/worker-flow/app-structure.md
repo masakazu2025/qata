@@ -43,7 +43,7 @@
 src/qata_server/
   __main__.py  settings.py      起動と設定（今の startup）
   app.py                        FastAPI を組み立てる。口を差し込むだけ
-  errors.py                     コードの一覧（契約の code）
+  errors.py                     コードの一覧と、例外を契約のコードに変える表（一か所）
   mcp/                          MCP の口
     server.py                   道具の登録
     tools/<機能>.py             道具の組ごとに一つ（screenshot・operations・procedures・testcases・evidence・settings・agents）
@@ -65,7 +65,7 @@ tests/  mcp/  rest/  <機能>/  agent/  db/  test_design.py  test_contract.py
 ```
 src/qata_agent/
   __main__.py  app.py           起動と組み立て。ループバックと、ステップ 35 の認証の入口
-  problem.py                    エラーの形（契約の problem）
+  problem.py                    エラーの形（契約の problem）と、例外を契約のコードに変える表（一か所）
   api/<操作>.py                 HTTP の道。操作ごとに一つ（screenshot・input・command・files・config・process）
   windows/<操作>.py             Windows の API を呼ぶところ。ctypes などはここだけに置く
   session.py  runner.py         画面の状態（ロック中など）と、時間で打ち切る実行（今のまま、操作の間で共有）

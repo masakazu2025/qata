@@ -13,11 +13,11 @@
 * 言語ごとのふつうの書き方に従う
   * Python：PEP 8（ruff の `N`）
   * TS：typescript-eslint の `naming-convention`。変数・関数は camelCase、型・部品は PascalCase。部品のファイルは `PascalCase.tsx`
-* 契約：JSON の欄は snake_case。MCP の道具は `動詞_名詞` の snake_case（`take_screenshot`）。エラーのコードは snake_case（`not_found`）。REST の道は、複数形の名詞を kebab-case
+* 契約：JSON の欄は snake_case。MCP の道具は `動詞_名詞` の snake_case（`take_screenshot`）。エラーのコードは snake_case（`not_found`）。HTTP の道は kebab-case で、物の集まりを返す REST（qata-server の `rest/`、ステップ 9 から）は複数形の名詞（`/procedures`）、qata-agent の操作の道は操作の名前を単数で（`/screenshot`）
 * DB：テーブルは複数形の snake_case、欄は snake_case
 * 真偽は `is_`・`has_` で始め、関数は動詞から始める。略語は用語集にあるものだけ
-* テストのファイルは、ソースと同じ分け方と名前にする（`test_<モジュール>.py`、web は `<部品>.test.tsx`）
-* 今ある名前で外れているものは、一度に直さず、触るときに直す。契約に響くもの（道具・欄・コードの名前）は、スキル hold-or-stack で「人の判断」に当たるかを確かめてから
+* テストのファイルの名前は `test_<モジュール>.py`、web は `<部品>.test.tsx`（分け方は app-structure.md）
+* 今ある名前で外れているものは、一度に直さず、触るときに直す。契約に響くもの（道具・欄・コードの名前）は直さず、報告に書く（止めるかはリードがスキル hold-or-stack で決める）
 
 ## lint と型
 
@@ -30,9 +30,9 @@
 
 * ソースのファイル・テストのファイル・関数の行数、複雑さ、引数の数に上限がある（数は `code`）。空行とコメントも数える。機械で作るファイル（web の型とルートの一覧、DB の移行）は数えない
 * 超えたら、[app-structure.md](app-structure.md) の分け方で分ける（機能・操作・道具の組ごと）。行数を収めるためだけに、意味の切れ目のないところで二つに割らない
-* どうしても分けられないときは、ファイルの頭（数行の内）にコメントで `size-exempt: <分けられない理由>` と書いて外す。CI の code-size が、外したファイルと、行ごとに外したところの数を出す。レビュアーはその数と理由を見る
+* どうしても分けられないときは、ファイルの頭（`code.exempt_head_lines` 行の内）にコメントで `size-exempt: <分けられない理由>` と書いて外す。CI の code-size が、外したファイルと、行ごとに外したところの数を出す。レビュアーはその数と理由を見る
 * テストは、同じ形の並びをパラメータ（`pytest.mark.parametrize`、`it.each`）で一つにまとめる。設計の表の行を並べるだけのテストを、行ごとの関数にしない
-* CI の code-size は、`code.enforce` にあるアプリだけを落とす。手元では `python -I .github/scripts/check_code_size.py <アプリ> --strict` で回す
+* CI の code-size は、`code.enforce` にあるアプリだけを落とす。手元では、スキル worker-flow の進め方の 3 で `--strict` を付けて回す
 
 ## エラー
 
@@ -60,5 +60,5 @@
 ## PR の大きさ
 
 * 差分の行数に目安がある（数は `code.pr_diff_lines`。ロックファイルと機械で作るファイルは数えない）。超えたら CI の pr-diff が知らせる。落とさない
-* PR を出す前に、`origin/main` を取り込んで `node .github/scripts/check-pr-diff.mjs` を回す。超えていたら、要件の中の振る舞いの区切り（機能要件の項目・口・道具の組）で PR を分ける
+* PR を出す前に、`origin/main` を取り込んで pr-diff を手元で回す（スキル worker-flow の進め方の 3）。超えていたら、要件の中の振る舞いの区切り（機能要件の項目・口・道具の組）で PR を分ける
 * 構造を移すコミットも数に入るが、それを分ける理由にはしない（移すだけの PR は出さない。app-structure.md）
