@@ -42,7 +42,10 @@ const child = spawn("claude", cliArgs, { cwd: ROOT, stdio: ["pipe", "pipe", "inh
 child.stdin.end(readFileSync(promptFile, "utf8"));
 
 let buf = "";
+// 最後の返答のあとに、num_turns が 0 で result が空の result 行が出ることがある（--resume のときなど）。
+// そのため、result が空でない result 行の最後を返答とし、空のものは別に覚えておく
 let result;
+let lastEmpty;
 child.stdout.on("data", (chunk) => {
   log.write(chunk);
   buf += chunk;
@@ -52,13 +55,24 @@ child.stdout.on("data", (chunk) => {
     buf = buf.slice(nl + 1);
     try {
       const ev = JSON.parse(line);
-      if (ev.type === "result") result = ev;
+      if (ev.type === "result") {
+        if (typeof ev.result === "string" && ev.result.trim() !== "") result = ev;
+        else lastEmpty = ev;
+      }
     } catch {}
   }
 });
 
 child.on("close", (code) => {
   log.end();
+  if (!result && lastEmpty) {
+    console.error(`中身のある返答がなく、空の result だけが返った（終了コード ${code}）。ログ：local/sessions/${name ?? resume}.jsonl`);
+    console.log(`session_id: ${lastEmpty.session_id}`);
+    console.log(`cost_usd: ${lastEmpty.total_cost_usd ?? "?"}  turns: ${lastEmpty.num_turns ?? "?"}  is_error: ${lastEmpty.is_error}`);
+    console.log("----");
+    console.log("（空の返答）");
+    process.exit(1);
+  }
   if (!result) {
     console.error(`結果が返らなかった（終了コード ${code}）。ログ：local/sessions/${name ?? resume}.jsonl`);
     process.exit(1);
