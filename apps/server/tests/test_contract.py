@@ -1,4 +1,7 @@
-"""契約（ルートの contracts/）とそろっているか。"""
+"""契約（ルートの contracts/）とそろっているか。
+
+図や表は docs/design/take-screenshot.md と docs/design/agent-client.md。
+"""
 
 from __future__ import annotations
 
@@ -30,13 +33,19 @@ def json_blocks(text: str) -> list[Any]:
 
 
 def test_tool_name_and_input_schema_match_contract():
+    """SHOT-LIST-01、SHOT-LIST-02：道具の名前と inputSchema が、契約のとおり。"""
     text = mcp_contract()
-    assert f"### `{TAKE_SCREENSHOT}`" in text
-    schemas = [b for b in json_blocks(text) if b.get("type") == "object"]
+    heading = f"### `{TAKE_SCREENSHOT}`"
+    assert heading in text
+    # 契約に道具や例が足されても落ちないよう、take_screenshot の節の中の
+    # inputSchema（type が object のもの）だけを見る
+    section = re.split(r"\n#{2,3} ", text.split(heading, 1)[1], maxsplit=1)[0]
+    schemas = [b for b in json_blocks(section) if b.get("type") == "object"]
     assert schemas == [TAKE_SCREENSHOT_TOOL.input_schema]
 
 
 def test_contract_error_codes_exist():
+    """SHOT-CAUSE-01、SHOT-CAUSE-03、SHOT-CAUSE-04：契約の code は、すべて返せる。"""
     text = mcp_contract()
     table = text.split("## エラーの code", 1)[1]
     # 見出しの行（| `code` | どんなとき |）は除く
@@ -48,6 +57,7 @@ def test_contract_error_codes_exist():
 
 
 def test_codes_follow_problem_code_pattern():
+    """SHOT-FORM-02：一行目の code は、Problem の code と同じ書き方。"""
     schema = json.loads(
         (CONTRACTS / "schemas" / "problem.schema.json").read_text(encoding="utf-8")
     )
@@ -57,9 +67,11 @@ def test_codes_follow_problem_code_pattern():
 
 
 def test_agent_screenshot_operation():
+    """AGT-SEQ-01、AGT-SEQ-02：qata-agent の口は、200 が PNG、ほかが Problem。"""
     op = agent_contract()["paths"]["/screenshot"]["get"]
-    assert set(op["responses"]["200"]["content"]) == {"image/png"}
-    assert set(op["responses"]["default"]["content"]) == {"application/problem+json"}
+    # qata-agent に型が足されても落ちないよう、使う型があることだけを見る
+    assert "image/png" in op["responses"]["200"]["content"]
+    assert "application/problem+json" in op["responses"]["default"]["content"]
 
 
 @pytest.mark.parametrize(
@@ -72,5 +84,5 @@ def test_agent_screenshot_operation():
 def test_fake_agent_problems_follow_contract(
     body: dict[str, Any], problem_validator: Draft202012Validator
 ):
-    # テストで使う偽の qata-agent のエラーが、契約の形になっていること
+    """AGT-COMB-08、AGT-COMB-12：偽の qata-agent のエラーが、契約の形になっている。"""
     problem_validator.validate(body)
