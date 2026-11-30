@@ -28,3 +28,4 @@ app-structure.md の「設計の型」で、qata-agent は同期（`def`。FastA
 ## 影響
 
 * ステップ 1 で操作（キーなど）を足すとき、返らないおそれのある Windows の API を呼ぶなら、その口も `CaptureRunner` と同じ形で回す。そのとき `CaptureRunner` を撮る処理に限らない名前と置き場所にするかを、その要件で決める
+  * 追記（2026-11-30）：要件 0004 で、`CaptureRunner` を `TimedRunner`（置き場所は `runner.py` のまま）にした。回す処理は `run` の引数で、エラーとログの文（`Wording`）は作るときに、操作ごとに渡す。`TimedRunner` は操作ごとに一つ作り、上限を過ぎた処理の数も操作ごとに数える。`POST /key-press` も同じ形で回す

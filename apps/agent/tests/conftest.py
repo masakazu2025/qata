@@ -2,6 +2,9 @@ from __future__ import annotations
 
 import io
 import json
+import logging
+import re
+from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, cast
 
@@ -12,6 +15,8 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from jsonschema import Draft202012Validator
 from PIL import Image
+
+from qata_agent import log
 
 # 契約は写さず、リポジトリのルートの contracts/ を直接読む（docs/adr/0004）
 # tests/ -> apps/agent/ -> apps/ -> ルート
@@ -53,3 +58,33 @@ def problem_validator() -> Draft202012Validator:
     return Draft202012Validator(
         schema, format_checker=Draft202012Validator.FORMAT_CHECKER
     )
+
+
+HEAD = re.compile(
+    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2} "
+    r"(?P<level>[A-Z]+) qata-agent (?P<name>\S+) (?P<rest>.*)$"
+)
+
+
+class Lines(logging.Handler):
+    """qata_agent のログを、log.Formatter の形にして集める。"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setFormatter(log.Formatter())
+        self.lines: list[str] = []
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.lines.append(self.format(record))
+
+
+@pytest.fixture
+def lines() -> Iterator[Lines]:
+    handler = Lines()
+    logger = logging.getLogger("qata_agent")
+    old_level = logger.level
+    logger.addHandler(handler)
+    logger.setLevel(logging.INFO)
+    yield handler
+    logger.removeHandler(handler)
+    logger.setLevel(old_level)

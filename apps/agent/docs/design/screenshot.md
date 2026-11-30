@@ -11,14 +11,14 @@
 
 番号：`SHOT-SEQ-01`（撮れる）、`SHOT-SEQ-02`（撮る前から撮れない状態）、`SHOT-SEQ-03`（撮る処理が失敗する）、`SHOT-SEQ-04`（撮る間に撮れない状態になる）、`SHOT-SEQ-05`（撮る処理が待つ時間の上限までに終わらない）、`SHOT-SEQ-06`（上限を過ぎた撮る処理が残っている）
 
-撮る処理は、呼ばれるたびに新しいスレッドで始め、口は待つ時間の上限（SHOT-RANGE-02）まで待つ。待つ時間と、上限を過ぎた撮る処理が残っているかは、待つ処理（runner.py）が受け持つ（下の SHOT-WAIT）。そうした理由は [ADR 0007](../adr/0007-capture-timeout.md)。
+撮る処理は、呼ばれるたびに新しいスレッドで始め、口は待つ時間の上限（SHOT-RANGE-02）まで待つ。待つ時間と、上限を過ぎた撮る処理が残っているかは、待つ処理（runner.py の `TimedRunner`）が受け持つ（下の SHOT-WAIT）。そうした理由は [ADR 0007](../adr/0007-capture-timeout.md)。
 
 ```mermaid
 sequenceDiagram
     participant C as 呼ぶ側（同じ端末）
-    participant A as 口（app.py）
+    participant A as 口（api/screenshot.py）
     participant R as 待つ処理（runner.py）
-    participant S as 撮る処理（screenshot.py、別のスレッド）
+    participant S as 撮る処理（windows/screenshot.py、別のスレッド）
     participant W as 画面の状態（session.py）
     participant P as Pillow
 

@@ -15,8 +15,8 @@ from jsonschema import Draft202012Validator
 from qata_agent import runner
 from qata_agent.app import create_app
 from qata_agent.problem import Code
-from qata_agent.runner import CAPTURE_TIMEOUT, CaptureRunner
-from qata_agent.screenshot import ScreenshotError
+from qata_agent.runner import TimedRunner
+from qata_agent.windows.screenshot import CAPTURE_TIMEOUT, WORDING, ScreenshotError
 
 from .conftest import make_client, png_bytes
 from .test_app import assert_problem
@@ -64,10 +64,10 @@ def gates() -> Iterator[Gates]:
 
 def client_and_runner(
     capture: Callable[[], bytes], timeout: float = TIMEOUT
-) -> tuple[httpx.Client, CaptureRunner]:
+) -> tuple[httpx.Client, TimedRunner]:
     app = create_app(capture, capture_timeout=timeout)
     client = make_client(app)
-    state: CaptureRunner = app.state.runner
+    state: TimedRunner = app.state.screenshot.runner
     return client, state
 
 
@@ -82,7 +82,7 @@ def test_timeout_is_shorter_than_server():
     """SHOT-RANGE-02：上限は 10 秒で、qata-server が待つ 15 秒より短い。"""
     assert CAPTURE_TIMEOUT == 10.0
     assert CAPTURE_TIMEOUT < 15
-    state: CaptureRunner = create_app().state.runner
+    state: TimedRunner = create_app().state.screenshot.runner
     assert state.timeout == CAPTURE_TIMEOUT
 
 
@@ -139,7 +139,8 @@ def test_timeout_then_busy_then_recovers(
 
     started = time.monotonic()
     res = client.get("/screenshot")
-    assert time.monotonic() - started >= TIMEOUT
+    # Windows の時計の刻み（約 16 ミリ秒）の分だけ、短く測れることがある
+    assert time.monotonic() - started >= TIMEOUT - 0.05
     body = assert_problem(res, Code.SCREENSHOT_FAILED, problem_validator)
     assert body["detail"] == TIMEOUT_DETAIL
     assert state.abandoned == 1
@@ -256,6 +257,6 @@ def test_result_ready_at_timeout_is_returned(monkeypatch: pytest.MonkeyPatch):
         raise TimeoutError
 
     monkeypatch.setattr(runner.asyncio, "wait_for", late_wait_for)
-    r = CaptureRunner(capture, timeout=0.1)
-    assert asyncio.run(r.run()) == data
+    r = TimedRunner(WORDING, timeout=0.1)
+    assert asyncio.run(r.run(capture)) == data
     assert r.abandoned == 0

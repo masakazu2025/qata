@@ -5,7 +5,6 @@ from __future__ import annotations
 import io
 import logging
 import logging.config
-import re
 import socket
 import sys
 import threading
@@ -16,40 +15,11 @@ import pytest
 from qata_agent import __main__ as cli
 from qata_agent import log
 from qata_agent.app import create_app
-from qata_agent.runner import CaptureRunner
-from qata_agent.screenshot import ScreenshotError
+from qata_agent.runner import TimedRunner
+from qata_agent.windows.screenshot import ScreenshotError
 
-from .conftest import make_client, no_logging_config, png_bytes
+from .conftest import HEAD, Lines, make_client, no_logging_config, png_bytes
 from .test_runner import wait_until
-
-HEAD = re.compile(
-    r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}[+-]\d{2}:\d{2} "
-    r"(?P<level>[A-Z]+) qata-agent (?P<name>\S+) (?P<rest>.*)$"
-)
-
-
-class Lines(logging.Handler):
-    """qata_agent のログを、log.Formatter の形にして集める。"""
-
-    def __init__(self) -> None:
-        super().__init__()
-        self.setFormatter(log.Formatter())
-        self.lines: list[str] = []
-
-    def emit(self, record: logging.LogRecord) -> None:
-        self.lines.append(self.format(record))
-
-
-@pytest.fixture
-def lines() -> Iterator[Lines]:
-    handler = Lines()
-    logger = logging.getLogger("qata_agent")
-    old_level = logger.level
-    logger.addHandler(handler)
-    logger.setLevel(logging.INFO)
-    yield handler
-    logger.removeHandler(handler)
-    logger.setLevel(old_level)
 
 
 def record(
@@ -187,7 +157,7 @@ def test_late_capture_warning_keeps_operation(lines: Lines):
     assert make_client(app).get("/screenshot").status_code == 503
     gate.set()
     assert finished.wait(5)
-    runner: CaptureRunner = app.state.runner
+    runner: TimedRunner = app.state.screenshot.runner
     wait_until(lambda: runner.abandoned == 0)
     [line] = [x for x in lines.lines if " qata_agent.runner " in x]
     match = HEAD.match(line)

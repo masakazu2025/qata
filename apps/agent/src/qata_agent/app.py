@@ -8,40 +8,22 @@ from __future__ import annotations
 import ipaddress
 import logging
 from collections.abc import Awaitable, Callable
-from typing import Any
 
 from fastapi import FastAPI, Request, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import __version__, log
-from .problem import (
-    MEDIA_TYPE,
-    AgentError,
-    Code,
-    Problem,
-    code_for_status,
-    error_response,
-    problem_response,
-)
-from .runner import CAPTURE_TIMEOUT, CaptureRunner
-from .screenshot import capture_png
+from . import __version__, api, log
+from .api.input import KeyPress
+from .api.screenshot import Screenshot
+from .problem import AgentError, Code, code_for_status, error_response, problem_response
+from .runner import TimedRunner
+from .windows import input as win_input
+from .windows import screenshot as win_screenshot
 
 logger = logging.getLogger(__name__)
 
 Capture = Callable[[], bytes]
-
-SCREENSHOT_RESPONSES: dict[int | str, dict[str, Any]] = {
-    200: {
-        "description": "撮れた",
-        "content": {
-            "image/png": {"schema": {"type": "string", "contentMediaType": "image/png"}}
-        },
-    },
-    "default": {
-        "description": "撮れなかった",
-        "content": {MEDIA_TYPE: {"schema": Problem.model_json_schema()}},
-    },
-}
+Press = Callable[[str], None]
 
 
 def is_loopback(host: str | None) -> bool:
@@ -93,28 +75,12 @@ def add_error_handlers(app: FastAPI) -> None:
         return problem_response(Code.INTERNAL_ERROR)
 
 
-def add_screenshot_route(app: FastAPI, runner: CaptureRunner) -> None:
-    @app.get(
-        "/screenshot",
-        name="screenshot",
-        operation_id="getScreenshot",
-        summary="スクリーンショットを撮って返す",
-        description=(
-            "その端末の全モニターを一枚に撮ったスクリーンショットを、PNG で返す。"
-        ),
-        response_class=Response,
-        responses=SCREENSHOT_RESPONSES,
-    )
-    async def get_screenshot() -> Response:
-        with log.context(operation="screenshot"):  # LOG-CTX-01
-            # 撮る処理は別のスレッドで回し、上限までだけ待つ（SHOT-WAIT）
-            return Response(await runner.run(), media_type="image/png")
-
-
 def create_app(
-    capture: Capture = capture_png, capture_timeout: float = CAPTURE_TIMEOUT
+    capture: Capture = win_screenshot.capture_png,
+    capture_timeout: float = win_screenshot.CAPTURE_TIMEOUT,
+    press: Press = win_input.press_key,
+    press_timeout: float = win_input.PRESS_TIMEOUT,
 ) -> FastAPI:
-    runner = CaptureRunner(capture, capture_timeout)
     app = FastAPI(
         title="qata-agent",
         version=__version__,
@@ -122,8 +88,14 @@ def create_app(
         # /screenshot/ などを 307 で送り直さず、404 にする（SHOT-ROUTE-06）
         redirect_slashes=False,
     )
-    app.state.runner = runner
+    # パスが使うものは、ここで組み立てて app.state に置く（docs/adr/0010）
+    # 上限を過ぎた処理の数は、操作ごとに数える（KEY-WAIT-04）
+    app.state.screenshot = Screenshot(
+        capture, TimedRunner(win_screenshot.WORDING, capture_timeout)
+    )
+    app.state.key_press = KeyPress(press, TimedRunner(win_input.WORDING, press_timeout))
     app.middleware("http")(only_loopback)
     add_error_handlers(app)
-    add_screenshot_route(app, runner)
+    for router in api.routers():  # 登録の表（docs/adr/0012）
+        app.include_router(router)
     return app

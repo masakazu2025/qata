@@ -18,10 +18,12 @@ MEDIA_TYPE = "application/problem+json"
 
 
 class Code(StrEnum):
+    INVALID_REQUEST = "invalid_request"
     CLIENT_NOT_ALLOWED = "client_not_allowed"
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     SCREENSHOT_FAILED = "screenshot_failed"
+    INPUT_FAILED = "input_failed"
     INTERNAL_ERROR = "internal_error"
 
 
@@ -35,6 +37,12 @@ class AgentError(Exception):
     code: ClassVar[Code] = Code.INTERNAL_ERROR
 
 
+class InvalidRequestError(AgentError):
+    """要求の本文が契約と違う。文には、受けた値を入れない（ERR-SECRET-02）。"""
+
+    code = Code.INVALID_REQUEST
+
+
 @dataclass(frozen=True)
 class ErrorKind:
     status: int
@@ -42,11 +50,14 @@ class ErrorKind:
 
 
 # code ごとの HTTP のステータスと title。同じ code なら同じ title を返す。
+# 違う code が同じステータスのこともある（ERR-FORM-03）
 KINDS: dict[Code, ErrorKind] = {
+    Code.INVALID_REQUEST: ErrorKind(400, "Invalid request"),
     Code.CLIENT_NOT_ALLOWED: ErrorKind(403, "Client not allowed"),
     Code.NOT_FOUND: ErrorKind(404, "Not found"),
     Code.METHOD_NOT_ALLOWED: ErrorKind(405, "Method not allowed"),
     Code.SCREENSHOT_FAILED: ErrorKind(503, "Screenshot failed"),
+    Code.INPUT_FAILED: ErrorKind(503, "Input failed"),
     Code.INTERNAL_ERROR: ErrorKind(500, "Internal error"),
 }
 
