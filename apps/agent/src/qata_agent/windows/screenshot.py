@@ -9,7 +9,7 @@ from PIL import ImageGrab
 
 from ..problem import AgentError, Code
 from ..runner import Wording
-from ..session import ScreenState, screen_state
+from ..session import REASONS, ScreenState, screen_state
 
 logger = logging.getLogger(__name__)
 
@@ -17,20 +17,6 @@ PREFIX = "画面を撮れなかった: "
 
 # qata-server が qata-agent を待つ時間（15 秒）より短くする（SHOT-RANGE-02）
 CAPTURE_TIMEOUT = 10.0
-
-# 撮れない状態ごとの detail。ロック中・ログオフ中で撮れなかったことが分かるようにする
-REASONS: dict[ScreenState, str] = {
-    ScreenState.LOCKED: (
-        "画面がロックされている（ロック画面・サインイン画面などが出ている）"
-    ),
-    ScreenState.DISCONNECTED: (
-        "このセッションが画面に出ていない"
-        "（ユーザーの切り替えでサインイン画面が出ている、リモートデスクトップが切れているなど）"
-    ),
-    ScreenState.LOGGED_OFF: (
-        "ログオフしている（このセッションにサインインしているユーザーがいない）"
-    ),
-}
 
 
 class ScreenshotError(AgentError):

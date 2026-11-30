@@ -1,8 +1,8 @@
 # 画面の状態の見分け
 
-撮る前と撮ったあとに、このプロセスのセッションとデスクトップを Windows に問い合わせ、いま画面を撮れる状態か（ロック中・ログオフ中などでないか）を見分ける。
+撮る前と撮ったあと、キーを押す前に、このプロセスのセッションとデスクトップを Windows に問い合わせ、いま画面を撮れる状態か（ロック中・ログオフ中などでないか）を見分ける。キーを押すときは、「撮れる」を「押した入力が届く」と読む（[key-press.md](key-press.md) の KEY-COMB）。
 
-関わる要件：0002（requirements/0002-mcp-screenshot/qata-agent.md）、0003（requirements/0003-fixes-from-design/qata-agent.md）
+関わる要件：0002（requirements/0002-mcp-screenshot/qata-agent.md）、0003（requirements/0003-fixes-from-design/qata-agent.md）、0004（requirements/0004-key-press/qata-agent.md）
 関わる契約：contracts/qata-agent/openapi.yaml（ロック中・ログオフ中も `screenshot_failed`）
 
 > 0002 で作ったものを、あとから図や表に起こした。見分け方の理由は [ADR 0005](../adr/0005-locked-screen.md)。

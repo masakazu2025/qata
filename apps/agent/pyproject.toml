@@ -26,7 +26,7 @@ build-backend = "uv_build"
 testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
-    "real_screen: 本物の画面が要る（撮る・ロックしていないデスクトップを調べる）。人がいない間は -m \"not real_screen\" で外す",
+    "real_screen: 本物の画面が要る（撮る・ロックしていないデスクトップを調べる・キーを送る）。人がいない間は -m \"not real_screen\" で外す",
 ]
 
 [tool.ruff]

@@ -35,10 +35,21 @@ uv run qata-agent --port 8123  # ポートを変える
 | 口 | 返すもの |
 | --- | --- |
 | `GET /screenshot` | 全モニターを一枚に撮ったスクリーンショット（`200`、`image/png`）。撮る処理が 10 秒のうちに終わらないときは `503` の `screenshot_failed` |
+| `POST /key-press` | 本文 `{"key": "<キーの名前>"}` で指したキーを一つ押して、すぐ離す（`200`、`{"key": "<名前>"}`）。キーは、そのときキーボードのフォーカスがあるところに届く。画面がロックされているときなどは、押さずに `503` の `input_failed`。押す処理が 5 秒のうちに終わらないときも `input_failed` |
+
+キーの名前は `KeyboardEvent.code` の値（`KeyA`・`Digit1`・`Enter`・`F5`・`ArrowLeft` など）。受け付ける名前の一覧は、契約の [contracts/schemas/key-name.schema.json](../../contracts/schemas/key-name.schema.json) にある。PowerShell からは、本文をファイルに書いてから送る（PowerShell の版によって、引数の中の `"` の渡り方が違うため）。
+
+```
+'{"key": "KeyA"}' | Set-Content $env:TEMP\key.json
+curl.exe -s -i -X POST http://127.0.0.1:8000/key-press -H "Content-Type: application/json" --data-binary "@$env:TEMP\key.json"
+```
+
+キーは、キーボードの上の位置で送る（[docs/design/key-press.md の KEY-SEND](docs/design/key-press.md)）。入る文字は、キーボードの配列・IME・NumLock の状態で決まり、本物のキーボードでその位置のキーを押したときと同じになる。
 
 ### 制限
 
 * リモートデスクトップでつないだ側が、その窓を最小化している間は、正しく撮れない（黒い画像が `200` で返るか、`screenshot_failed` になる）。状態では見分けられないため、制限としている（[docs/design/screen-state.md](docs/design/screen-state.md)）
+* 前面のウィンドウが管理者の権限で動いていると、Windows はそのウィンドウにキーを届けないが、`POST /key-press` は `200` を返す。見分けられないため、制限としている（[docs/design/key-press.md](docs/design/key-press.md)）
 
 ### 撮る処理が返らないとき
 
@@ -77,6 +88,12 @@ uv run qata-agent --port 8123  # ポートを変える
 
 Win+L の代わりに、スタートのメニューの「ユーザーの切り替え」でも試せる。そのときの `detail` は「このセッションが画面に出ていない」になる。
 
+キーを押す口も、同じ手順で確かめる。上の「使い方」のとおりに `key.json` を書いておき、2 で打つものを次にし、`503` と、`code` が `input_failed`、`detail` に「ロックされている」が入っていればよい。サインインし直すとき、パスワードの欄に `a` が入っていないことも見る。
+
+```
+Start-Sleep 15; curl.exe -s -i -X POST http://127.0.0.1:8000/key-press -H "Content-Type: application/json" --data-binary "@$env:TEMP\key.json" -o $env:TEMP\locked.txt
+```
+
 ### モニター2枚以上・拡大率を変えて確かめる
 
 CI（windows-latest）はモニター1枚・拡大率 100% なので、モニターが2枚以上のときと、拡大率がモニターごとに違うときは、手元で確かめる。
@@ -112,7 +129,7 @@ uv run lint-imports
 
 大きさの上限は、リポジトリの根で `python -I .github/scripts/check_code_size.py agent --strict` を回して確かめる。
 
-本物の画面が要るテスト（画面を撮る・ロックしていないデスクトップを調べる）には `real_screen` の印を付けている。画面がロックされているときや、デスクトップのないところで回すときは、印で外す。
+本物の画面が要るテスト（画面を撮る・ロックしていないデスクトップを調べる・本物の画面にキーを送る）には `real_screen` の印を付けている。画面がロックされているときや、デスクトップのないところで回すときは、印で外す。
 
 ```
 uv run pytest -m "not real_screen"

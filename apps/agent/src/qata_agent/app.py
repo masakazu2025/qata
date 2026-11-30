@@ -13,14 +13,17 @@ from fastapi import FastAPI, Request, Response
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import __version__, api, log
+from .api.input import KeyPress
 from .api.screenshot import Screenshot
 from .problem import AgentError, Code, code_for_status, error_response, problem_response
 from .runner import TimedRunner
-from .windows.screenshot import CAPTURE_TIMEOUT, WORDING, capture_png
+from .windows import input as win_input
+from .windows import screenshot as win_screenshot
 
 logger = logging.getLogger(__name__)
 
 Capture = Callable[[], bytes]
+Press = Callable[[str], None]
 
 
 def is_loopback(host: str | None) -> bool:
@@ -73,7 +76,10 @@ def add_error_handlers(app: FastAPI) -> None:
 
 
 def create_app(
-    capture: Capture = capture_png, capture_timeout: float = CAPTURE_TIMEOUT
+    capture: Capture = win_screenshot.capture_png,
+    capture_timeout: float = win_screenshot.CAPTURE_TIMEOUT,
+    press: Press = win_input.press_key,
+    press_timeout: float = win_input.PRESS_TIMEOUT,
 ) -> FastAPI:
     app = FastAPI(
         title="qata-agent",
@@ -83,7 +89,11 @@ def create_app(
         redirect_slashes=False,
     )
     # 道が使うものは、ここで組み立てて app.state に置く（docs/adr/0010）
-    app.state.screenshot = Screenshot(capture, TimedRunner(WORDING, capture_timeout))
+    # 上限を過ぎた処理の数は、操作ごとに数える（KEY-WAIT-04）
+    app.state.screenshot = Screenshot(
+        capture, TimedRunner(win_screenshot.WORDING, capture_timeout)
+    )
+    app.state.key_press = KeyPress(press, TimedRunner(win_input.WORDING, press_timeout))
     app.middleware("http")(only_loopback)
     add_error_handlers(app)
     for router in api.routers():  # 登録の表（docs/adr/0012）

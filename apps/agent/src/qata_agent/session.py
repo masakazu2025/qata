@@ -24,6 +24,21 @@ class ScreenState(Enum):
     """このセッションにサインインしているユーザーがいない。"""
 
 
+# 撮れない・押せない状態ごとの detail の文。ロック中・ログオフ中なのが分かるようにする
+REASONS: dict[ScreenState, str] = {
+    ScreenState.LOCKED: (
+        "画面がロックされている（ロック画面・サインイン画面などが出ている）"
+    ),
+    ScreenState.DISCONNECTED: (
+        "このセッションが画面に出ていない"
+        "（ユーザーの切り替えでサインイン画面が出ている、リモートデスクトップが切れているなど）"
+    ),
+    ScreenState.LOGGED_OFF: (
+        "ログオフしている（このセッションにサインインしているユーザーがいない）"
+    ),
+}
+
+
 def classify(info: SessionInfo) -> ScreenState:
     """読んだ値から、撮れる状態かを決める。読めなかった値は、撮れる側に倒す。"""
     if info.user_name is not None and info.user_name == "":

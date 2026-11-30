@@ -22,7 +22,12 @@ from .conftest import LOCAL, make_client, png_bytes
 
 FRAMEWORK_PATHS = ["/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"]
 # 契約の code のうち、detail を付けるもの（ERR-FORM-04）
-WITH_DETAIL = {Code.CLIENT_NOT_ALLOWED, Code.SCREENSHOT_FAILED}
+WITH_DETAIL = {
+    Code.CLIENT_NOT_ALLOWED,
+    Code.INVALID_REQUEST,
+    Code.SCREENSHOT_FAILED,
+    Code.INPUT_FAILED,
+}
 
 
 def client_for(
@@ -303,16 +308,16 @@ def test_detail_does_not_echo_request(
     assert "s3cret" not in caplog.text
 
 
-def test_every_code_has_distinct_status():
-    """ERR-FORM-03：code ごとに status が一つで、code が違えば status も違う。"""
-    statuses = [kind.status for kind in KINDS.values()]
+def test_every_code_has_one_status_and_title():
+    """ERR-FORM-03：code ごとに status と title が一つ。503 は二つの code が使う。"""
     assert set(KINDS) == set(Code)
-    assert len(statuses) == len(set(statuses))
     expected = {
+        Code.INVALID_REQUEST: (400, "Invalid request"),
         Code.CLIENT_NOT_ALLOWED: (403, "Client not allowed"),
         Code.NOT_FOUND: (404, "Not found"),
         Code.METHOD_NOT_ALLOWED: (405, "Method not allowed"),
         Code.INTERNAL_ERROR: (500, "Internal error"),
         Code.SCREENSHOT_FAILED: (503, "Screenshot failed"),
+        Code.INPUT_FAILED: (503, "Input failed"),
     }
     assert {c: (k.status, k.title) for c, k in KINDS.items()} == expected
