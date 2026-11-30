@@ -64,11 +64,16 @@ root_package = "qata_server"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "中身（agent・errors・log）は、口（mcp_server・loopback）と組み立て（app・__main__）を import しない"
+name = "中身（agent・operations・errors・log）は、口（mcp・loopback）と組み立て（app・__main__）を import しない"
 type = "forbidden"
-source_modules = ["qata_server.agent", "qata_server.errors", "qata_server.log"]
+source_modules = [
+    "qata_server.agent",
+    "qata_server.operations",
+    "qata_server.errors",
+    "qata_server.log",
+]
 forbidden_modules = [
-    "qata_server.mcp_server",
+    "qata_server.mcp",
     "qata_server.loopback",
     "qata_server.app",
     "qata_server.__main__",
@@ -77,12 +82,12 @@ forbidden_modules = [
 [[tool.importlinter.contracts]]
 name = "口どうし（MCP の口と、HTTP の相手の確かめ）は import しない"
 type = "independence"
-modules = ["qata_server.mcp_server", "qata_server.loopback"]
+modules = ["qata_server.mcp", "qata_server.loopback"]
 
 [[tool.importlinter.contracts]]
 name = "口は組み立て（app・__main__）を import しない"
 type = "forbidden"
-source_modules = ["qata_server.mcp_server", "qata_server.loopback"]
+source_modules = ["qata_server.mcp", "qata_server.loopback"]
 forbidden_modules = ["qata_server.app", "qata_server.__main__"]
 
 [[tool.importlinter.contracts]]
@@ -91,6 +96,20 @@ type = "forbidden"
 source_modules = ["qata_server.errors"]
 forbidden_modules = [
     "qata_server.agent",
+    "httpx",
+    "mcp",
+    "fastapi",
+    "starlette",
+    "uvicorn",
+]
+
+[[tool.importlinter.contracts]]
+name = "model.py（値と規則）は、I/O（agent・ファイルを読む key_names）と口の形を import しない"
+type = "forbidden"
+source_modules = ["qata_server.operations.model"]
+forbidden_modules = [
+    "qata_server.agent",
+    "qata_server.operations.key_names",
     "httpx",
     "mcp",
     "fastapi",

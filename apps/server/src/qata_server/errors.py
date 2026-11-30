@@ -15,6 +15,7 @@ class Code(StrEnum):
     # 道具の結果で返すもの。契約（contracts/qata-server/mcp.md）にあるもの
     AGENT_UNREACHABLE = "agent_unreachable"
     SCREENSHOT_FAILED = "screenshot_failed"
+    INPUT_FAILED = "input_failed"
     INTERNAL_ERROR = "internal_error"
     # 担当が仮に足したもの（docs/adr/0002-error-codes.md）
     AGENT_TIMEOUT = "agent_timeout"

@@ -8,12 +8,14 @@ from __future__ import annotations
 import argparse
 import os
 import re
+import sys
 
 import uvicorn
 
 from . import log
 from .agent import DEFAULT_AGENT_URL, AgentClient, normalize_agent_url
 from .app import create_app
+from .operations.key_names import KEY_NAME_SCHEMA_NAME, KeyNamesError, key_names
 
 # 同じ端末からだけ受ける。ほかの端末から呼べる形は、認証と一緒に別の要件にする。
 HOST = "127.0.0.1"
@@ -75,6 +77,16 @@ def parse_args(
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
+    try:
+        # 契約のキーの名前の一覧を、待ち受ける前に読む（docs/design/press-key.md の
+        # KEY-CAUSE-05）。読めなければ止まる
+        key_names()
+    except KeyNamesError as exc:
+        print(
+            f"qata-server: キーの名前の一覧（{KEY_NAME_SCHEMA_NAME}）を読めない：{exc}",
+            file=sys.stderr,
+        )
+        sys.exit(2)
     log.setup()
     # ログは log.setup() の形で出す。uvicorn の既定の形に付け直させない（LOG-FORM-08）
     uvicorn.run(
