@@ -215,7 +215,7 @@ async def test_wrong_method_elsewhere_is_method_not_allowed(problem_validator: A
     app = create_app(AgentClient(transport=fake_agent(agent_handler)))
 
     @app.get("/only-get")
-    async def only_get() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]
+    async def only_get() -> dict[str, str]:  # pyright: ignore[reportUnusedFunction]  デコレーターでパスに登録するだけで、名前では呼ばない
         return {}
 
     transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 1234))

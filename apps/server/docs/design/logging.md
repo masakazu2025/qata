@@ -13,12 +13,13 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 | 番号 | どんなとき | 出すもの |
 | --- | --- | --- |
 | LOG-FORM-01 | どれでも | 一件を一行で：`<時刻> <レベル> qata-server <ロガーの名前> <文>`。ロガーの名前は `qata_server.<モジュール>` |
-| LOG-FORM-02 | 文脈がある（口で `log.context()` に入れた） | 文のあとに、空白で区切って `key=value` を並べる。順は `operation`・`procedure`・`step`・`run`・`code` に決め、入れていない名前は出さない |
+| LOG-FORM-02 | 文脈がある（口で `log.add_context()` に入れた） | 文のあとに、空白で区切って `key=value` を並べる。順は `operation`・`procedure`・`step`・`run`・`code` に決め、入れていない名前は出さない |
 | LOG-FORM-03 | 文脈がない | 文で終わる（後ろに空白も付けない） |
 | LOG-FORM-04 | 文や例外のスタックに改行がある | 改行を `\n`（`\r` は `\r`）の二文字にして、一行にする |
-| LOG-FORM-05 | `log.context()` の with を抜けた | 文脈を入る前に戻す。入れ子にしたときは、内側の値が勝ち、抜けると外側の値に戻る |
-| LOG-FORM-06 | `log.context()` に、上の五つにない名前を渡した | `ValueError`（作る側の誤り。ログは出さない） |
+| LOG-FORM-05 | `log.add_context()` の with を抜けた | 文脈を入る前に戻す。入れ子にしたときは、内側の値が勝ち、抜けると外側の値に戻る |
+| LOG-FORM-06 | `log.add_context()` に、上の五つにない名前を渡した | `ValueError`（作る側の誤り。ログは出さない） |
 | LOG-FORM-07 | `log.setup()` を何度も呼んだ（テストで `main` を何度も呼ぶなど） | 出す口は一つだけにし、同じ行を二度出さない |
+| LOG-FORM-08 | qata-server の外のロガー（uvicorn の `uvicorn`・`uvicorn.error`・`uvicorn.access`、MCP の SDK の `mcp.*`）が出す | 同じ一行の形（LOG-FORM-01〜04）で出す。uvicorn は `info` から（起動・待ち受け・アクセス・ツールの外で起きた例外）、MCP の SDK は呼び出しごとの決まった文が `info` なので `warning` から。uvicorn には `log_config=None` を渡し、uvicorn の既定の形に付け直させない |
 
 ## 出来事とレベル
 

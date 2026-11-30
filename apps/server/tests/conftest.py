@@ -15,6 +15,7 @@ from typing import Any
 import httpx
 import pytest
 import uvicorn
+from fastapi import FastAPI
 from jsonschema import Draft202012Validator
 from jsonschema.protocols import Validator
 
@@ -88,12 +89,13 @@ def anyio_backend() -> str:
 @pytest.fixture(autouse=True)
 def keep_logger() -> Iterator[None]:
     """main() が log.setup() を呼んでも、ほかのテストに残さない。"""
-    logger = logging.getLogger("qata_server")
-    handlers, level, propagate = logger.handlers[:], logger.level, logger.propagate
+    loggers = [logging.getLogger(name) for name in log.LOGGERS]
+    saved = [(lg.handlers[:], lg.level, lg.propagate) for lg in loggers]
     yield
-    logger.handlers[:] = handlers
-    logger.setLevel(level)
-    logger.propagate = propagate
+    for logger, (handlers, level, propagate) in zip(loggers, saved, strict=True):
+        logger.handlers[:] = handlers
+        logger.setLevel(level)
+        logger.propagate = propagate
 
 
 @pytest.fixture
@@ -127,10 +129,10 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def serve(app: object) -> Iterator[str]:
+def serve(app: FastAPI) -> Iterator[str]:
     port = free_port()
     server = uvicorn.Server(
-        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")  # type: ignore[arg-type]
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
     )
     thread = threading.Thread(target=server.run, daemon=True)
     thread.start()

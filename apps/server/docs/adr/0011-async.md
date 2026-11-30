@@ -12,7 +12,7 @@
 * MCP のツール・HTTP の口・中身（`agent/`）は `async def` で書き、uvicorn の一つのイベントループで回す
 * qata-agent は `httpx.AsyncClient` で呼ぶ。httpx の待つ時間は一回の読み書きごとなので、一回の呼び出し全体の上限は `anyio.fail_after` で置く（[0003](0003-agent-timeout.md)）
 * 待つ処理は anyio の関数で書く（`anyio.fail_after`・`anyio.sleep` など）。イベントループを止める同期の処理（`time.sleep`、同期の HTTP、重いファイルの読み書き）は、`async def` の中に置かない。どうしても要るときは `anyio.to_thread.run_sync` で別のスレッドに出す。ruff の `ASYNC` の規則で確かめる
-* 起動の設定（`__main__.parse_args`）と、値の確かめ（`agent/url.normalize_agent_url`）・応答の見分け（`agent/response.screenshot_of`）のような I/O のない関数は、`def` のままにする
+* 起動の設定（`__main__.parse_args`）と、値の確かめ（`agent/url.normalize_agent_url`）・応答の見分け（`agent/response.extract_screenshot`）のような I/O のない関数は、`def` のままにする
 * テストは pytest の anyio のマーカー（`pytestmark = pytest.mark.anyio`、`anyio_backend` は `asyncio`）で回す
 
 ## 理由

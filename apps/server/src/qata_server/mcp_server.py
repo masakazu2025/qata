@@ -24,7 +24,7 @@ from mcp.types import (
 )
 
 from . import __version__, log
-from .errors import Code, QataError, code_of
+from .errors import Code, QataError, to_code
 
 logger = logging.getLogger(__name__)
 
@@ -46,8 +46,8 @@ class ScreenshotSource(Protocol):
 
 def error_result(exc: Exception) -> CallToolResult:
     """例外を、errors.py の表で code と説明にし、道具のエラーの結果にする。"""
-    code, message = code_of(exc)
-    with log.context(code=code):
+    code, message = to_code(exc)
+    with log.add_context(code=code):
         if isinstance(exc, QataError):
             logger.info("ツールがエラーを返した")
         else:
@@ -88,7 +88,7 @@ def create_mcp_server(source: ScreenshotSource) -> Server[Any]:
         if params.name != TAKE_SCREENSHOT:
             # 名前は呼ぶ側の値なので、ログの文脈に入れない
             raise MCPError(code=INVALID_PARAMS, message=f"Unknown tool: {params.name}")
-        with log.context(operation=params.name):
+        with log.add_context(operation=params.name):
             logger.info("ツールが呼ばれた")
             return await take_screenshot(source, params.arguments)
 

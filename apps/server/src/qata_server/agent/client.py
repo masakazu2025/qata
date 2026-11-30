@@ -11,7 +11,13 @@ import anyio
 import httpx
 
 from ..errors import Code, QataError
-from .response import MAX_PNG_BYTES, Reply, TooLargeError, read_reply, screenshot_of
+from .response import (
+    MAX_PNG_BYTES,
+    Reply,
+    TooLargeError,
+    extract_screenshot,
+    read_reply,
+)
 from .url import DEFAULT_AGENT_URL, normalize_agent_url
 
 logger = logging.getLogger(__name__)
@@ -59,7 +65,7 @@ class AgentClient:
             ) from exc
         except (httpx.HTTPError, httpx.InvalidURL, TimeoutError) as exc:
             raise self._transport_failure(exc) from exc
-        return screenshot_of(reply, self.place)
+        return extract_screenshot(reply, self.place)
 
     async def _get(self, url: str) -> Reply:
         async with (

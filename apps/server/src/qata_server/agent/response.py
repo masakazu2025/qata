@@ -82,7 +82,7 @@ async def read_reply(response: httpx.Response, max_png_bytes: int) -> Reply:
     return Reply(status, headers, body)
 
 
-def screenshot_of(reply: Reply, place: str) -> bytes:
+def extract_screenshot(reply: Reply, place: str) -> bytes:
     """読んだ応答から PNG を取り出す。取り出せなければ QataError。"""
     if reply.is_compressed:
         # 相手の値なので、長さを決めて書く

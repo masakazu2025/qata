@@ -35,7 +35,7 @@ class QataError(Exception):
         self.message = message
 
 
-def code_of(exc: Exception) -> tuple[Code, str]:
+def to_code(exc: Exception) -> tuple[Code, str]:
     """例外を、契約の code と説明に変える。
 
     予期しない例外は internal_error にし、中の様子が漏れないよう説明を付けない

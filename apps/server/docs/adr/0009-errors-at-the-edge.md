@@ -10,10 +10,10 @@
 ## 決めたこと
 
 * 基底の例外は `errors.py` の `QataError` 一つにし、`code`（`Code`）と、人が読める説明（`message`）を持たせる。中身（今は `agent/`）は、失敗をこれで投げる。中身は MCP の結果の形も HTTP の状態も知らない
-* `errors.py` に置くもの：`Code`（契約の code の一覧。ツールの結果のものと、HTTP の口のアプリ共通のもの）、`code_of`（例外 → code と説明。`QataError` でない例外は `internal_error` で、説明を付けない）、`ROUTING_PROBLEMS`（FastAPI の 404・405 → code と title）、`CLIENT_NOT_ALLOWED`（相手の確かめで断るときの状態・code・title）
+* `errors.py` に置くもの：`Code`（契約の code の一覧。ツールの結果のものと、HTTP の口のアプリ共通のもの）、`to_code`（例外 → code と説明。`QataError` でない例外は `internal_error` で、説明を付けない）、`ROUTING_PROBLEMS`（FastAPI の 404・405 → code と title）、`CLIENT_NOT_ALLOWED`（相手の確かめで断るときの状態・code・title）
 * `errors.py` は I/O も口の形も import しない（import-linter で確かめる）
 * 口は、`errors.py` の表で code を決め、形だけを作る
-  * MCP のツール：`mcp_server.error_result` が `code_of` を呼び、一行目に code、二行目から説明の `isError` の結果にする。引数の誤りも `QataError(invalid_arguments)` を投げて同じ道を通す
+  * MCP のツール：`mcp_server.error_result` が `to_code` を呼び、一行目に code、二行目から説明の `isError` の結果にする。引数の誤りも `QataError(invalid_arguments)` を投げて同じ道を通す
   * HTTP の口：`app.common_http_problem` が `ROUTING_PROBLEMS` で、`loopback.LoopbackOnly` が `CLIENT_NOT_ALLOWED` で Problem を作る
 * ないツールの名前は、ツールの結果ではなく MCP のプロトコルのエラー（SDK の `MCPError`）のままにする（[0002](0002-error-codes.md)）
 * qata-agent の Problem を読んで `QataError` にするのは `agent/response.py`。これは相手の契約を読むところで、qata-server の code に変える表ではない（`screenshot_failed` だけをそのまま通し、ほかは `agent_error`）
@@ -26,5 +26,5 @@
 
 ## 影響
 
-* REST のインターフェース（ステップ 9）を足すときは、`code_of` を呼んで Problem を作る処理を `rest/` に置き、表は `errors.py` のまま使う
+* REST のインターフェース（ステップ 9）を足すときは、`to_code` を呼んで Problem を作る処理を `rest/` に置き、表は `errors.py` のまま使う
 * 契約に code が足されたら、`Code` に足す（`tests/test_contract.py` が、契約の code がすべて `Code` にあることを確かめる）

@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
 
 import httpx
 import pytest
@@ -94,7 +95,7 @@ async def test_asks_for_uncompressed_response():
 class Untouchable(httpx.AsyncByteStream):
     """読まれたら落ちる本文。"""
 
-    async def __aiter__(self):  # type: ignore[override]
+    async def __aiter__(self) -> AsyncIterator[bytes]:
         raise AssertionError("本文を読んだ")
         yield b""
 

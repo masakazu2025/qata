@@ -76,7 +76,13 @@ def parse_args(
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     log.setup()
-    uvicorn.run(create_app(AgentClient(args.agent_url)), host=HOST, port=args.port)
+    # ログは log.setup() の形で出す。uvicorn の既定の形に付け直させない（LOG-FORM-08）
+    uvicorn.run(
+        create_app(AgentClient(args.agent_url)),
+        host=HOST,
+        port=args.port,
+        log_config=None,
+    )
 
 
 if __name__ == "__main__":

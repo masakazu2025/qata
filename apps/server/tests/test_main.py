@@ -274,7 +274,8 @@ def test_listens_on_loopback_only(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(entry.uvicorn, "run", fake_run)
     monkeypatch.delenv("QATA_AGENT_URL", raising=False)
     entry.main(["--port", "8123"])
-    assert seen == {"host": "127.0.0.1", "port": 8123}
+    # log_config=None は、ログを log.py の形のままにするため（LOG-FORM-08）
+    assert seen == {"host": "127.0.0.1", "port": 8123, "log_config": None}
 
 
 def test_starts_without_agent(monkeypatch: pytest.MonkeyPatch):
