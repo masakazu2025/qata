@@ -17,3 +17,8 @@
 | agent の README の契約へのリンクを、パッケージとして配っても切れない形にする（今は `../../contracts/` の相対パス） | #16 のレビュー AI の指摘 |
 | `apps/agent` だけを取り出してテストを回したとき、契約が見つからないことが分かるエラーで落とす | #16 のレビュー AI の指摘 |
 | 同時に呼ぶ数の上限。qata-agent の撮る処理は、呼ばれるたびに新しいスレッドで撮るので、今は同時に呼ばれたときのスレッドの数に上限がない（qata-server の `take_screenshot` も数を絞らない） | #38 のレビュアーの「振り返りに回す」 |
+| 修飾キー（Shift・Ctrl・Alt・Windows キー）と組み合わせて押す（Ctrl+C など） | [0004](0004-key-press/README.md) の対象外 |
+| 文字列をまとめて入力する | [0004](0004-key-press/README.md) の対象外 |
+| キーを押し続ける・押す時間を決める | [0004](0004-key-press/README.md) の対象外 |
+| 押せるキーの一覧に足す（記号のキー：`Minus`・`Equal`・`Comma`・`Period`・`Slash`・`Semicolon`・`Quote`・`Backquote`・`Backslash`・`BracketLeft`・`BracketRight`・`IntlRo`・`IntlYen`、`ContextMenu`、CapsLock・NumLock などの切り替えのキー、IME のキー、PrintScreen など） | [0004](0004-key-press/README.md) の対象外 |
+| ideas/0001-legacy-app-testing/steps.md の残りの「道具」を「ツール」に、新しい軸の「口：」を「インターフェース：」に直す。アイディアの README の「今の qata との関係」の表の「道具」も | #59 のレビューの「軽い」の 5 |
