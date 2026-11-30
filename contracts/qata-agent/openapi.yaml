@@ -31,3 +31,56 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../schemas/problem.schema.json"
+  /key-press:
+    post:
+      operationId: pressKey
+      summary: キーを一つ押す
+      description: >-
+        名前で指したキーを一つ押して、すぐ離す。キーは、そのときキーボードのフォーカスがあるところに届く。
+        画面がロックされているときなど、押した入力が狙ったウィンドウに届かないときは、押さずにエラーにする。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key]
+              additionalProperties: false
+              properties:
+                key:
+                  $ref: "../schemas/key-name.schema.json"
+      responses:
+        "200":
+          description: 押した
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key]
+                additionalProperties: false
+                properties:
+                  key:
+                    $ref: "../schemas/key-name.schema.json"
+        "400":
+          description: >-
+            code が invalid_request。本文が JSON でない・オブジェクトでない、key がない・文字でない・一覧にない、
+            ほかの欄がある。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "503":
+          description: >-
+            code が input_failed。画面がロックされている、UAC の確認の画面が出ている、ログオフしている、
+            このセッションが画面に出ていない、Windows が入力を受け付けなかった、押す処理が待つ時間の上限までに
+            終わらない。どれかは detail で分かる。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        default:
+          description: そのほかのエラー（アプリ共通の code）
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
