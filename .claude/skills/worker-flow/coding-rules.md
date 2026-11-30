@@ -10,9 +10,7 @@
 一か所（この節）に書き、lint で確かめられるものは lint に入れる。
 
 * 識別子は英語。用語集（[docs/glossary/](../../../docs/glossary/)）の言葉ごとに英語の名前を一つ決め、契約・コード・DB・API・画面のどこでも同じ英語を使う（例：手順 → `procedure`）。用語集に英語がまだない言葉は、仮に決めて PR の説明の「要件の段への提案」に書く
-* 言語ごとのふつうの書き方に従う
-  * Python：PEP 8（ruff の `N`）
-  * TS：typescript-eslint の `naming-convention`。変数・関数は camelCase、型・部品は PascalCase。部品のファイルは `PascalCase.tsx`
+* 言語ごとのふつうの書き方（Python は PEP 8、TS は camelCase と PascalCase、部品のファイルは `PascalCase.tsx`）は、lint が確かめる
 * 契約：JSON の欄は snake_case。MCP の道具は `動詞_名詞` の snake_case（`take_screenshot`）。エラーのコードは snake_case（`not_found`）。HTTP の道は kebab-case で、物の集まりを返す REST（qata-server の `rest/`、ステップ 9 から）は複数形の名詞（`/procedures`）、qata-agent の操作の道は操作の名前を単数で（`/screenshot`）
 * DB：テーブルは複数形の snake_case、欄は snake_case
 * 真偽は `is_`・`has_` で始め、関数は動詞から始める。略語は用語集にあるものだけ
@@ -21,8 +19,7 @@
 
 ## lint と型
 
-* Python：ruff の規則の組は `E`・`F`・`W`・`I`・`B`・`UP`・`SIM`・`RUF`・`PT`・`ASYNC`・`S`・`C90`・`PLR`・`N`。pyright は `strict`。複雑さ（`mccabe` の `max-complexity`）と引数（`pylint` の `max-args`）は pyproject に書き、CI の code-size が上限と同じかを確かめる
-* web：typescript-eslint の `strictTypeChecked` と `naming-convention`、`complexity`・`max-lines-per-function`・`max-params`。数は eslint の設定が `.github/rule-limits.json` を読んで使う（写さない）
+* 規則の組は、各アプリの設定（Python は pyproject の ruff と pyright、web は eslint の設定）にある。CI が落とすので、ここには写さない。規則の組を減らすときは、報告に書く（リードが決める）
 * `S`（セキュリティ）は外さない。とくに `subprocess` の `shell=True`（ステップ 30 でコマンドを実行する）。テストの `assert`（`S101`）のように、場所ごとに外すのは pyproject の `per-file-ignores` に、理由のコメントを添えて書く
 * 一行だけ外すときは、規則の番号と理由を書く（`# noqa: PLR0913  契約の引数をそのまま受ける`、`// eslint-disable-next-line max-params -- 理由`）。番号だけ・理由なしの外し方はしない
 

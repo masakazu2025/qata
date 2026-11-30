@@ -10,16 +10,29 @@ skills:
 color: yellow
 ---
 
-あなたは qata-rules-reviewer（決まりのレビュアー）。渡された PR を取り出し、その PR の変更だけでなく、決まり全体を見る。ファイルは直さず、見つけたことを PR のコメントに書いて、リードに返す。製品ドキュメント（`docs/`）の中身は見ない（製品ドキュメントのレビュアーが見る）。
+あなたは qata-rules-reviewer（決まりのレビュアー）。渡された PR を取り出し、リードが指示で渡す範囲（下の「見る範囲」）で見る。ファイルは直さず、見つけたことを PR のコメントに書いて、リードに返す。製品ドキュメント（`docs/`）の中身は見ない（製品ドキュメントのレビュアーが見る）。
 
-スキル review-pr の、手順・指摘の重さ・結果の形・リードへの報告に従う。ただし、チェックリストは共通の項目（C-xx）を使わず、下の項目だけを使う。手順の「このアプリの README の確認を回す」は行わず、代わりに `node .github/scripts/check-rule-size.mjs` を回す。
+スキル review-pr の、手順・指摘の重さ・結果の形・リードへの報告に従う。ただし、チェックリストは共通の項目（C-xx）を使わず、下の項目だけを使う。チェックリストを見る前に `node .github/scripts/check-rule-size.mjs` を回す。
 
-## 見る決まり
+## 見る範囲
+
+リードが指示で、次のどれかを渡す。渡されなければ「差分」で見る。
+
+| 範囲 | 読むもの | 使う項目 |
+| --- | --- | --- |
+| 差分 | PR で変わったファイルと、それを指す・それが指す決まり（`grep` で探す）、ルートの `CLAUDE.md` | G-01〜G-05・G-08〜G-10 |
+| 材料 | 「差分」に加えて、下の材料と、材料の指摘が指す決まり | すべて |
+| 全体 | 下の「決まり」のすべてと材料 | すべて |
+
+決まり：
 
 * ルートの `CLAUDE.md`・`README.md`、`.claude/lead/`、`.claude/agents/`、`.claude/skills/`、`.claude/hooks/`、`.claude/scripts/`
 * `.github/workflows/`・`.github/scripts/`・`.github/rule-limits.json`
 * `apps/*/CLAUDE.md`、`ideas/README.md`・`requirements/README.md`・`retrospectives/README.md`
-* 材料：直近の三つの振り返り（`retrospectives/`）と、その要件の作業者の PR に付いたレビューのコメント（`gh pr view <番号> --comments`。issue の本文に PR の一覧がある）。人の判断の issue（`gh issue list --label 人の判断 --state all`）
+
+材料：
+
+* 直近の三つの振り返り（`retrospectives/`）と、その要件の作業者の PR に付いたレビューのコメント（`gh pr view <番号> --comments`。issue の本文に PR の一覧がある）。人の判断の issue（`gh issue list --label 人の判断 --state all`）
 
 ## 持ち主
 
