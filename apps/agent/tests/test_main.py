@@ -8,10 +8,13 @@ import os
 import socket
 import subprocess
 import sys
+from pathlib import Path
 
 import pytest
 
 from qata_agent import __main__ as cli
+
+from .conftest import no_logging_config
 
 
 def test_default_port():
@@ -20,13 +23,13 @@ def test_default_port():
 
 
 @pytest.mark.parametrize("value", ["1", "8123", "65535"])
-def test_port_can_be_changed(value):
+def test_port_can_be_changed(value: str):
     """BOOT-RANGE-01：1〜65535 は受け付ける（境界の 1 と 65535 も）。"""
     assert cli.parse_args(["--port", value]).port == int(value)
 
 
 @pytest.mark.parametrize("value", ["0", "65536", "-1", "abc", "8000.5", ""])
-def test_invalid_port(capsys, value):
+def test_invalid_port(capsys: pytest.CaptureFixture[str], value: str):
     """BOOT-CAUSE-01・BOOT-RANGE-01：範囲の外や整数でないポートは、終了コード 2。"""
     with pytest.raises(SystemExit) as info:
         cli.parse_args(["--port", value])
@@ -34,7 +37,7 @@ def test_invalid_port(capsys, value):
     assert "--port" in capsys.readouterr().err
 
 
-def test_out_of_range_port_message(capsys):
+def test_out_of_range_port_message(capsys: pytest.CaptureFixture[str]):
     """BOOT-CAUSE-01：範囲の外なら、受け付ける範囲を伝える。"""
     with pytest.raises(SystemExit):
         cli.parse_args(["--port", "0"])
@@ -44,7 +47,9 @@ def test_out_of_range_port_message(capsys):
 @pytest.mark.parametrize(
     "argv", [["--host", "0.0.0.0"], ["--port", "8000", "--host", "0.0.0.0"], ["x"]]
 )
-def test_unknown_arguments_are_refused(capsys, argv):
+def test_unknown_arguments_are_refused(
+    capsys: pytest.CaptureFixture[str], argv: list[str]
+):
     """BOOT-CAUSE-02・BOOT-RANGE-02：知らない引数（--host など）は終了コード 2。"""
     with pytest.raises(SystemExit) as info:
         cli.parse_args(argv)
@@ -58,17 +63,22 @@ def free_port() -> int:
         return s.getsockname()[1]
 
 
-def test_listens_only_on_loopback(monkeypatch, caplog):
-    """BOOT-RANGE-02：待ち受けるのは 127.0.0.1 だけ。待ち受ける場所をログに出す。"""
+def test_listens_only_on_loopback(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+    """BOOT-RANGE-02・LOG-LEVEL-04：127.0.0.1 だけで待ち受け、場所を info で出す。"""
     # uvicorn のログの設定は root に伝えないので、設定を入れさせずに受け手を直接付ける
-    monkeypatch.setattr(cli.uvicorn.Config, "configure_logging", lambda self: None)
+    monkeypatch.setattr(cli.uvicorn.Config, "configure_logging", no_logging_config)
     error_logger = logging.getLogger("uvicorn.error")
     monkeypatch.setattr(error_logger, "handlers", [caplog.handler])
-    monkeypatch.setattr(error_logger, "level", logging.INFO)
+    # setLevel で入れる（ロガーが覚えている、段ごとに出すかどうかも消すため）
+    caplog.set_level(logging.INFO, logger="uvicorn.error")
     monkeypatch.setattr(error_logger, "disabled", False)
-    seen = {}
+    seen: dict[str, object] = {}
 
-    def run(server, sockets=None):
+    def run(
+        server: cli.uvicorn.Server, sockets: list[socket.socket] | None = None
+    ) -> None:
         seen["host"] = server.config.host
         seen["port"] = server.config.port
         seen["sockets"] = [s.getsockname() for s in sockets or []]
@@ -77,13 +87,16 @@ def test_listens_only_on_loopback(monkeypatch, caplog):
     port = free_port()
     cli.main(["--port", str(port)])
     assert seen == {"host": "127.0.0.1", "port": port, "sockets": [("127.0.0.1", port)]}
-    messages = [r.getMessage() for r in caplog.records]
-    assert f"http://127.0.0.1:{port} で待ち受ける（止めるときは Ctrl+C）" in messages
+    messages = [(r.levelname, r.getMessage()) for r in caplog.records]
+    assert (
+        "INFO",
+        f"http://127.0.0.1:{port} で待ち受ける（止めるときは Ctrl+C）",
+    ) in messages
 
 
-def run_agent(port: int, cwd) -> subprocess.CompletedProcess[bytes]:
+def run_agent(port: int, cwd: Path) -> subprocess.CompletedProcess[bytes]:
     env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
-    return subprocess.run(
+    return subprocess.run(  # noqa: S603  自分のモジュールを、決まった引数で起動する
         [sys.executable, "-m", "qata_agent", "--port", str(port)],
         capture_output=True,
         timeout=60,
@@ -92,7 +105,7 @@ def run_agent(port: int, cwd) -> subprocess.CompletedProcess[bytes]:
     )
 
 
-def test_port_in_use_stops(tmp_path):
+def test_port_in_use_stops(tmp_path: Path):
     """BOOT-CAUSE-03：ポートをほかが使っていたら、日本語の文を出して終了コード 1。"""
     with socket.socket() as taken:
         taken.bind(("127.0.0.1", 0))
@@ -116,10 +129,10 @@ def test_port_in_use_stops(tmp_path):
         pytest.param(OSError(errno.EADDRNOTAVAIL, "使えないアドレス"), id="not-avail"),
     ],
 )
-def test_other_bind_error_stops(monkeypatch, error):
+def test_other_bind_error_stops(monkeypatch: pytest.MonkeyPatch, error: OSError):
     """BOOT-CAUSE-04：ほかの理由で待ち受けられないときも、日本語の文で終了コード 1。"""
 
-    def bind(self, address):
+    def bind(self: socket.socket, address: object) -> None:
         raise error
 
     monkeypatch.setattr(cli.socket.socket, "bind", bind)
@@ -127,16 +140,17 @@ def test_other_bind_error_stops(monkeypatch, error):
         cli.listen(8123)
     message = str(info.value.code)
     assert message.startswith("ポート 8123 で待ち受けられない（")
+    assert error.strerror
     assert error.strerror in message
     assert message.endswith("--port でほかのポートを選ぶ")
 
 
-def test_addr_in_use_errno_is_recognized(monkeypatch):
+def test_addr_in_use_errno_is_recognized(monkeypatch: pytest.MonkeyPatch):
     """BOOT-CAUSE-03：EADDRINUSE（Windows の 10048 も）は、使われているときの文。"""
     codes = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)}
     for code in codes:
 
-        def bind(self, address, code=code):
+        def bind(self: socket.socket, address: object, code: int = code) -> None:
             raise OSError(code, "in use")
 
         monkeypatch.setattr(cli.socket.socket, "bind", bind)
@@ -166,16 +180,23 @@ def access_record(path: str) -> logging.LogRecord:
         ("/nothing?a=1&b=s3cret", "/nothing"),
     ],
 )
-def test_access_log_hides_query(path, shown):
+def test_access_log_hides_query(path: str, shown: str):
     """ERR-SECRET-01：アクセスのログの行から、? から後ろを外す。"""
     record = access_record(path)
     assert cli.HideQuery().filter(record) is True
     assert record.getMessage() == f'127.0.0.1:50000 - "GET {shown} HTTP/1.1" 200'
 
 
-def test_access_log_filter_is_installed(monkeypatch):
+def test_access_log_filter_is_installed(monkeypatch: pytest.MonkeyPatch):
     """ERR-SECRET-01：起動すると、uvicorn のアクセスのログに一度だけ掛かる。"""
-    monkeypatch.setattr(cli.uvicorn.Server, "run", lambda server, sockets=None: None)
+
+    def run(
+        server: cli.uvicorn.Server, sockets: list[socket.socket] | None = None
+    ) -> None:
+        return None
+
+    monkeypatch.setattr(cli.uvicorn.Server, "run", run)
+    monkeypatch.setattr(cli.uvicorn.Config, "configure_logging", no_logging_config)
     cli.main(["--port", str(free_port())])
     cli.main(["--port", str(free_port())])
     access = logging.getLogger("uvicorn.access")

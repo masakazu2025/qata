@@ -11,6 +11,8 @@ docs/design/screenshot.md の SHOT-WAIT と SHOT-RANGE-02。
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import contextvars
 import logging
 import threading
 from collections.abc import Callable
@@ -31,6 +33,35 @@ class _Job:
         self.error: BaseException | None = None
         self.finished = False
         self.abandoned = False
+
+    def outcome(self) -> bytes:
+        """終わった撮る処理の結果を返す。例外で終わっていたら、それを投げ直す。"""
+        if self.error is not None:
+            raise self.error
+        if self.result is None:  # 撮る処理は bytes を返すので、ここには来ない
+            raise RuntimeError("撮る処理が結果を返さなかった")
+        return self.result
+
+
+def _notifier(
+    loop: asyncio.AbstractEventLoop, done: asyncio.Event
+) -> Callable[[], None]:
+    """撮る処理のスレッドから、待つ側の loop に終わりを知らせる関数を作る。"""
+
+    def notify() -> None:
+        # 待つ側の loop がもう閉じているときは、知らせる相手がいない
+        with contextlib.suppress(RuntimeError):
+            loop.call_soon_threadsafe(done.set)
+
+    return notify
+
+
+def _late_outcome(error: BaseException | None) -> str:
+    # 例外の型と文だけを添える。要求の中身は撮る処理に渡らないので、
+    # 秘密は入らない（ERR-SECRET-02）
+    if error is None:
+        return "画像が撮れた"
+    return f"例外で終わった: {type(error).__name__}: {error}"
 
 
 class CaptureRunner:
@@ -55,61 +86,57 @@ class CaptureRunner:
             return self._abandoned
 
     async def run(self) -> bytes:
+        self._refuse_while_abandoned()
+        done = asyncio.Event()
+        job = _Job()
+        notify = _notifier(asyncio.get_running_loop(), done)
+        # 呼んだ口のログの文脈を、撮る処理のスレッドにも引き継ぐ（LOG-CTX-02）
+        context = contextvars.copy_context()
+        threading.Thread(
+            target=context.run,
+            args=(self._work, job, notify),
+            name="qata-capture",
+            daemon=True,
+        ).start()
+        try:
+            await asyncio.wait_for(done.wait(), self._timeout)
+        except TimeoutError:
+            self._abandon_unless_finished(job)
+            # 上限を過ぎたちょうどそのときに終わっていたら、その結果を返す
+        return job.outcome()
+
+    def _refuse_while_abandoned(self) -> None:
         with self._lock:
             if self._abandoned:  # SHOT-WAIT-02
                 raise ScreenshotError(
                     f"{PREFIX}前に撮り始めた処理が、{self._timeout:g} 秒を過ぎても"
                     "まだ終わっていない"
                 )
-        loop = asyncio.get_running_loop()
-        done = asyncio.Event()
-        job = _Job()
 
-        def notify() -> None:
-            try:
-                loop.call_soon_threadsafe(done.set)
-            except RuntimeError:  # 待つ側の loop がもう閉じている
-                pass
+    def _abandon_unless_finished(self, job: _Job) -> None:
+        with self._lock:
+            if not job.finished:  # SHOT-WAIT-05・06
+                job.abandoned = True
+                self._abandoned += 1
+                raise ScreenshotError(
+                    f"{PREFIX}撮る処理が {self._timeout:g} 秒のうちに終わらなかった"
+                ) from None
 
-        def work() -> None:
-            try:
-                job.result = self._capture()
-            except BaseException as e:  # 待つ側で投げ直す
-                job.error = e
-            finally:
-                with self._lock:
-                    job.finished = True
-                    if job.abandoned:  # SHOT-WAIT-08
-                        self._abandoned -= 1
-                        # 例外の型と文だけを添える。要求の中身は撮る処理に渡らないので、
-                        # 秘密は入らない（ERR-SECRET-02）
-                        error = job.error
-                        outcome = (
-                            "画像が撮れた"
-                            if error is None
-                            else f"例外で終わった: {type(error).__name__}: {error}"
-                        )
-                        logger.warning(
-                            "上限を過ぎた撮る処理が終わった（%s。結果は捨てた）。"
-                            "残っている撮る処理は %d",
-                            outcome,
-                            self._abandoned,
-                        )
-                notify()
-
-        threading.Thread(target=work, name="qata-capture", daemon=True).start()
+    def _work(self, job: _Job, notify: Callable[[], None]) -> None:
+        """撮る処理のスレッドで回す。"""
         try:
-            await asyncio.wait_for(done.wait(), self._timeout)
-        except TimeoutError:
+            job.result = self._capture()
+        except BaseException as e:  # 待つ側で投げ直す
+            job.error = e
+        finally:
             with self._lock:
-                if not job.finished:  # SHOT-WAIT-05・06
-                    job.abandoned = True
-                    self._abandoned += 1
-                    raise ScreenshotError(
-                        f"{PREFIX}撮る処理が {self._timeout:g} 秒のうちに終わらなかった"
-                    ) from None
-            # 上限を過ぎたちょうどそのときに終わっていたら、その結果を返す
-        if job.error is not None:
-            raise job.error
-        assert job.result is not None
-        return job.result
+                job.finished = True
+                if job.abandoned:  # SHOT-WAIT-08
+                    self._abandoned -= 1
+                    logger.warning(
+                        "上限を過ぎた撮る処理が終わった（%s。結果は捨てた）。"
+                        "残っている撮る処理は %d",
+                        _late_outcome(job.error),
+                        self._abandoned,
+                    )
+            notify()

@@ -12,11 +12,13 @@ import socket
 
 import uvicorn
 
+from . import log
 from .app import create_app
 
 # 同じ端末からだけ受ける。ほかの端末から呼べる形は、認証と一緒に別の要件にする。
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8000
+MAX_PORT = 65535
 
 # ポートが使われているときの errno。Windows では WSAEADDRINUSE（10048）になる
 _ADDR_IN_USE = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)}
@@ -24,7 +26,7 @@ _ADDR_IN_USE = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINU
 
 def port(value: str) -> int:
     n = int(value)
-    if not 1 <= n <= 65535:
+    if not 1 <= n <= MAX_PORT:
         raise argparse.ArgumentTypeError("ポートは 1〜65535")
     return n
 
@@ -65,13 +67,21 @@ def listen(port: int) -> socket.socket:
     return sock
 
 
+# uvicorn のアクセスのログの引数の形：'%s - "%s %s HTTP/%s" %d'
+# （相手・メソッド・パス・版・状態）
+_ACCESS_ARGS = 5
+
+
 class HideQuery(logging.Filter):
     """uvicorn のアクセスのログから、パスの ? から後ろを外す（ERR-SECRET-01）。"""
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
-        # uvicorn の形：'%s - "%s %s HTTP/%s" %d'（相手・メソッド・パス・版・状態）
-        if isinstance(args, tuple) and len(args) == 5 and isinstance(args[2], str):
+        if (
+            isinstance(args, tuple)
+            and len(args) == _ACCESS_ARGS
+            and isinstance(args[2], str)
+        ):
             path = args[2].split("?", 1)[0]
             record.args = (args[0], args[1], path, args[3], args[4])
         return True
@@ -81,7 +91,10 @@ def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     sock = listen(args.port)
     # uvicorn はログの設定を Config を作るときに入れるので、そのあとに足す
-    config = uvicorn.Config(create_app(), host=HOST, port=args.port)
+    # ログは log.py の形で出す（LOG-OUT-01）
+    config = uvicorn.Config(
+        create_app(), host=HOST, port=args.port, log_config=log.config()
+    )
     access = logging.getLogger("uvicorn.access")
     if not any(isinstance(f, HideQuery) for f in access.filters):
         access.addFilter(HideQuery())

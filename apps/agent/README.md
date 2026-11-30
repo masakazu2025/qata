@@ -46,6 +46,12 @@ uv run qata-agent --port 8123  # ポートを変える
 
 ### ログ
 
+ログは標準エラーに、一件を一行で出す。時刻・レベル・`qata-agent`・ロガーの名前・文のあとに、分かる文脈（`operation=screenshot`・`code=screenshot_failed` など）を並べる。形とレベルは [docs/design/logging.md](docs/design/logging.md) にある。
+
+```
+2026-11-30T09:00:00.123+09:00 WARNING qata-agent qata_agent.app 画面を撮れなかった: 画面がロックされている（…） operation=screenshot code=screenshot_failed
+```
+
 アクセスのログには、パスの `?` から後ろを出さない（[docs/design/errors.md の「秘密を出さない」](docs/design/errors.md)）。
 
 ### エラー
@@ -99,6 +105,17 @@ uv run pytest
 uv run ruff check
 uv run ruff format --check
 uv run pyright
+uv run lint-imports
+```
+
+`lint-imports` は import の向き（中身が口を import しない）を確かめる。決まりは `pyproject.toml` の `[tool.importlinter]` にある。Windows の API（ctypes・pywinauto）を import してよいファイルは、ruff の `TID251` で限っている。
+
+大きさの上限は、リポジトリの根で `python -I .github/scripts/check_code_size.py agent --strict` を回して確かめる。
+
+本物の画面が要るテスト（画面を撮る・ロックしていないデスクトップを調べる）には `real_screen` の印を付けている。画面がロックされているときや、デスクトップのないところで回すときは、印で外す。
+
+```
+uv run pytest -m "not real_screen"
 ```
 
 CI（GitHub Actions）は windows-latest で、同じものを回す。
