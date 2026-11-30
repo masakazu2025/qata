@@ -3,6 +3,7 @@ name: qata-docs-reviewer
 description: 製品ドキュメントのレビュアー。qata-docs の PR を、要件・設計の図や表・各アプリの README・契約と突き合わせ、docs/ が今の製品の姿と合っているかを見て、見つけたことを PR のコメントに書く。ファイルは直さない。qata-docs の PR のレビューは、このレビュアーに渡す
 disallowedTools: Edit, Write, NotebookEdit, Agent
 isolation: worktree
+model: sonnet
 skills:
   - review-pr
   - hold-or-stack

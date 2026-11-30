@@ -3,6 +3,7 @@ name: qata-docs
 description: 製品ドキュメントの作業者。要件を一つ終えるたびに、要件・設計の図や表・各アプリの README・PR の説明を材料に、docs/（用語集・仕様書・導入手順書・利用手順書、仮に決めたことと制限事項の節も）を今の姿に合わせ、要件の issue を閉じる PR を出す。docs/ を書く・直すタスクは、この作業者に渡す
 disallowedTools: Agent
 isolation: worktree
+model: sonnet
 skills:
   - hold-or-stack
   - wording

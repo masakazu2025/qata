@@ -3,6 +3,7 @@ name: qata-requirements
 description: 要件の作業者。人のアイディア（大きなゴールでも、「こんなことしたい」という軽い相談でも）を受けて、ステップの並びに分け、ステップ一つずつを作業者に渡せる要件に書いて PR を出す。ideas/ と requirements/ を書く・直すタスクは、この作業者に渡す
 disallowedTools: Agent
 isolation: worktree
+model: opus
 skills:
   - steps-format
   - hold-or-stack
