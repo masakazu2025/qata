@@ -7,6 +7,7 @@
 | 候補 | 出どころ | 入れた先 |
 | --- | --- | --- |
 | 画面がロックされているときや、ログオフしているときは、黒い画像を返さず、エラー（`screenshot_failed`）を返す | [0001 の質問2](0001-screenshot/delivery.md#まとめた質問) | [0002](0002-mcp-screenshot/README.md) |
+| ideas/0001-legacy-app-testing/steps.md の残りの「道具」を「ツール」に、新しい軸の「口：」を「インターフェース：」に直す。アイディアの README の「今の qata との関係」の表の「道具」も | #59 のレビューの「軽い」の 5 | [0005](0005-tap/README.md) の PR で直した |
 
 ## まだ入れる先を決めていない
 
@@ -21,4 +22,6 @@
 | 文字列をまとめて入力する | [0004](0004-key-press/README.md) の対象外 |
 | キーを押し続ける・押す時間を決める | [0004](0004-key-press/README.md) の対象外 |
 | 押せるキーの一覧に足す（記号のキー：`Minus`・`Equal`・`Comma`・`Period`・`Slash`・`Semicolon`・`Quote`・`Backquote`・`Backslash`・`BracketLeft`・`BracketRight`・`IntlRo`・`IntlYen`、`ContextMenu`、CapsLock・NumLock などの切り替えのキー、IME のキー、PrintScreen など） | [0004](0004-key-press/README.md) の対象外 |
-| ideas/0001-legacy-app-testing/steps.md の残りの「道具」を「ツール」に、新しい軸の「口：」を「インターフェース：」に直す。アイディアの README の「今の qata との関係」の表の「道具」も | #59 のレビューの「軽い」の 5 |
+| 長押し・ダブルタップ・ドラッグ・スワイプ・何本かの指で同時に触れる | [0005](0005-tap/README.md) の対象外 |
+| マウスの操作（クリック・右クリック・ホイール・カーソルを動かすだけ） | [0005](0005-tap/README.md) の対象外 |
+| `take_screenshot` の画像を縮めて見る呼ぶ側（Claude Code など）のために、縮めた画像の位置から元の画素の位置に直す（縮めた画像と倍率を返す、など） | [0005](0005-tap/README.md) の対象外 |
