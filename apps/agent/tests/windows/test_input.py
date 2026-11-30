@@ -177,6 +177,47 @@ def test_send_windows_reports_count_and_error(monkeypatch: pytest.MonkeyPatch):
     assert seen == [(2, ctypes.sizeof(win._Input))]
 
 
+def windows_calls(
+    monkeypatch: pytest.MonkeyPatch, *results: tuple[int, int] | Exception
+) -> list[list[Event]]:
+    """_send_windows を差し替え、順に results を返すか投げる。"""
+    calls: list[list[Event]] = []
+
+    def send(events: list[Event]) -> tuple[int, int]:
+        calls.append(list(events))
+        result = results[len(calls) - 1]
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    monkeypatch.setattr(win_input, "screen_state", lambda: ScreenState.AVAILABLE)
+    monkeypatch.setattr(win, "_send_windows", send)
+    return calls
+
+
+@windows_only
+def test_send_call_raising_is_input_failed(monkeypatch: pytest.MonkeyPatch):
+    """KEY-COMB-08・ERR-CAUSE-29：送る呼び出しが例外なら input_failed。"""
+    windows_calls(monkeypatch, OSError("access denied"))
+    with pytest.raises(InputError) as info:
+        press_key("KeyA")
+    assert str(info.value) == (
+        "キーを押せなかった: キーを送る呼び出しが失敗した（OSError: access denied）"
+    )
+
+
+@windows_only
+def test_release_call_raising_is_logged(
+    monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+):
+    """KEY-COMB-09：離し直しの呼び出しが例外なら、KEY-COMB-06 と同じに扱う。"""
+    calls = windows_calls(monkeypatch, (1, 0), ctypes.ArgumentError("bad"))
+    with pytest.raises(InputError, match="送った 2 件のうち 1 件"):
+        press_key("KeyA")
+    assert calls == [[(A, False), (A, True)], [(A, True)]]
+    assert "キーが押されたままのことがある" in caplog.text
+
+
 @pytest.mark.real_screen
 @windows_only
 def test_real_press_is_accepted():

@@ -1,4 +1,4 @@
-"""POST /key-press の道。docs/design/key-press.md（KEY-SEQ・KEY-ROUTE など）。"""
+"""POST /key-press のエンドポイント。docs/design/key-press.md（KEY-SEQ など）。"""
 
 from __future__ import annotations
 
@@ -66,6 +66,13 @@ def test_content_type_is_not_checked(presses: Presses, content_type: str | None)
     assert presses.keys == ["Enter"]
 
 
+def test_utf8_bom_is_accepted(presses: Presses):
+    """KEY-BODY-01・KEY-BODY-07：頭の UTF-8 の BOM は外して読む。"""
+    body = '{"key": "KeyA"}'.encode("utf-8-sig")
+    assert client_for(presses).post("/key-press", content=body).status_code == 200
+    assert presses.keys == ["KeyA"]
+
+
 def test_large_body_is_accepted(presses: Presses):
     """KEY-RANGE-04：本文の大きさに上限を置かない。"""
     body = b'{"key": "Tab"' + b" " * 1_000_000 + b"}"
@@ -127,6 +134,12 @@ NOT_LISTED = (
         pytest.param(b"key=s3cret", NOT_JSON, id="KEY-BODY-01-form"),
         pytest.param(b'{"key": "KeyA"', NOT_JSON, id="KEY-BODY-01-broken"),
         pytest.param(b'{"key": "\xff"}', NOT_JSON, id="KEY-BODY-01-not-utf8"),
+        pytest.param(
+            '{"key": "KeyA"}'.encode("utf-16"), NOT_JSON, id="KEY-BODY-01-utf16"
+        ),
+        pytest.param(
+            '{"key": "KeyA"}'.encode("utf-32"), NOT_JSON, id="KEY-BODY-01-utf32"
+        ),
         pytest.param(b"[" * 100_000, NOT_JSON, id="KEY-BODY-01-too-deep"),
         pytest.param(b'["KeyA"]', NOT_OBJECT, id="KEY-BODY-02-ERR-CAUSE-17-array"),
         pytest.param(b'"KeyA"', NOT_OBJECT, id="KEY-BODY-02-string"),

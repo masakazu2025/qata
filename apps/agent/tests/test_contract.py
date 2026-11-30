@@ -18,7 +18,7 @@ from .conftest import CONTRACTS
 METHODS = {"get", "put", "post", "delete", "patch", "head", "options", "trace"}
 # FastAPI が足す、画面から試すための口。契約の外（SHOT-ROUTE-03）
 FRAMEWORK_PATHS = {"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"}
-# 設計で作ると決めた口（SHOT-ROUTE-01・KEY-ROUTE-01）
+# 設計で作ると決めたエンドポイント（SHOT-ROUTE-01・KEY-ROUTE-01）
 IMPLEMENTED = {
     ("/screenshot", "get"): "getScreenshot",
     ("/key-press", "post"): "pressKey",
@@ -44,7 +44,7 @@ def app_openapi() -> dict[str, Any]:
 
 
 def test_implemented_operations_are_in_contract_and_app():
-    """SHOT-ROUTE-01・KEY-ROUTE-01：作ると決めた口が、契約とアプリで同じ id。"""
+    """SHOT-ROUTE-01・KEY-ROUTE-01：作ると決めたものが、契約とアプリで同じ id。"""
     expected = operations(contract())
     actual = operations(app_openapi())
     for key, operation_id in IMPLEMENTED.items():

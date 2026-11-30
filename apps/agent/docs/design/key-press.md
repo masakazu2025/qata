@@ -1,11 +1,11 @@
-# キーを一つ押す口
+# キーを一つ押すエンドポイント
 
 `POST /key-press` が呼ばれたら、本文の `key` で指したキーを一つ押して、すぐ離す。押す前に画面の状態を見て、押した入力が狙ったウィンドウに届かない状態なら、押さずに `input_failed` を返す。
 
 関わる要件：0004（requirements/0004-key-press/qata-agent.md）
 関わる契約：contracts/qata-agent/openapi.yaml（`pressKey`）、contracts/schemas/key-name.schema.json、contracts/schemas/problem.schema.json
 
-> エラーの一覧は [errors.md](errors.md)（ERR-CAUSE-16〜28）、画面の状態の見分け方は [screen-state.md](screen-state.md) にある。待つ時間の上限は、スクリーンショットと同じ `TimedRunner` で回す（[screenshot.md](screenshot.md) の SHOT-WAIT、[ADR 0011](../adr/0011-sync-and-async.md)）。
+> エラーの一覧は [errors.md](errors.md)（ERR-CAUSE-16〜29）、画面の状態の見分け方は [screen-state.md](screen-state.md) にある。待つ時間の上限は、スクリーンショットと同じ `TimedRunner` で回す（[screenshot.md](screenshot.md) の SHOT-WAIT、[ADR 0011](../adr/0011-sync-and-async.md)）。
 
 ## やり取り（シーケンス図）
 
@@ -14,7 +14,7 @@
 ```mermaid
 sequenceDiagram
     participant C as 呼ぶ側（同じ端末）
-    participant A as 口（api/input.py）
+    participant A as エンドポイント（api/input.py）
     participant R as 待つ処理（runner.py の TimedRunner）
     participant K as 押す処理（windows/input.py、別のスレッド）
     participant W as 画面の状態（session.py）
@@ -60,7 +60,7 @@ sequenceDiagram
     end
 ```
 
-## 口の振り分け（条件の組み合わせの表）
+## パスの振り分け（条件の組み合わせの表）
 
 相手の確かめは、パスより先に行う。ほかのパスは [screenshot.md](screenshot.md) の SHOT-ROUTE のまま。
 
@@ -77,7 +77,7 @@ sequenceDiagram
 
 | 番号 | 本文 | 結果 |
 | --- | --- | --- |
-| KEY-BODY-01 | JSON として読めない（空、UTF-8 などで読めない、文法の誤り、入れ子が深すぎる） | `400` `invalid_request`（ERR-CAUSE-16） |
+| KEY-BODY-01 | JSON として読めない（空、UTF-8 で読めない（UTF-16・UTF-32 も。頭の UTF-8 の BOM は外して読む）、文法の誤り、入れ子が深すぎる） | `400` `invalid_request`（ERR-CAUSE-16） |
 | KEY-BODY-02 | JSON だが、オブジェクトでない（配列・文字列・数・`null` など） | `400` `invalid_request`（ERR-CAUSE-17） |
 | KEY-BODY-03 | オブジェクトに `key` のほかの欄がある（`key` があってもなくても） | `400` `invalid_request`（ERR-CAUSE-18） |
 | KEY-BODY-04 | `key` がない（空のオブジェクト） | `400` `invalid_request`（ERR-CAUSE-19） |
@@ -99,6 +99,8 @@ sequenceDiagram
 | KEY-COMB-05 | 押せる | 1（押す入力だけ受け付けた） | 離す入力をもう一度送り、受け付けられたら `503` `input_failed`（ERR-CAUSE-25） |
 | KEY-COMB-06 | 押せる | 1 で、もう一度送った離す入力も受け付けない | `503` `input_failed`（ERR-CAUSE-25）。キーが押されたままのことがあると、ログに警告で残す |
 | KEY-COMB-07 | Windows でない | 送らない | `503` `input_failed`（ERR-CAUSE-28） |
+| KEY-COMB-08 | 押せる | 送る呼び出しが例外を投げた（ctypes の引数の誤り・`OSError` など） | `503` `input_failed`（ERR-CAUSE-29）。`detail` に例外の型と文を添える |
+| KEY-COMB-09 | 押せる | 1 で、もう一度送った離す入力の呼び出しが例外を投げた | KEY-COMB-06 と同じ（`503` `input_failed`（ERR-CAUSE-25）と、押されたままのことがあるという警告） |
 
 押す処理が上限までに終わらないときと、上限を過ぎた押す処理が残っているときは、下の KEY-WAIT。
 
@@ -148,6 +150,8 @@ sequenceDiagram
 * KEY-SEND-06：`Enter` と `NumpadEnter` は同じ文字になり、拡張の印を見るアプリだけが見分けられる。テンキーの数字と上の段の数字は、別のキー（別の仮想キーコード）として届くので、キーを見るアプリは見分けられる。入る文字は同じ
 * 制限事項：前面のウィンドウが管理者の権限で動いていると、Windows はそのウィンドウに入力を届けない（UIPI）。そのとき `SendInput` は受け付けた数を減らさないので、見分けられず、`200` が返る。押したあとに画面が変わったかは、呼ぶ側が `take_screenshot` で見る
 * 制限事項：押す前に画面の状態を見てから `SendInput` を呼ぶまでの間にロックされると、見分けられない。その間はふつう数ミリ秒
+* KEY-COMB-08：`SendInput` の呼び出しそのものが例外を投げたときは、`internal_error` でなく `input_failed` にした。押せなかったことは同じで、呼ぶ側がやり直せるかの見分けを `code` でそろえるため
+* KEY-BODY-01：本文は UTF-8 だけを読む。頭の BOM は外して読む（Windows の PowerShell 5.1 は、UTF-8 で書くと BOM を付けるため）
 * ログ：受けたキーの名前を、押す前と押したあとに `info` で出す（`operation=key_press`）。`invalid_request` も、ほかのエラーと同じく `warning` で出す
 
 ## 未決

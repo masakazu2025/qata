@@ -58,7 +58,9 @@ def key_from_body(body: bytes) -> str:
     文には、受けた値（欄の名前・key の値）を入れない（ERR-SECRET-02）。
     """
     try:
-        data: object = json.loads(body)
+        # UTF-8 だけを読む（頭の BOM は外す）。json.loads にバイト列を渡すと、
+        # UTF-16・UTF-32 も読んでしまうため（KEY-BODY-01）
+        data: object = json.loads(body.decode("utf-8-sig"))
     except (ValueError, RecursionError):  # KEY-BODY-01
         raise InvalidRequestError("要求の本文が JSON として読めない") from None
     if not isinstance(data, dict):  # KEY-BODY-02

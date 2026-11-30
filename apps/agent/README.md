@@ -88,7 +88,7 @@ curl.exe -s -i -X POST http://127.0.0.1:8000/key-press -H "Content-Type: applica
 
 Win+L の代わりに、スタートのメニューの「ユーザーの切り替え」でも試せる。そのときの `detail` は「このセッションが画面に出ていない」になる。
 
-キーを押す口も、同じ手順で確かめる。上の「使い方」のとおりに `key.json` を書いておき、2 で打つものを次にし、`503` と、`code` が `input_failed`、`detail` に「ロックされている」が入っていればよい。サインインし直すとき、パスワードの欄に `a` が入っていないことも見る。
+キーを押すエンドポイントも、同じ手順で確かめる。上の「使い方」のとおりに `key.json` を書いておき、2 で打つものを次にし、`503` と、`code` が `input_failed`、`detail` に「ロックされている」が入っていればよい。サインインし直すとき、パスワードの欄に `a` が入っていないことも見る。
 
 ```
 Start-Sleep 15; curl.exe -s -i -X POST http://127.0.0.1:8000/key-press -H "Content-Type: application/json" --data-binary "@$env:TEMP\key.json" -o $env:TEMP\locked.txt

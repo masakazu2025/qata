@@ -1,6 +1,6 @@
 """中身（撮る処理・押す処理）を、待つ時間の上限を置いて回す。
 
-Pillow の撮る処理や Windows の API は、途中で止める口がない。
+Pillow の撮る処理や Windows の API は、途中で止める手段がない。
 上限を過ぎても終わらない処理は、別のスレッドで回したまま待つのをやめる。
 そういう処理が残っている間は、新しく始めずにすぐ返し、
 返らない呼び出しが積み重ならないようにする。
@@ -96,7 +96,7 @@ class TimedRunner:
         done = asyncio.Event()
         job: _Job[T] = _Job()
         notify = _notifier(asyncio.get_running_loop(), done)
-        # 呼んだ口のログの文脈を、処理のスレッドにも引き継ぐ（LOG-CTX-02）
+        # 呼んだエンドポイントのログの文脈を、処理のスレッドにも引き継ぐ（LOG-CTX-02）
         context = contextvars.copy_context()
         threading.Thread(
             target=context.run,

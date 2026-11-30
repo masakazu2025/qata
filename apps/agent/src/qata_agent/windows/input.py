@@ -80,12 +80,21 @@ def send_input(events: list[tuple[ScanCode, bool]]) -> tuple[int, int]:
     """
     if sys.platform != "win32":  # KEY-COMB-07
         raise InputError(PREFIX + "Windows でないので、キーを送れない")
-    return _send_windows(events)
+    try:
+        return _send_windows(events)
+    except Exception as e:  # KEY-COMB-08：ctypes の引数の誤り・OSError など
+        # 渡すのは決まったスキャンコードだけなので、例外の文に秘密は入らない
+        raise InputError(
+            f"{PREFIX}キーを送る呼び出しが失敗した（{type(e).__name__}: {e}）"
+        ) from e
 
 
 def _release(scan: ScanCode) -> None:
-    accepted, _ = send_input([(scan, True)])
-    if accepted != 1:  # KEY-COMB-06
+    try:
+        accepted, _ = send_input([(scan, True)])
+    except InputError:  # KEY-COMB-09：離し直しの失敗は、押せなかったことに含める
+        accepted = 0
+    if accepted != 1:  # KEY-COMB-06・09
         logger.warning(
             "キーを離す入力も Windows が受け付けなかった。"
             "キーが押されたままのことがある"
