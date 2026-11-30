@@ -13,6 +13,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { findRecord, removeSession, ROOT, runSession, waitUntil } from "./lib/claude-session.mjs";
+import { summarizeUsage, usageTable } from "./lib/usage.mjs";
 import { idleSeconds, keepAwake, personUsing, scheduleWake, sleepNow, unscheduleWake, wakeTimersAllowed } from "./lib/power.mjs";
 
 const args = process.argv.slice(2);
@@ -186,6 +187,9 @@ function writeReport(runs, reason, decisions, sleepNote) {
     "",
     `仮決め ${sum("provisional")} 件・制限事項 ${sum("limits")} 件。人が戻ってから回す確かめは ${join(ROOT, "local", "pending-checks.md")}`,
     "",
+    "## 使用量（セッションごと、担当ごと。そのセッションを始めてからの合計で、前の回の分も入る）",
+    "",
+    ...[...new Set(runs.map((r) => r.name).filter(Boolean))].flatMap((name) => [`### ${name}`, "", usageTable(summarizeUsage(join(ROOT, "local", "sessions", `${name}.jsonl`))), ""]),
     "## PC の設定とスリープ",
     "",
     wake.allowed ? "* スリープ解除タイマーは使える" : `* スリープ解除タイマーが「有効」でない（AC の値 ${wake.ac}）。上限で長く待つときもスリープしない`,
