@@ -17,7 +17,7 @@
 
 * qata-agent が、テスト対象の端末の上で、名前で指したキーを一つ押す（押して、すぐ離す）
 * qata-server が、キーを押す MCP のツール `press_key` を出す。呼ばれたら qata-agent に押させ、押せたか、押せなかった理由を返す
-* 画面がロックされているときなど、押した入力が思った相手に届かないときは、押さずに、押せなかったエラーを返す
+* 画面がロックされているときなど、押した入力が狙ったウィンドウに届かないときは、押さずに、押せなかったエラーを返す
 * 受け付けるキーの名前を一覧で決め、qata-agent と qata-server が同じ一覧を使う（下の「キーの名前」）
 
 ## 対象外
@@ -25,7 +25,7 @@
 * 修飾キー（Shift・Ctrl・Alt・Windows キー）との組み合わせ（Ctrl+C など）。いまはステップにないので、[要件の候補](../candidates.md) に入れた
 * 文字列をまとめて入力すること。同じく [要件の候補](../candidates.md) に入れた
 * キーを押し続けること・押す時間を決めること。押して、すぐ離すだけにする
-* 下の「キーの名前」の一覧にないキー（修飾キーそのもの、CapsLock・NumLock などの切り替えのキー、IME のキー、PrintScreen など）。要るものは [要件の候補](../candidates.md) から足す
+* 下の「キーの名前」の一覧にないキー（修飾キーそのもの、記号のキー（`Minus`・`Equal`・`Comma`・`Period`・`Slash`・`Semicolon`・`Quote`・`Backquote`・`Backslash`・`BracketLeft`・`BracketRight`・`IntlRo`・`IntlYen`）、`ContextMenu`、CapsLock・NumLock などの切り替えのキー、IME のキー、PrintScreen など）。要るものは [要件の候補](../candidates.md) から足す
 * どのウィンドウに送るかを選ぶこと。キーは、そのときキーボードのフォーカスがあるところに届く
 * 押したあとに画面が思った形に変わったかを確かめること。呼ぶ側が `take_screenshot` で見る。画面の状態で確かめるのは、ステップ 15〜17
 * 意味のある指示（〇〇ボタンを押す）からキーに変えること。ステップ 12
@@ -66,7 +66,7 @@
 ### `contracts/schemas/key-name.schema.json`（新しく足す）
 
 * キーの名前の JSON Schema（2020-12）。`type` は `string`、`enum` に上の「キーの名前」の一覧をすべて並べる
-* qata-agent の `openapi.yaml` から `$ref` で指す。qata-server の `mcp.md` の `press_key` の `inputSchema` も、この一覧と同じ `enum` を持つ
+* qata-agent の `openapi.yaml` から `$ref` で指す。qata-server の `mcp.md` も、名前を写さずにこのファイルを指す（一覧を二か所に置かないため）
 
 ### `contracts/qata-agent/openapi.yaml`（パスを足す）
 
@@ -87,13 +87,13 @@
     ```json
     {
       "type": "object",
-      "properties": { "key": { "type": "string", "enum": ["KeyA", "...", "ArrowRight"] } },
+      "properties": { "key": { "type": "string", "enum": ["<key-name.schema.json の enum>"] } },
       "required": ["key"],
       "additionalProperties": false
     }
     ```
 
-    `enum` は `contracts/schemas/key-name.schema.json` と同じ一覧
+    `mcp.md` には名前の一覧を写さず、「`key` の `enum` は `contracts/schemas/key-name.schema.json` の `enum` と同じ」と書いて、そのファイルを指す。qata-server がツールの一覧で返す `inputSchema` には、その `enum` が入る
   * 押せたとき：`isError` は `false`。`content` に文字を一つ入れる。文字は「キー <名前> を押した」
   * 押せなかったとき：今の決まりのとおり、`isError` を `true` にし、一行目に `code`、二行目から説明
 * エラーの code の表に一行足す
