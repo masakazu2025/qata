@@ -1,7 +1,7 @@
 """qata-agent を呼ぶ。口は contracts/qata-agent/openapi.yaml。
 
 図や表は docs/design/agent-client.md（AGT-SEQ・AGT-CAUSE・AGT-RANGE）。
-GET /screenshot と POST /key-press で、つなぐ・読むときの扱いは同じ。
+GET /screenshot・POST /key-press・POST /tap で、つなぐ・読むときの扱いは同じ。
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ from .response import (
     extract_screenshot,
     read_reply,
 )
+from .tap import MAX_TAP_BYTES, check_tap
 from .url import DEFAULT_AGENT_URL, normalize_agent_url
 
 logger = logging.getLogger(__name__)
@@ -71,6 +72,18 @@ class AgentClient:
             body={"key": key},
         )
         check_key_press(reply, key, self.place)
+
+    async def tap(self, x: int, y: int) -> None:
+        """画面の位置を一つタップさせる。x・y はツールが確かめた 0 以上の整数。"""
+        logger.debug("qata-agent にタップさせる：(%s, %s)", x, y)
+        reply = await self._call(
+            "POST",
+            "/tap",
+            accept="application/json",
+            max_ok_bytes=MAX_TAP_BYTES,
+            body={"x": x, "y": y},
+        )
+        check_tap(reply, x, y, self.place)
 
     async def _call(
         self,

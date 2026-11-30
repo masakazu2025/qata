@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Mapping
 from dataclasses import dataclass
 from http import HTTPStatus
 from typing import Any, cast
@@ -84,15 +85,17 @@ async def read_reply(response: httpx.Response, max_ok_bytes: int) -> Reply:
 
 def extract_screenshot(reply: Reply, place: str) -> bytes:
     """読んだ応答から PNG を取り出す。取り出せなければ QataError。"""
-    check_reply(reply, place, Code.SCREENSHOT_FAILED, "qata-agent が画面を撮れなかった")
+    check_reply(
+        reply, place, {Code.SCREENSHOT_FAILED: "qata-agent が画面を撮れなかった"}
+    )
     return _png(reply, place)
 
 
-def check_reply(reply: Reply, place: str, passthrough: Code, fallback: str) -> None:
+def check_reply(reply: Reply, place: str, passthrough: Mapping[Code, str]) -> None:
     """200 でなければ QataError にして投げる（圧縮・200 のほかの 2xx・エラー）。
 
-    qata-agent の code が passthrough なら、その code で qata-agent の説明を返す。
-    説明がなければ fallback。
+    qata-agent の code が passthrough にあれば、その code で qata-agent の説明を返す。
+    説明がなければ、passthrough のその code の文（決まった説明）。
     """
     if reply.is_compressed:
         # 相手の値なので、長さを決めて書く
@@ -112,7 +115,7 @@ def check_reply(reply: Reply, place: str, passthrough: Code, fallback: str) -> N
             Code.AGENT_ERROR,
             f"{place}が思っていない応答を返した（HTTP {reply.status}）",
         )
-    raise _failure(reply, place, passthrough, fallback)
+    raise _failure(reply, place, passthrough)
 
 
 def _png(reply: Reply, place: str) -> bytes:
@@ -128,12 +131,40 @@ def _png(reply: Reply, place: str) -> bytes:
     return reply.body
 
 
-def _failure(reply: Reply, place: str, passthrough: Code, fallback: str) -> QataError:
+def json_fields(reply: Reply, place: str) -> dict[str, Any] | None:
+    """200 の JSON の本文を、オブジェクトとして読む。
+
+    content-type が JSON でなければ QataError。JSON のオブジェクトでなければ None。
+    """
+    media_type = reply.headers.get("content-type", "").split(";")[0].strip()
+    # 型の名前は、大文字・小文字を区別しない
+    if media_type.lower() != "application/json":
+        logger.debug("qata-agent の応答が JSON でない：%s", media_type)
+        raise QataError(
+            Code.AGENT_ERROR,
+            f"{place}の応答が契約の形でない"
+            f"（HTTP 200、content-type {media_type or 'なし'}）",
+        )
+    try:
+        data: object = json.loads(reply.body)
+    except ValueError:
+        return None
+    return cast("dict[str, Any]", data) if isinstance(data, dict) else None
+
+
+def out_of_contract(place: str) -> QataError:
+    """200 の本文が契約の形でないときの QataError。"""
+    logger.debug("qata-agent の応答が契約の形でない")
+    return QataError(Code.AGENT_ERROR, f"{place}の応答が契約の形でない（HTTP 200）")
+
+
+def _failure(reply: Reply, place: str, passthrough: Mapping[Code, str]) -> QataError:
     problem = read_problem(reply.body)
     code = problem.get("code")
     detail = problem.get("detail") or problem.get("title")
-    if code == passthrough:
-        return QataError(passthrough, str(detail) if detail else fallback)
+    for known, fallback in passthrough.items():
+        if code == known:
+            return QataError(known, str(detail) if detail else fallback)
     logger.debug("qata-agent がエラーを返した：HTTP %s、code %r", reply.status, code)
     where = f"HTTP {reply.status}"
     if isinstance(code, str):

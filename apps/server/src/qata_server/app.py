@@ -20,13 +20,13 @@ from .agent import AgentClient
 from .errors import ROUTING_PROBLEMS
 from .loopback import LoopbackOnly
 from .mcp import create_mcp_server
-from .mcp.tools.operations import KeyPresser
+from .mcp.tools.operations import KeyPresser, ScreenTapper
 from .mcp.tools.screenshot import ScreenshotSource
 
 MCP_PATH = "/mcp"
 
 
-class Agent(ScreenshotSource, KeyPresser, Protocol):
+class Agent(ScreenshotSource, KeyPresser, ScreenTapper, Protocol):
     """ツールが使う中身。ツールごとの Protocol を合わせたもの（docs/adr/0013）。"""
 
 
