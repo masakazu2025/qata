@@ -143,12 +143,12 @@ qata がテストする相手（以下「テストするアプリ」）は、次
 
 ## 今の qata との関係
 
-今の qata にあるのは、要件 [0001](../../requirements/0001-screenshot/)〜[0003](../../requirements/0003-fixes-from-design/) のスクリーンショットまで。下の表の「画面を見る」は、こうなっていたい姿の節にはないが、今あるものとして先頭に置いた。ほかの行は、こうなっていたい姿の機能にあたる。
+今の qata にあるのは、要件 [0001](../../requirements/0001-screenshot/)〜[0003](../../requirements/0003-fixes-from-design/) のスクリーンショットと、要件 [0004](../../requirements/0004-key-press/) のキーを一つ押すことまで。下の表の「画面を見る」は、こうなっていたい姿の節にはないが、今あるものとして先頭に置いた。ほかの行は、こうなっていたい姿の機能にあたる。
 
 | 機能 | 今の qata | 使う言葉 |
 | --- | --- | --- |
 | 画面を見る | ある。qata-agent が全モニターを一枚に撮り、qata-server が MCP のツール `take_screenshot` で Claude Code に返す（[仕様書](../../docs/spec/README.md)）。qata-agent と qata-server は同じ端末で動かす | スクリーンショット、ツール |
-| 操作を実行する（タッチ・キー） | ない。qata-agent はスクリーンショットを撮ることしかできない | 操作 |
+| 操作を実行する（タッチ・キー） | キーだけある。qata-agent がキーを一つ押し、qata-server が MCP のツール `press_key` で Claude Code から呼べる（[仕様書](../../docs/spec/README.md)）。タッチはない | 操作、キーの名前 |
 | 意味のある指示を、具体の操作に変える | ない。用語集に言葉だけある | 部品、部品の辞書、変換ルール（[用語集](../../docs/glossary/domain.md)） |
 | テストケース・手順を作って持つ | ない。qata-server は手順もテストケースも持たない | テストケース、手順、共通手順 |
 | qata-web から作る・使う | ない。qata-web は土台（React と Vite の SPA）だけで、画面はまだない | |
