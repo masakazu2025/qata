@@ -48,7 +48,7 @@ sequenceDiagram
 | --- | --- | --- |
 | KEY-LIST-01 | ツール | `press_key` が、`take_screenshot` と並んである |
 | KEY-LIST-02 | `inputSchema` | 契約のとおり `{"type": "object", "properties": {"key": {"type": "string", "enum": [...]}}, "required": ["key"], "additionalProperties": false}`。`enum` は `key-name.schema.json` の `enum` と同じ名前を同じ順で。ほかの項目は足さない |
-| KEY-LIST-03 | `description` | テストする端末で、名前で指したキーを一つ押して、すぐ離すこと。キーはキーボードのフォーカスがあるところに届くこと。キーの名前は W3C の `KeyboardEvent.code` の値（`KeyA`・`Digit1`・`Enter`・`F5` など）で、大文字と小文字を区別すること。押せなかったときの文字の書き方 |
+| KEY-LIST-03 | `description` | テストする端末で、名前で指したキーを一つ押して、すぐ離すこと。キーはキーボードのフォーカスがあるところに届くこと。キーの名前は W3C の `KeyboardEvent.code` の値（`KeyA`・`Digit1`・`Enter`・`F5` など）で、大文字と小文字を区別すること。押せなかったときの文字の書き方。`agent_timeout` のときは、キーが押されたか分からないこと |
 
 ## 引数（条件の組み合わせの表）
 
@@ -78,7 +78,7 @@ MCP の SDK は、引数を `inputSchema` で確かめないので、ツール�
 | --- | --- | --- | --- | --- |
 | KEY-CAUSE-01 | 引数が誤っている | 呼ばれたとき | `invalid_arguments`（KEY-ARGS-01〜04 の各行） | どの引数がどう誤っているか。一覧にない値そのものは分からない（秘密や長い文字を載せない） |
 | KEY-CAUSE-02 | qata-agent がキーを押せなかった（`input_failed`。ロック中・UAC の確認の画面・ログオフ中など） | `AgentClient` | `input_failed`。説明は qata-agent の `detail`（[agent-client.md](agent-client.md) の AGT-PRESS-06・07・08） | qata-agent が書いた理由 |
-| KEY-CAUSE-03 | qata-agent の呼び出しがほかの形で失敗した | `AgentClient` | [agent-client.md](agent-client.md) の AGT-PRESS・AGT-CAUSE で決まる `code`（`agent_unreachable`・`agent_timeout`・`agent_error`）と説明を、そのまま | 同表 |
+| KEY-CAUSE-03 | qata-agent の呼び出しがほかの形で失敗した | `AgentClient` | [agent-client.md](agent-client.md) の AGT-PRESS・AGT-CAUSE で決まる `code`（`agent_unreachable`・`agent_timeout`・`agent_error`）と説明を、そのまま | 同表。`agent_timeout` のときは、qata-agent がキーを押したかどうかは分からない（待つのをやめただけで、押す処理は止めていない）。呼び直すと二回押すことがある（`description` と README に書く） |
 | KEY-CAUSE-04 | ほかのどれでもない例外 | どこでも | `internal_error`（KEY-FORM-03） | なし（様子はログに出す） |
 | KEY-CAUSE-05 | キーの名前の一覧を読めない（`contracts/schemas/key-name.schema.json` がない・読めない・JSON でない・`enum` が文字の並びでない・空） | 起動のとき（`__main__`。[ADR 0012](../adr/0012-key-names-from-contract.md)） | 起動せずに止まる。標準エラーに「qata-server: キーの名前の一覧（contracts/schemas/key-name.schema.json）を読めない：〈理由〉」。終わりの値は 2 | どのファイルの、何が読めないか |
 
@@ -87,7 +87,7 @@ KEY-CAUSE-05 は、要件にも契約にもなく、一覧を契約のファイ�
 ## 要件の段への提案
 
 * KEY-ARGS-01〜04：引数の誤りの説明の文と、いくつも誤っているときにどれを先に言うか（ほかの引数 → `key` がない → 文字でない → 一覧にない）を仮に決めた
-* KEY-LIST-03：`description` の文面を仮に決めた（大文字と小文字を区別することも書く）
+* KEY-LIST-03：`description` の文面を仮に決めた（大文字と小文字を区別することと、`agent_timeout` のときは押されたか分からないことも書く）
 * KEY-CAUSE-05：キーの名前の一覧は、契約のファイルを起動のときに読む。読めなければ起動しない。qata-server は、リポジトリの中（`apps/server/`）から起動する前提になる（[ADR 0012](../adr/0012-key-names-from-contract.md)）
 
 ## 未決

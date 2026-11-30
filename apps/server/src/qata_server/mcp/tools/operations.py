@@ -26,6 +26,7 @@ def press_key_tool() -> Tool:
             "（KeyA・Digit1・Enter・F5 など）で、大文字と小文字を区別する。"
             "押せなかったときは、一行目にエラーの code、"
             "二行目から説明を書いた文字を返す。"
+            "agent_timeout のときは、キーが押されたか分からない。"
         ),
         input_schema={
             "type": "object",

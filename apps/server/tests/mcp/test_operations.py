@@ -59,7 +59,13 @@ async def test_lists_press_key_with_contract_schema():
         "additionalProperties": False,
     }
     assert tool.description
-    for words in ["キーを一つ押", "KeyboardEvent.code", "KeyA", "大文字と小文字"]:
+    for words in [
+        "キーを一つ押",
+        "KeyboardEvent.code",
+        "KeyA",
+        "大文字と小文字",
+        "agent_timeout のときは、キーが押されたか分からない",
+    ]:
         assert words in tool.description
 
 

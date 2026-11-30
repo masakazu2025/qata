@@ -53,7 +53,7 @@ claude mcp add --transport http qata-server http://127.0.0.1:8100/mcp
 | 道具 | 引数 | 返すもの |
 | --- | --- | --- |
 | `take_screenshot` | なし | qata-agent に撮らせた、全モニターを一枚にしたスクリーンショット（MCP の画像、`image/png`） |
-| `press_key` | `key`（必須）：キーの名前。W3C の `KeyboardEvent.code` の値（`KeyA`・`Digit1`・`Enter`・`F5` など）。受け付ける一覧は `contracts/schemas/key-name.schema.json` | qata-agent に、キーを一つ押して離させる。キーは、そのときキーボードのフォーカスがあるところに届く。押せたら文字「キー 〈名前〉 を押した」 |
+| `press_key` | `key`（必須）：キーの名前。W3C の `KeyboardEvent.code` の値（`KeyA`・`Digit1`・`Enter`・`F5` など）。受け付ける一覧は `contracts/schemas/key-name.schema.json` | qata-agent に、キーを一つ押して離させる。キーは、そのときキーボードのフォーカスがあるところに届く。押せたら文字「キー 〈名前〉 を押した」。`agent_timeout` のときは、キーが押されたか分からない |
 
 ### エラー
 
