@@ -3,6 +3,7 @@ name: qata-agent
 description: qata-agent（apps/agent。役割：Windows 上で操作を実行し、結果とスクリーンショットを返す）の作業者。要件と契約を受けて、設計の図や表を書き、テストとコードを作って PR を出す。apps/agent の中を作る・直すタスクは、この作業者に渡す
 disallowedTools: Agent
 isolation: worktree
+model: opus
 skills:
   - worker-flow
   - design-models

@@ -3,6 +3,7 @@ name: qata-requirements-reviewer
 description: 要件のレビュアー。qata-requirements の PR（ステップの並びと要件）を、アイディア・今ある要件と契約・アプリの今の振る舞いと突き合わせて見て、見つけたことを PR のコメントに書く。ファイルは直さない。qata-requirements の PR のレビューは、このレビュアーに渡す
 disallowedTools: Edit, Write, NotebookEdit, Agent
 isolation: worktree
+model: opus
 skills:
   - review-pr
   - hold-or-stack

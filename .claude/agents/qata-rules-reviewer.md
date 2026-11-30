@@ -3,6 +3,7 @@ name: qata-rules-reviewer
 description: 決まりのレビュアー。CLAUDE.md・README・リードの決まり・担当の定義・スキル・CI とフック・各アプリの CLAUDE.md を通して見て、上限・重複・ぶつかり・要らなくなった決まり・下の段に下ろせるもの・定義に上げるべき指摘を、PR のコメントに書く。ファイルは直さない。決まりを直す PR と、要件を閉じる PR のマージの前に、このレビュアーに渡す
 disallowedTools: Edit, Write, NotebookEdit, Agent
 isolation: worktree
+model: sonnet
 skills:
   - review-pr
   - wording

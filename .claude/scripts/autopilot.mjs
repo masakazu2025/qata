@@ -1,5 +1,5 @@
 // 人がいない間に、steps.md のステップを一つずつ、仕事のセッションで回し続ける。
-// 人が始める合図：node .claude/scripts/autopilot.mjs --background [--sleep-when-done] [--max-runs 3] [--idea ideas/0001-legacy-app-testing]
+// 人が始める合図：node .claude/scripts/autopilot.mjs --background [--sleep-when-done] [--max-runs 3] [--last-step N] [--idea ideas/0001-legacy-app-testing]
 //   --background：自分を切り離して起動し直し、すぐ返る（窓口の Bash の道具の時間切れで切られないため）
 // 試すとき：--dry-run（セッションを立てずに、次に回すステップと止まり方を出す）。claude の代わりは QATA_CLAUDE_CMD（lib/claude-session.mjs）
 //
@@ -23,6 +23,7 @@ const opt = (k, d) => {
 };
 const IDEA = opt("--idea", "ideas/0001-legacy-app-testing");
 const MAX_RUNS = Number(opt("--max-runs", "3")); // 立てる（続ける）セッションの数の上限
+const LAST_STEP = Number(opt("--last-step", "Infinity")); // この番号より後のステップは始めない
 const SLEEP_WHEN_DONE = flag("--sleep-when-done");
 const DRY = flag("--dry-run");
 const IDLE_MIN = 15; // 人が触ってからこれだけ経っていなければ、スリープしない
@@ -204,9 +205,9 @@ async function main() {
     }
     const decisions = openDecisions();
     const blocked = blockedSteps(decisions);
-    const step = readSteps().find((s) => s.status !== "完了" && !state.done.includes(s.no) && !blocked[s.no]);
+    const step = readSteps().find((s) => s.status !== "完了" && !state.done.includes(s.no) && !blocked[s.no] && s.no <= LAST_STEP);
     if (!step) {
-      reason = Object.keys(blocked).length ? `残りのステップがない（止めた流れ：${Object.keys(blocked).join("、")}）` : "ステップを回し終えた";
+      reason = Number.isFinite(LAST_STEP) ? `ステップ ${LAST_STEP} までを回し終えた（止めた流れ：${Object.keys(blocked).join("、") || "なし"}）` : Object.keys(blocked).length ? `残りのステップがない（止めた流れ：${Object.keys(blocked).join("、")}）` : "ステップを回し終えた";
       break;
     }
     const target = sessionFor(step);

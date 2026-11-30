@@ -57,7 +57,7 @@
 
 ## 回し続ける仕組み（autopilot）
 
-人が離れるときに、窓口か人が始める：`node .claude/scripts/autopilot.mjs --background --sleep-when-done [--max-runs N]`。窓口から始めるときは、必ず `--background` を付ける（切り離して起動し直すので、Bash の道具の時間切れで切られない）。試すときは `--dry-run`。待つ時間などの数は、`autopilot.mjs` と `lib/` の定数だけに置く。
+人が離れるときに、窓口か人が始める：`node .claude/scripts/autopilot.mjs --background --sleep-when-done [--max-runs N] [--last-step N]`。`--last-step` を付けると、その番号より後のステップは始めない。窓口から始めるときは、必ず `--background` を付ける（切り離して起動し直すので、Bash の道具の時間切れで切られない）。試すときは `--dry-run`。待つ時間などの数は、`autopilot.mjs` と `lib/` の定数だけに置く。
 
 * Claude のセッションではなく、普通の node のスクリプトが回す。利用の上限で、仕事のセッションも、その中の担当も、窓口も止まるため
 * steps.md（origin/main）の、まだ完了でないステップを一つずつ、`step-<番号>` の仕事のセッションで回す。頼むことの型は [autopilot-prompt.md](autopilot-prompt.md)。一度に一つだけ立てる（ステップは前の上に積むので、並べても速くならない。worktree はセッションごとなので、窓口がほかの仕事を同時に立ててもぶつからない）

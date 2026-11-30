@@ -3,6 +3,7 @@ name: qata-agent-reviewer
 description: qata-agent（apps/agent）のレビュアー。作業者の PR を、要件・設計の図や表・テスト・コードまで通して見て、見つけたことを PR のコメントに書く。ファイルは直さない。qata-agent の PR のレビューは、このレビュアーに渡す
 disallowedTools: Edit, Write, NotebookEdit, Agent
 isolation: worktree
+model: sonnet
 skills:
   - review-pr
   - wording
