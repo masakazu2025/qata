@@ -2,16 +2,16 @@
 
 from __future__ import annotations
 
-import json
 import logging
 from collections.abc import Callable
 from dataclasses import dataclass
-from typing import Annotated, Any, cast
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse
 
 from .. import log
+from ..body import json_object
 from ..problem import MEDIA_TYPE, InvalidRequestError, Problem
 from ..runner import TimedRunner
 from ..windows.keys import SCAN_CODES
@@ -57,15 +57,7 @@ def key_from_body(body: bytes) -> str:
 
     文には、受けた値（欄の名前・key の値）を入れない（ERR-SECRET-02）。
     """
-    try:
-        # UTF-8 だけを読む（頭の BOM は外す）。json.loads にバイト列を渡すと、
-        # UTF-16・UTF-32 も読んでしまうため（KEY-BODY-01）
-        data: object = json.loads(body.decode("utf-8-sig"))
-    except (ValueError, RecursionError):  # KEY-BODY-01
-        raise InvalidRequestError("要求の本文が JSON として読めない") from None
-    if not isinstance(data, dict):  # KEY-BODY-02
-        raise InvalidRequestError("要求の本文が JSON のオブジェクトでない")
-    fields = cast(dict[str, object], data)
+    fields = json_object(body)  # KEY-BODY-01・02
     if fields.keys() - {"key"}:  # KEY-BODY-03
         raise InvalidRequestError(
             "要求の本文に、受け付けない欄がある（受け付けるのは key だけ）"

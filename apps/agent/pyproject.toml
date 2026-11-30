@@ -90,6 +90,7 @@ root_package = "qata_agent"
 name = "中身は口（api）と組み立て（app）と起動（__main__）を import しない"
 type = "forbidden"
 source_modules = [
+    "qata_agent.body",
     "qata_agent.log",
     "qata_agent.problem",
     "qata_agent.runner",
