@@ -11,6 +11,7 @@ from typing import Any
 import pytest
 
 from qata_server import __main__ as entry
+from qata_server.operations.key_names import KeyNamesError
 
 from .conftest import free_port
 
@@ -308,3 +309,28 @@ def test_port_in_use_stops_with_startup_failure():
         )
     assert done.returncode == 3
     assert "error while attempting to bind on address" in done.stderr
+
+
+def test_unreadable_key_names_stop_before_listening(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+):
+    """KEY-CAUSE-05：キーの名前の一覧を読めなければ、待ち受ける前に止まる。"""
+    started: list[bool] = []
+
+    def unreadable() -> tuple[str, ...]:
+        raise KeyNamesError("JSON として読めない")
+
+    def fake_run(app: object, **kwargs: Any) -> None:
+        started.append(True)
+
+    monkeypatch.setattr(entry, "key_names", unreadable)
+    monkeypatch.setattr(entry.uvicorn, "run", fake_run)
+    monkeypatch.delenv("QATA_AGENT_URL", raising=False)
+    with pytest.raises(SystemExit) as info:
+        entry.main([])
+    assert info.value.code == 2
+    assert capsys.readouterr().err == (
+        "qata-server: キーの名前の一覧（contracts/schemas/key-name.schema.json）"
+        "を読めない：JSON として読めない\n"
+    )
+    assert started == []

@@ -148,9 +148,18 @@ def serve(app: FastAPI) -> Iterator[str]:
         thread.join(timeout=10)
 
 
+def key_press_response(key: str) -> httpx.Response:
+    return httpx.Response(200, json={"key": key})
+
+
 def agent_handler(request: httpx.Request) -> httpx.Response:
-    # 偽の qata-agent。?locked を付けた場所なら、ロック中のエラーを返す
-    if "locked" in str(request.url):
+    # 偽の qata-agent。場所に locked を付けたら、ロック中のエラーを返す
+    locked = "locked" in str(request.url)
+    if request.url.path.endswith("/key-press"):
+        if locked:
+            return problem_response("input_failed", 503, "画面がロックされている")
+        return key_press_response(json.loads(request.content)["key"])
+    if locked:
         return problem_response("screenshot_failed", 503, "画面がロックされている")
     return png_response()
 

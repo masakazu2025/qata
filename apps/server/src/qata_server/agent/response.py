@@ -1,6 +1,6 @@
 """qata-agent の応答を読む。
 
-図や表は docs/design/agent-client.md（AGT-COMB・AGT-RANGE）。
+図や表は docs/design/agent-client.md（AGT-COMB・AGT-PRESS・AGT-RANGE）。
 """
 
 from __future__ import annotations
@@ -66,14 +66,14 @@ async def read_limited(response: httpx.Response, limit: int) -> bytes:
     return bytes(body)
 
 
-async def read_reply(response: httpx.Response, max_png_bytes: int) -> Reply:
-    """本文を読むかを決めて読む。PNG が上限を超えたら TooLargeError。"""
+async def read_reply(response: httpx.Response, max_ok_bytes: int) -> Reply:
+    """本文を読むかを決めて読む。200 の本文が上限を超えたら TooLargeError。"""
     status, headers = response.status_code, response.headers
     if Reply(status, headers, b"").is_compressed or is_other_success(status):
         # 圧縮した本文は読まず、展開もしない。200 のほかの 2xx は、本文を見ない
         return Reply(status, headers, b"")
     if status == HTTPStatus.OK:
-        return Reply(status, headers, await read_limited(response, max_png_bytes))
+        return Reply(status, headers, await read_limited(response, max_ok_bytes))
     try:
         body = await read_limited(response, MAX_PROBLEM_BYTES)
     except TooLargeError:
@@ -84,6 +84,16 @@ async def read_reply(response: httpx.Response, max_png_bytes: int) -> Reply:
 
 def extract_screenshot(reply: Reply, place: str) -> bytes:
     """読んだ応答から PNG を取り出す。取り出せなければ QataError。"""
+    check_reply(reply, place, Code.SCREENSHOT_FAILED, "qata-agent が画面を撮れなかった")
+    return _png(reply, place)
+
+
+def check_reply(reply: Reply, place: str, passthrough: Code, fallback: str) -> None:
+    """200 でなければ QataError にして投げる（圧縮・200 のほかの 2xx・エラー）。
+
+    qata-agent の code が passthrough なら、その code で qata-agent の説明を返す。
+    説明がなければ fallback。
+    """
     if reply.is_compressed:
         # 相手の値なので、長さを決めて書く
         shown = reply.encoding[:MAX_ENCODING_CHARS]
@@ -95,14 +105,14 @@ def extract_screenshot(reply: Reply, place: str) -> bytes:
             f"{place}の応答が圧縮されている（Content-Encoding {shown}）",
         )
     if reply.status == HTTPStatus.OK:
-        return _png(reply, place)
+        return
     if is_other_success(reply.status):
         logger.debug("qata-agent が思っていない応答を返した：HTTP %s", reply.status)
         raise QataError(
             Code.AGENT_ERROR,
             f"{place}が思っていない応答を返した（HTTP {reply.status}）",
         )
-    raise _failure(reply, place)
+    raise _failure(reply, place, passthrough, fallback)
 
 
 def _png(reply: Reply, place: str) -> bytes:
@@ -118,15 +128,12 @@ def _png(reply: Reply, place: str) -> bytes:
     return reply.body
 
 
-def _failure(reply: Reply, place: str) -> QataError:
+def _failure(reply: Reply, place: str, passthrough: Code, fallback: str) -> QataError:
     problem = read_problem(reply.body)
     code = problem.get("code")
     detail = problem.get("detail") or problem.get("title")
-    if code == Code.SCREENSHOT_FAILED:
-        return QataError(
-            Code.SCREENSHOT_FAILED,
-            str(detail) if detail else "qata-agent が画面を撮れなかった",
-        )
+    if code == passthrough:
+        return QataError(passthrough, str(detail) if detail else fallback)
     logger.debug("qata-agent がエラーを返した：HTTP %s、code %r", reply.status, code)
     where = f"HTTP {reply.status}"
     if isinstance(code, str):

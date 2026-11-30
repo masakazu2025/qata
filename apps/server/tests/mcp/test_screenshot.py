@@ -15,9 +15,10 @@ from mcp.types import CallToolResult, ImageContent, TextContent
 
 from qata_server.agent import AgentClient
 from qata_server.errors import Code, QataError
-from qata_server.mcp_server import create_mcp_server, take_screenshot
+from qata_server.mcp import create_mcp_server
+from qata_server.mcp.tools.screenshot import take_screenshot
 
-from .conftest import fake_agent, png_bytes
+from ..conftest import fake_agent, png_bytes
 
 pytestmark = pytest.mark.anyio
 
@@ -52,14 +53,15 @@ def error_lines(result: CallToolResult) -> list[str]:
 async def test_lists_take_screenshot():
     """SHOT-LIST-01、SHOT-LIST-02、SHOT-LIST-03
 
-    道具は take_screenshot だけで、形は契約どおり。
+    道具に take_screenshot があり（名前の順に並ぶ）、形は契約どおり。
     """
     async with Client(create_mcp_server(FakeSource(png_bytes()))) as client:
         tools = (await client.list_tools()).tools
-    assert [tool.name for tool in tools] == ["take_screenshot"]
-    assert tools[0].description
-    assert "全モニター" in tools[0].description
-    assert tools[0].input_schema == {
+    assert [tool.name for tool in tools] == ["press_key", "take_screenshot"]
+    tool = tools[1]
+    assert tool.description
+    assert "全モニター" in tool.description
+    assert tool.input_schema == {
         "type": "object",
         "properties": {},
         "additionalProperties": False,
@@ -157,13 +159,13 @@ def events(log_lines: Lines) -> list[str]:
     [
         pytest.param(
             png_bytes(),
-            "INFO qata_server.mcp_server ツールが結果を返した"
+            "INFO qata_server.mcp.server ツールが結果を返した"
             " operation=take_screenshot",
             id="LOG-EVENT-02",
         ),
         pytest.param(
             QataError(Code.AGENT_ERROR, "説明"),
-            "INFO qata_server.mcp_server ツールがエラーを返した"
+            "INFO qata_server.mcp.server ツールがエラーを返した"
             " operation=take_screenshot code=agent_error",
             id="LOG-EVENT-03",
         ),
@@ -178,7 +180,7 @@ async def test_tool_logs_call_and_return(
     """
     await call(FakeSource(result))
     assert events(log_lines) == [
-        "INFO qata_server.mcp_server ツールが呼ばれた operation=take_screenshot",
+        "INFO qata_server.mcp.server ツールが呼ばれた operation=take_screenshot",
         last,
     ]
 
@@ -194,7 +196,7 @@ async def test_unexpected_error_logs_stack_once(log_lines: Lines):
     await call(FakeSource(RuntimeError("中の様子")))
     lines = events(log_lines)
     assert lines[-1].startswith(
-        "ERROR qata_server.mcp_server ツールで予期しないエラー"
+        "ERROR qata_server.mcp.server ツールで予期しないエラー"
         " operation=take_screenshot code=internal_error\\nTraceback"
     )
     assert "\n".join(lines).count("Traceback") == 1
