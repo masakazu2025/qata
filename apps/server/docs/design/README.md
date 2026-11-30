@@ -10,6 +10,7 @@
 | [take-screenshot.md](take-screenshot.md) | 道具 `take_screenshot` | `SHOT` | シーケンス図、道具の一覧、条件の組み合わせの表、原因ごとの表 |
 | [agent-client.md](agent-client.md) | qata-agent の呼び出し | `AGT` | シーケンス図、条件の組み合わせの表、原因ごとの表、値の範囲の表 |
 | [startup.md](startup.md) | 起動の設定 | `BOOT` | 条件の組み合わせの表、値の範囲の表、原因ごとの表 |
+| [logging.md](logging.md) | ログの形と、出来事ごとのレベル | `LOG` | ログの形の表、出来事とレベルの表 |
 
 ## エラーの一覧
 

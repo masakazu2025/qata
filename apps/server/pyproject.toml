@@ -32,18 +32,79 @@ addopts = "--strict-markers"
 target-version = "py312"
 
 [tool.ruff.lint]
-select = ["E", "F", "W", "I", "B", "UP"]
+# 規則の組は .claude/skills/worker-flow/coding-rules.md の「lint と型」
+select = [
+    "E", "F", "W", "I", "B", "UP", "SIM", "RUF", "PT", "ASYNC", "S", "C90", "PLR", "N",
+]
+
+# 文・説明・コメントは日本語で書くので、日本語の句読点の全角の（）：と × は紛らわしい字としない
+allowed-confusables = ["（", "）", "：", "×"]
+
+[tool.ruff.lint.mccabe]
+# 上限は .github/rule-limits.json の code.complexity（CI の code-size が同じかを確かめる）
+max-complexity = 10
+
+[tool.ruff.lint.pylint]
+# 上限は .github/rule-limits.json の code.params（CI の code-size が同じかを確かめる）
+max-args = 5
+
+[tool.ruff.lint.per-file-ignores]
+# テストは assert で確かめる（S101）。期待する値は、表の値をそのまま書く（PLR2004）
+"tests/**" = ["S101", "PLR2004"]
 
 [tool.pyright]
 pythonVersion = "3.12"
 include = ["src", "tests"]
-typeCheckingMode = "standard"
+typeCheckingMode = "strict"
+
+# import の向き（.claude/skills/worker-flow/app-structure.md の「import の向き」）。
+# 今あるモジュールの分だけを書く。フォルダを足したり移したりしたら、同じ PR で直す
+[tool.importlinter]
+root_package = "qata_server"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "中身（agent・errors・log）は、口（mcp_server・loopback）と組み立て（app・__main__）を import しない"
+type = "forbidden"
+source_modules = ["qata_server.agent", "qata_server.errors", "qata_server.log"]
+forbidden_modules = [
+    "qata_server.mcp_server",
+    "qata_server.loopback",
+    "qata_server.app",
+    "qata_server.__main__",
+]
+
+[[tool.importlinter.contracts]]
+name = "口どうし（MCP の口と、HTTP の相手の確かめ）は import しない"
+type = "independence"
+modules = ["qata_server.mcp_server", "qata_server.loopback"]
+
+[[tool.importlinter.contracts]]
+name = "口は組み立て（app・__main__）を import しない"
+type = "forbidden"
+source_modules = ["qata_server.mcp_server", "qata_server.loopback"]
+forbidden_modules = ["qata_server.app", "qata_server.__main__"]
+
+[[tool.importlinter.contracts]]
+name = "errors（code の表）は、I/O と口の形を import しない"
+type = "forbidden"
+source_modules = ["qata_server.errors"]
+forbidden_modules = [
+    "qata_server.agent",
+    "httpx",
+    "mcp",
+    "fastapi",
+    "starlette",
+    "uvicorn",
+]
 
 [dependency-groups]
 dev = [
+    "import-linter>=2.17",
     "pyright>=1.1.414",
     "pytest>=9.2.0",
     "pyyaml>=6.0.4",
     "ruff>=0.17.6",
+    "types-jsonschema>=4.26.0.20261006",
     "types-pyyaml>=6.0.12.20261122",
 ]

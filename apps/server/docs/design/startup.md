@@ -5,8 +5,8 @@
 関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md）
 関わる契約：contracts/qata-server/mcp.md（ポートの既定）、contracts/qata-agent/openapi.yaml（qata-agent の場所の既定）、contracts/README.md（秘密を出さない）
 
-コード：`src/qata_server/__main__.py`、`src/qata_server/agent.py` の `normalize_agent_url`
-テスト：`tests/test_main.py`、`tests/test_agent.py`（`normalize_agent_url`）
+コード：`src/qata_server/__main__.py`、`src/qata_server/agent/url.py` の `normalize_agent_url`
+テスト：`tests/test_main.py`、`tests/agent/test_url.py`（`normalize_agent_url`）
 
 ## qata-agent の場所の決まり方（条件の組み合わせの表）
 

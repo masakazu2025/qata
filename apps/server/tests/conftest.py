@@ -1,15 +1,27 @@
 from __future__ import annotations
 
+import io
 import json
+import logging
+import socket
 import struct
+import threading
+import time
 import zlib
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 
 import httpx
 import pytest
+import uvicorn
+from fastapi import FastAPI
 from jsonschema import Draft202012Validator
+from jsonschema.protocols import Validator
+
+from qata_server import log
+from qata_server.agent import AgentClient
+from qata_server.app import create_app
 
 # 契約は写さず、リポジトリのルートの contracts/ を直接読む
 # tests/ -> apps/server/ -> apps/ -> ルート
@@ -74,12 +86,79 @@ def anyio_backend() -> str:
     return "asyncio"
 
 
+@pytest.fixture(autouse=True)
+def keep_logger() -> Iterator[None]:
+    """main() が log.setup() を呼んでも、ほかのテストに残さない。"""
+    loggers = [logging.getLogger(name) for name in log.LOGGERS]
+    saved = [(lg.handlers[:], lg.level, lg.propagate) for lg in loggers]
+    yield
+    for logger, (handlers, level, propagate) in zip(loggers, saved, strict=True):
+        logger.handlers[:] = handlers
+        logger.setLevel(level)
+        logger.propagate = propagate
+
+
+@pytest.fixture
+def log_lines() -> Callable[[], list[str]]:
+    """qata_server のログを、debug から log.py の形で集め、行の一覧で返す。"""
+    stream = io.StringIO()
+    log.setup(logging.DEBUG, stream)
+    return lambda: stream.getvalue().splitlines()
+
+
 @pytest.fixture(scope="session")
-def problem_validator() -> Draft202012Validator:
+def problem_validator() -> Validator:
     schema: dict[str, Any] = json.loads(
         (CONTRACTS / "schemas" / "problem.schema.json").read_text(encoding="utf-8")
     )
     Draft202012Validator.check_schema(schema)
     return Draft202012Validator(
         schema, format_checker=Draft202012Validator.FORMAT_CHECKER
+    )
+
+
+# ---- 本物の uvicorn で立てた qata-server（test_app.py・test_loopback.py） ----
+
+ACCEPT = {"Accept": "application/json, text/event-stream"}
+LIST = {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}
+
+
+def free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return s.getsockname()[1]
+
+
+def serve(app: FastAPI) -> Iterator[str]:
+    port = free_port()
+    server = uvicorn.Server(
+        uvicorn.Config(app, host="127.0.0.1", port=port, log_level="warning")
+    )
+    thread = threading.Thread(target=server.run, daemon=True)
+    thread.start()
+    deadline = time.monotonic() + 10
+    while not server.started:
+        if time.monotonic() > deadline or not thread.is_alive():
+            raise RuntimeError("qata-server が起動しない")
+        time.sleep(0.02)
+    try:
+        yield f"http://127.0.0.1:{port}/mcp"
+    finally:
+        server.should_exit = True
+        thread.join(timeout=10)
+
+
+def agent_handler(request: httpx.Request) -> httpx.Response:
+    # 偽の qata-agent。?locked を付けた場所なら、ロック中のエラーを返す
+    if "locked" in str(request.url):
+        return problem_response("screenshot_failed", 503, "画面がロックされている")
+    return png_response()
+
+
+@pytest.fixture
+def mcp_url() -> Iterator[str]:
+    yield from serve(
+        create_app(
+            AgentClient("http://127.0.0.1:8000", transport=fake_agent(agent_handler))
+        )
     )

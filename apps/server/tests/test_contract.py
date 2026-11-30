@@ -11,7 +11,7 @@ from typing import Any
 
 import pytest
 import yaml
-from jsonschema import Draft202012Validator
+from jsonschema.protocols import Validator
 
 from qata_server.errors import Code
 from qata_server.mcp_server import TAKE_SCREENSHOT, TAKE_SCREENSHOT_TOOL
@@ -82,7 +82,7 @@ def test_agent_screenshot_operation():
     ],
 )
 def test_fake_agent_problems_follow_contract(
-    body: dict[str, Any], problem_validator: Draft202012Validator
+    body: dict[str, Any], problem_validator: Validator
 ):
     """AGT-COMB-08、AGT-COMB-12：偽の qata-agent のエラーが、契約の形になっている。"""
     problem_validator.validate(body)

@@ -1,12 +1,18 @@
-"""道具の結果で返すエラーの code。一覧は contracts/qata-server/mcp.md と README.md。"""
+"""エラーの code の一覧と、例外を契約の code に変える表（アプリに一か所）。
+
+code の一覧は contracts/qata-server/mcp.md と contracts/README.md を正にする。
+中身は QataError を投げ、口（MCP の道具・HTTP の口）がここの表で code と説明に変え、
+結果の形（MCP の結果・Problem）にする。このモジュールは I/O も口の形も知らない。
+"""
 
 from __future__ import annotations
 
 from enum import StrEnum
+from http import HTTPStatus
 
 
 class Code(StrEnum):
-    # 契約（contracts/qata-server/mcp.md）にあるもの
+    # 道具の結果で返すもの。契約（contracts/qata-server/mcp.md）にあるもの
     AGENT_UNREACHABLE = "agent_unreachable"
     SCREENSHOT_FAILED = "screenshot_failed"
     INTERNAL_ERROR = "internal_error"
@@ -14,12 +20,41 @@ class Code(StrEnum):
     AGENT_TIMEOUT = "agent_timeout"
     AGENT_ERROR = "agent_error"
     INVALID_ARGUMENTS = "invalid_arguments"
+    # HTTP の口で返す、アプリ共通のもの（contracts/README.md）
+    NOT_FOUND = "not_found"
+    METHOD_NOT_ALLOWED = "method_not_allowed"
+    CLIENT_NOT_ALLOWED = "client_not_allowed"
 
 
-class ToolFailure(Exception):
-    """道具が撮れなかったこと。code と、人が読める説明を持つ。"""
+class QataError(Exception):
+    """qata-server の中身が投げる例外の基底。code と、人が読める説明を持つ。"""
 
     def __init__(self, code: Code, message: str = "") -> None:
         super().__init__(f"{code}: {message}" if message else str(code))
         self.code = code
         self.message = message
+
+
+def to_code(exc: Exception) -> tuple[Code, str]:
+    """例外を、契約の code と説明に変える。
+
+    予期しない例外は internal_error にし、中の様子が漏れないよう説明を付けない
+    （docs/design/take-screenshot.md の SHOT-CAUSE-04）。
+    """
+    if isinstance(exc, QataError):
+        return exc.code, exc.message
+    return Code.INTERNAL_ERROR, ""
+
+
+# HTTP の口のエラー（docs/design/mcp-endpoint.md）。同じ code なら同じ title にする。
+# FastAPI の 404・405 を置き換えるもの（app.py）。ほかの状態は FastAPI の既定のまま
+ROUTING_PROBLEMS: dict[int, tuple[Code, str]] = {
+    HTTPStatus.NOT_FOUND: (Code.NOT_FOUND, "Not Found"),
+    HTTPStatus.METHOD_NOT_ALLOWED: (Code.METHOD_NOT_ALLOWED, "Method Not Allowed"),
+}
+# 同じ端末でない相手を断るもの（loopback.py）
+CLIENT_NOT_ALLOWED = (
+    HTTPStatus.FORBIDDEN,
+    Code.CLIENT_NOT_ALLOWED,
+    "Client not allowed",
+)

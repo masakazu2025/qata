@@ -12,6 +12,8 @@ import pytest
 
 from qata_server import __main__ as entry
 
+from .conftest import free_port
+
 DEFAULT = "http://127.0.0.1:8000"
 ARG = "http://127.0.0.1:8001"
 ENV = "http://192.0.2.5:8000"
@@ -140,7 +142,9 @@ def test_rejects_bad_port(value: str, message: str, capsys: pytest.CaptureFixtur
 
 
 @pytest.mark.parametrize(
-    "value", ["+8100", "8_100", " 8100 ", "８１００", "-1", "0x1f"]
+    "value",
+    # 全角の数字を断ることを確かめる
+    ["+8100", "8_100", " 8100 ", "８１００", "-1", "0x1f"],  # noqa: RUF001
 )
 def test_port_spelling_variants_are_rejected(
     value: str, capsys: pytest.CaptureFixture[str]
@@ -254,7 +258,8 @@ def test_secrets_in_environment_are_not_echoed(
 def test_unknown_argument_stops(capsys: pytest.CaptureFixture[str]):
     """BOOT-CAUSE-07、EP-RANGE-01：待ち受けるアドレスは変えられない。"""
     with pytest.raises(SystemExit) as info:
-        entry.parse_args(["--host", "0.0.0.0"], environ={})
+        # 渡しても断られることを確かめる。待ち受けはしない
+        entry.parse_args(["--host", "0.0.0.0"], environ={})  # noqa: S104
     assert info.value.code == 2
     assert "unrecognized arguments" in capsys.readouterr().err
 
@@ -269,19 +274,18 @@ def test_listens_on_loopback_only(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(entry.uvicorn, "run", fake_run)
     monkeypatch.delenv("QATA_AGENT_URL", raising=False)
     entry.main(["--port", "8123"])
-    assert seen == {"host": "127.0.0.1", "port": 8123}
-
-
-def free_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+    # log_config=None は、ログを log.py の形のままにするため（LOG-FORM-08）
+    assert seen == {"host": "127.0.0.1", "port": 8123, "log_config": None}
 
 
 def test_starts_without_agent(monkeypatch: pytest.MonkeyPatch):
     """BOOT-CAUSE-09：起動のときは、qata-agent を確かめない。"""
     started: list[bool] = []
-    monkeypatch.setattr(entry.uvicorn, "run", lambda app, **kw: started.append(True))
+
+    def fake_run(app: object, **kwargs: Any) -> None:
+        started.append(True)
+
+    monkeypatch.setattr(entry.uvicorn, "run", fake_run)
     monkeypatch.delenv("QATA_AGENT_URL", raising=False)
     entry.main(["--agent-url", f"http://127.0.0.1:{free_port()}"])
     assert started == [True]
@@ -293,7 +297,8 @@ def test_port_in_use_stops_with_startup_failure():
         busy.bind(("127.0.0.1", 0))
         busy.listen()
         port = busy.getsockname()[1]
-        done = subprocess.run(
+        # 引数は、このテストが決めた値だけ
+        done = subprocess.run(  # noqa: S603
             [sys.executable, "-m", "qata_server", "--port", str(port)],
             capture_output=True,
             encoding="utf-8",

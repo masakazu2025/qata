@@ -9,7 +9,7 @@ SERVER = Path(__file__).resolve().parents[1]
 DESIGN = SERVER / "docs" / "design"
 TESTS = SERVER / "tests"
 
-ID = re.compile(r"\b(?:EP|SHOT|AGT|BOOT)-[A-Z]+-\d{2}\b")
+ID = re.compile(r"\b(?:EP|SHOT|AGT|BOOT|LOG)-[A-Z]+-\d{2}\b")
 
 
 def design_ids() -> set[str]:
@@ -24,7 +24,7 @@ def ids_in_tests() -> set[str]:
     me = Path(__file__).resolve()
     return {
         found
-        for path in TESTS.glob("*.py")
+        for path in TESTS.rglob("*.py")
         if path.resolve() != me
         for found in ID.findall(path.read_text(encoding="utf-8"))
     }

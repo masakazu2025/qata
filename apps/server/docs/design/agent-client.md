@@ -1,12 +1,12 @@
 # qata-agent の呼び出し
 
-qata-agent の `GET /screenshot` を呼び、撮れた PNG を返すか、失敗を `ToolFailure`（道具のエラーの `code` と説明）にして投げる。待つ時間と、読む大きさに上限を置く。
+qata-agent の `GET /screenshot` を呼び、撮れた PNG を返すか、失敗を `QataError`（ツールのエラーの `code` と説明）にして投げる。待つ時間と、読む大きさに上限を置く。
 
 関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md）
 関わる契約：contracts/qata-agent/openapi.yaml、contracts/schemas/problem.schema.json、contracts/qata-server/mcp.md（エラーの code）、contracts/README.md（秘密を出さない）
 
-コード：`src/qata_server/agent.py` の `AgentClient`
-テスト：`tests/test_agent.py`
+コード：`src/qata_server/agent/`（`client.py` の `AgentClient`、応答の見分けは `response.py`）
+テスト：`tests/agent/test_client.py`、`tests/agent/test_response.py`
 
 ## やり取り（シーケンス図）
 
@@ -27,10 +27,10 @@ sequenceDiagram
     else AGT-SEQ-02 qata-agent がエラーを返す
         A-->>G: 2xx 以外（Problem）
         Note over G: 64 KB まで読み、Problem として読む
-        G-->>G: ToolFailure（screenshot_failed か agent_error）
+        G-->>G: QataError（screenshot_failed か agent_error）
     else AGT-SEQ-03 つながらない・切れる・遅い
         A--xG: つながらない・途中で切れる・応答がない
-        G-->>G: ToolFailure（agent_unreachable か agent_timeout）
+        G-->>G: QataError（agent_unreachable か agent_timeout）
     end
 ```
 
@@ -80,7 +80,7 @@ sequenceDiagram
 | AGT-CAUSE-09 | httpx のものでない例外 | どこでも | 受けずにそのまま投げる。道具は `internal_error`（[take-screenshot.md](take-screenshot.md) の SHOT-CAUSE-04） | なし |
 | AGT-CAUSE-10 | qata-agent が、断っても圧縮して返した（`Content-Encoding` が `identity` でない） | 応答を受けたとき | AGT-COMB-18。展開しないので、展開の失敗（`DecodingError`）も、少ないバイトで大きく展開される本文も受けない | 圧縮の方式 |
 
-説明の文の〈場所〉は、そのまま書く。起動のときにユーザー名・パスワード（`@`）・`?`・`#` のある場所を断る（[startup.md](startup.md) の BOOT-RANGE-07・08）ので、秘密は入らない。ログには場所を出さず、例外の種類と文（`repr`）を出す。httpx の例外の文には、場所の URL が入らない。
+説明の文の〈場所〉は、そのまま書く。起動のときにユーザー名・パスワード（`@`）・`?`・`#` のある場所を断る（[startup.md](startup.md) の BOOT-RANGE-07・08）ので、秘密は入らない。ログには場所を出さず、例外の種類と文（`repr`）を `debug` で出す（[logging.md](logging.md) の LOG-EVENT-06）。httpx の例外の文には、場所の URL が入らない。
 
 AGT-CAUSE-02・04〜08・10 と AGT-COMB-04〜07・13〜18 は、要件にも契約にもなく、作り方（httpx で呼ぶ、待つ時間と大きさに上限を置く、転送に付いていかない、圧縮を断る）を選んだことで生まれた原因。
 

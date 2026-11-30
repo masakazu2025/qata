@@ -6,71 +6,21 @@
 
 from __future__ import annotations
 
-import ipaddress
-from collections.abc import AsyncIterator, Mapping
+from collections.abc import AsyncGenerator, Mapping
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
-from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import __version__
 from .agent import AgentClient
+from .errors import ROUTING_PROBLEMS
+from .loopback import LoopbackOnly
 from .mcp_server import ScreenshotSource, create_mcp_server
 
 MCP_PATH = "/mcp"
-
-
-def is_loopback(host: str | None) -> bool:
-    if host is None:
-        return False
-    try:
-        return ipaddress.ip_address(host).is_loopback
-    except ValueError:
-        return False
-
-
-class LoopbackOnly:
-    """相手が同じ端末でなければ 403 で断る（docs/adr/0004-loopback-only.md）。
-
-    MCP の口は応答を流して返すことがあるので、BaseHTTPMiddleware を使わず ASGI で書く。
-    """
-
-    def __init__(self, app: ASGIApp) -> None:
-        self.app = app
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        kind = scope["type"]
-        client = scope.get("client")
-        if kind not in ("http", "websocket") or is_loopback(
-            client[0] if client else None
-        ):
-            await self.app(scope, receive, send)
-        elif kind == "websocket":
-            # 受け入れる前に閉じる。uvicorn は 403 で断る
-            await send({"type": "websocket.close", "code": 1008})
-        else:
-            response = JSONResponse(
-                {
-                    "type": "about:blank",
-                    "title": "Client not allowed",
-                    "status": 403,
-                    "detail": "同じ端末（127.0.0.1）からだけ受ける",
-                    "code": "client_not_allowed",
-                },
-                status_code=403,
-                media_type="application/problem+json",
-            )
-            await response(scope, receive, send)
-
-
-# アプリ共通の code（contracts/README.md）。同じ code なら同じ title にする
-COMMON_PROBLEMS = {
-    404: ("not_found", "Not Found"),
-    405: ("method_not_allowed", "Method Not Allowed"),
-}
 
 
 def problem_response(
@@ -87,11 +37,13 @@ def problem_response(
 
 async def common_http_problem(request: Request, exc: Exception) -> Response:
     """FastAPI の 404・405 を、アプリ共通の code の Problem に置き換える。"""
-    assert isinstance(exc, HTTPException)
-    if exc.status_code not in COMMON_PROBLEMS:
+    if not isinstance(exc, HTTPException):
+        # HTTPException だけに付ける処理なので、ほかは来ない
+        raise TypeError(type(exc).__name__)
+    if exc.status_code not in ROUTING_PROBLEMS:
         # ほかの HTTP のエラーは、まだ決めていないので FastAPI の既定のまま
         return await http_exception_handler(request, exc)
-    code, title = COMMON_PROBLEMS[exc.status_code]
+    code, title = ROUTING_PROBLEMS[exc.status_code]
     return problem_response(exc.status_code, code, title, exc.headers)
 
 
@@ -104,7 +56,7 @@ def create_app(source: ScreenshotSource | None = None) -> FastAPI:
     )
 
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         async with server.session_manager.run():
             yield
 

@@ -11,6 +11,7 @@ import re
 
 import uvicorn
 
+from . import log
 from .agent import DEFAULT_AGENT_URL, AgentClient, normalize_agent_url
 from .app import create_app
 
@@ -18,6 +19,7 @@ from .app import create_app
 HOST = "127.0.0.1"
 DEFAULT_PORT = 8100
 AGENT_URL_ENV = "QATA_AGENT_URL"
+MAX_PORT = 65535
 
 
 def port(value: str) -> int:
@@ -26,7 +28,7 @@ def port(value: str) -> int:
     if not re.fullmatch(r"[0-9]+", value):
         raise ValueError(value)
     n = int(value)
-    if not 1 <= n <= 65535:
+    if not 1 <= n <= MAX_PORT:
         raise argparse.ArgumentTypeError("ポートは 1〜65535")
     return n
 
@@ -73,7 +75,14 @@ def parse_args(
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
-    uvicorn.run(create_app(AgentClient(args.agent_url)), host=HOST, port=args.port)
+    log.setup()
+    # ログは log.setup() の形で出す。uvicorn の既定の形に付け直させない（LOG-FORM-08）
+    uvicorn.run(
+        create_app(AgentClient(args.agent_url)),
+        host=HOST,
+        port=args.port,
+        log_config=None,
+    )
 
 
 if __name__ == "__main__":

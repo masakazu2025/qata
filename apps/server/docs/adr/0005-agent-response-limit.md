@@ -11,7 +11,7 @@ qata-server は、qata-agent の `GET /screenshot` の応答を全部読んで�
 
 * 本文はストリームで読み、上限を超えたところで読むのをやめる。`Content-Length` が上限を超えていれば、読み始めない
 
-* 上限は、撮れた PNG（`200`）は 64 MB、エラーの本文（Problem）は 64 KB にする（`src/qata_server/agent.py` の `MAX_PNG_BYTES`・`MAX_PROBLEM_BYTES`）
+* 上限は、撮れた PNG（`200`）は 64 MB、エラーの本文（Problem）は 64 KB にする（`src/qata_server/agent/response.py` の `MAX_PNG_BYTES`・`MAX_PROBLEM_BYTES`）
 
 * PNG が上限を超えたら `agent_error`（「応答が大きすぎる（HTTP 200、上限 64 MB）」）にする
 

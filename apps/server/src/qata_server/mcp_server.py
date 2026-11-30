@@ -23,8 +23,8 @@ from mcp.types import (
     Tool,
 )
 
-from . import __version__
-from .errors import Code, ToolFailure
+from . import __version__, log
+from .errors import Code, QataError, to_code
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,15 @@ class ScreenshotSource(Protocol):
     async def get_screenshot(self) -> bytes: ...
 
 
-def error_result(code: Code, message: str = "") -> CallToolResult:
+def error_result(exc: Exception) -> CallToolResult:
+    """例外を、errors.py の表で code と説明にし、道具のエラーの結果にする。"""
+    code, message = to_code(exc)
+    with log.add_context(code=code):
+        if isinstance(exc, QataError):
+            logger.info("ツールがエラーを返した")
+        else:
+            # 例外のスタックは、口で一回だけ出す。結果には中の様子を出さない
+            logger.error("ツールで予期しないエラー", exc_info=exc)
     text = f"{code}\n{message}" if message else str(code)
     return CallToolResult(content=[TextContent(type="text", text=text)], is_error=True)
 
@@ -52,20 +60,16 @@ def error_result(code: Code, message: str = "") -> CallToolResult:
 async def take_screenshot(
     source: ScreenshotSource, arguments: dict[str, Any] | None
 ) -> CallToolResult:
-    if arguments:
-        return error_result(
-            Code.INVALID_ARGUMENTS,
-            f"{TAKE_SCREENSHOT} は引数を取らない：{', '.join(sorted(arguments))}",
-        )
     try:
+        if arguments:
+            raise QataError(
+                Code.INVALID_ARGUMENTS,
+                f"{TAKE_SCREENSHOT} は引数を取らない：{', '.join(sorted(arguments))}",
+            )
         png = await source.get_screenshot()
-    except ToolFailure as exc:
-        logger.info("%s が撮れなかった：%s", TAKE_SCREENSHOT, exc.code)
-        return error_result(exc.code, exc.message)
-    except Exception:
-        # 中の様子が漏れないよう、説明は付けない。様子はログに出す
-        logger.exception("%s で予期しないエラー", TAKE_SCREENSHOT)
-        return error_result(Code.INTERNAL_ERROR)
+    except Exception as exc:  # 口なので、どの例外も道具の結果に変える
+        return error_result(exc)
+    logger.info("ツールが結果を返した")
     data = base64.b64encode(png).decode("ascii")
     return CallToolResult(
         content=[ImageContent(type="image", data=data, mime_type="image/png")]
@@ -82,8 +86,11 @@ def create_mcp_server(source: ScreenshotSource) -> Server[Any]:
         ctx: ServerRequestContext[Any], params: CallToolRequestParams
     ) -> CallToolResult:
         if params.name != TAKE_SCREENSHOT:
+            # 名前は呼ぶ側の値なので、ログの文脈に入れない
             raise MCPError(code=INVALID_PARAMS, message=f"Unknown tool: {params.name}")
-        return await take_screenshot(source, params.arguments)
+        with log.add_context(operation=params.name):
+            logger.info("ツールが呼ばれた")
+            return await take_screenshot(source, params.arguments)
 
     def input_schema(name: str) -> dict[str, Any] | None:
         return TAKE_SCREENSHOT_TOOL.input_schema if name == TAKE_SCREENSHOT else None
