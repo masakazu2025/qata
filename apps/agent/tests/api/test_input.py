@@ -37,7 +37,7 @@ class Presses:
 def client_for(
     press: Press, client: tuple[str, int] = LOCAL, timeout: float = PRESS_TIMEOUT
 ) -> httpx.Client:
-    return make_client(create_app(press=press, press_timeout=timeout), client)
+    return make_client(create_app(press=press, input_timeout=timeout), client)
 
 
 @pytest.fixture
@@ -245,7 +245,7 @@ def test_timeout_then_busy_then_recovers(
     caplog: pytest.LogCaptureFixture,
 ):
     """KEY-SEQ-05・KEY-SEQ-06・KEY-WAIT-01・KEY-WAIT-02・KEY-WAIT-03・ERR-CAUSE-26・ERR-CAUSE-27。"""
-    app = create_app(press=gate, press_timeout=0.3)
+    app = create_app(press=gate, input_timeout=0.3)
     client = make_client(app)
     runner: TimedRunner = app.state.key_press.runner
 

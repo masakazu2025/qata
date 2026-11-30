@@ -25,6 +25,7 @@ qata-agent のログの形と、口で入れる文脈。夜に止まった原因
 | LOG-CTX-03 | `screenshot_failed` を返すときの警告には、`operation` と `code` を付ける |
 | LOG-CTX-04 | 文脈を入れ子にすると、内側の値を足し（同じ key は内側が勝つ）、内側を出たら外側の値に戻る |
 | LOG-CTX-06 | エンドポイント（`POST /key-press`）で `operation=key_press` を入れる。押す処理のスレッド（`qata-input`）にも引き継ぐ（LOG-CTX-02 と同じ） |
+| LOG-CTX-07 | エンドポイント（`POST /tap`）で `operation=tap` を入れる。タップする処理のスレッド（`qata-touch`）にも引き継ぐ（LOG-CTX-02 と同じ） |
 | LOG-CTX-05 | 決まった五つのほかの key を入れようとしたら、`ValueError` にする（作る側の書き違い。ログの key を増やすときは、この表と coding-rules.md を先に直す） |
 
 ## どこへ出すか（決まりの表）
@@ -46,6 +47,9 @@ qata-agent のログの形と、口で入れる文脈。夜に止まった原因
 | LOG-LEVEL-05 | `invalid_request`・`input_failed` を返した（ERR-CAUSE-16〜29） | `warning` | 押せなかったが、qata-agent は続けて受ける |
 | LOG-LEVEL-06 | キーを押す前と押したあと（本文を確かめたあと）。キーの名前を添える | `info` | エンドポイントでリクエストを受けたときと応答を返したとき |
 | LOG-LEVEL-07 | キーを離す入力を Windows が受け付けず、押されたままのことがある（KEY-COMB-06） | `warning` | 押せなかったと返して続けた |
+| LOG-LEVEL-08 | `invalid_request`・`position_out_of_screen`・`input_failed` を `POST /tap` で返した（ERR-CAUSE-30〜47） | `warning` | タップできなかったが、qata-agent は続けて受ける |
+| LOG-LEVEL-09 | タップする前とあと（本文を確かめたあと）。位置を添える | `info` | エンドポイントでリクエストを受けたときと応答を返したとき |
+| LOG-LEVEL-10 | 離す入力を Windows が受け付けず、触れたままのことがある（TAP-COMB-08） | `warning` | タップできなかったと返して続けた |
 | LOG-LEVEL-04 | 待ち受けを始めた（BOOT-RANGE-02） | `info` | 口の始まり |
 
 予期しない例外（ERR-CAUSE-12）は、uvicorn が `error` でスタックを添えて一回だけ出す（口の外側で出すので、qata-agent の文脈は付かない）。qata-agent の中では、出してから投げ直さない。
