@@ -79,7 +79,7 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 | `agent_timeout` | qata-agent につながったが、待つ時間の上限までに応答がない |
 | `screenshot_failed` | qata-agent が `screenshot_failed` を返した（ロック中・ログオフ中、デスクトップのないセッションなど）。qata-agent の `detail` を説明に入れる |
 | `input_failed` | qata-agent が `input_failed` を返した（`press_key`・`tap_screen` で、ロック中・ログオフ中など）。qata-agent の `detail` を説明に入れる |
-| `position_out_of_screen` | `tap_screen` で、qata-agent が `position_out_of_screen` を返した（位置が画面の外）。qata-agent の `detail`（受け付ける範囲か、その位置にモニターがないこと）を説明に入れる |
+| `position_out_of_screen` | `tap_screen` で、qata-agent が `position_out_of_screen` を返した（位置が画面の外）。qata-agent の `detail`（受け付ける範囲。モニターのない所のときは、そのことも）を説明に入れる |
 | `agent_error` | qata-agent が `screenshot_failed` 以外のエラーを返した、応答が PNG でない、など qata-agent の応答がおかしい。`press_key` では、qata-agent が `input_failed` 以外のエラーを返した、応答の形が契約と違う、など。`tap_screen` では、qata-agent が `input_failed`・`position_out_of_screen` 以外のエラーを返した、応答の形が契約と違う、など |
 | `invalid_arguments` | 道具に、受け付けない引数を渡した |
 | `internal_error` | ほかのどれでもない、予期しないエラー。中の様子が漏れないよう、説明は付けない |

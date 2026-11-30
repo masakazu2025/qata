@@ -111,7 +111,7 @@ paths:
             code が invalid_request のとき：本文が JSON でない・オブジェクトでない、x か y がない・整数でない・
             負の数、ほかの欄がある。
             code が position_out_of_screen のとき：位置が、呼ばれたときの画面の外（画像の幅と高さの外、
-            またはモニターのない所）。detail で、受け付ける範囲（画像の幅と高さ）か、その位置にモニターがないことが分かる。
+            またはモニターのない所）。detail に、受け付ける範囲（画像の幅と高さ）を書く。モニターのない所のときは、その位置にモニターがないことも書く。
           content:
             application/problem+json:
               schema:
