@@ -88,7 +88,7 @@ def create_app(
         # /screenshot/ などを 307 で送り直さず、404 にする（SHOT-ROUTE-06）
         redirect_slashes=False,
     )
-    # 道が使うものは、ここで組み立てて app.state に置く（docs/adr/0010）
+    # パスが使うものは、ここで組み立てて app.state に置く（docs/adr/0010）
     # 上限を過ぎた処理の数は、操作ごとに数える（KEY-WAIT-04）
     app.state.screenshot = Screenshot(
         capture, TimedRunner(win_screenshot.WORDING, capture_timeout)

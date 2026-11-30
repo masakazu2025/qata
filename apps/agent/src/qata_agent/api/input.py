@@ -1,4 +1,4 @@
-"""POST /key-press の道。docs/design/key-press.md（KEY-ROUTE・KEY-BODY）。"""
+"""POST /key-press のパス。docs/design/key-press.md（KEY-ROUTE・KEY-BODY）。"""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ RESPONSES: dict[int | str, dict[str, Any]] = {
 
 @dataclass(frozen=True)
 class KeyPress:
-    """この道が使うもの。create_app が組み立てて app.state.key_press に置く。"""
+    """このパスが使うもの。create_app が組み立てて app.state.key_press に置く。"""
 
     press: Callable[[str], None]
     runner: TimedRunner

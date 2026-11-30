@@ -9,23 +9,23 @@ app-structure.md の「設計の型」で、操作の種類の足し方は「登
 
 ## 決めたこと
 
-* qata-agent の操作は、HTTP の道（`api/<操作>.py`）とする。各ファイルは `router`（FastAPI の `APIRouter`）を一つ持ち、そこに自分の道を置く
+* qata-agent の操作は、HTTP のパス（`api/<操作>.py`）とする。各ファイルは `router`（FastAPI の `APIRouter`）を一つ持ち、そこに自分のパスを置く
 
 * `api/__init__.py` の `routers()` が、`api/` のファイルをファイルの名前の順に並べて読み、`router` を集める。`create_app` は、集めた `router` をすべて差し込む。`router` のないファイルを置くと、起動のときに `TypeError` で止まる（置き忘れに気づくため）
 
-* 道が使う差し替えられるもの（撮る処理・押す処理と、それを回す `TimedRunner`）は、今までどおり `create_app` の一か所で組み立てて `app.state` に置く（[0010](0010-assembly.md)）。道は `Depends` で `app.state` から引く
+* パスが使う差し替えられるもの（撮る処理・押す処理と、それを回す `TimedRunner`）は、今までどおり `create_app` の一か所で組み立てて `app.state` に置く（[0010](0010-assembly.md)）。パスの関数は `Depends` で `app.state` から引く
 
 * Windows の API を呼ぶところは `windows/<操作>.py` に置く。ctypes・pywinauto を import してよいのは `windows/` だけ（ruff の `TID251`）
 
-* import の向きは import-linter で確かめる：中身（`windows/`・`session.py`・`runner.py` など）は `api/`・`app.py`・`__main__.py` を import しない。`api/` は `app.py`・`__main__.py` を import しない。`api/` の道どうしは import しない
+* import の向きは import-linter で確かめる：中身（`windows/`・`session.py`・`runner.py` など）は `api/`・`app.py`・`__main__.py` を import しない。`api/` は `app.py`・`__main__.py` を import しない。`api/` のファイルどうしは import しない
 
 ## 理由
 
-* 道の一覧を `create_app` に手で並べると、操作を足すたびに `app.py` が育ち、置き忘れも起きる。ファイルを並べて読めば、道は足したファイルのほうに閉じる
+* パスの一覧を `create_app` に手で並べると、操作を足すたびに `app.py` が育ち、置き忘れも起きる。ファイルを並べて読めば、パスは足したファイルのほうに閉じる
 
 * 組み立て（差し替えるものを作って渡す）まで登録の表に入れると、各ファイルが組み立ての仕組みを持つことになり、テストで差し替える場所が散らばる。組み立ては 0010 のとおり一か所に残した。そのため、差し替えるものを持つ操作を足すときは、`create_app` にも一行足す
 
 ## 影響
 
 * 操作を一つ足すのは、`api/<操作>.py` と `windows/<操作>.py` を足し、差し替えるものがあれば `create_app` で組み立てること
-* `api/` に、道を持たない共有のファイルは置かない。道の間で共有するものは、`api/` の外（`problem.py`・`runner.py` など）に置く
+* `api/` に、パスを持たない共有のファイルは置かない。パスの間で共有するものは、`api/` の外（`problem.py`・`runner.py` など）に置く

@@ -1,4 +1,4 @@
-"""GET /screenshot の道。docs/design/screenshot.md。"""
+"""GET /screenshot のパス。docs/design/screenshot.md。"""
 
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ RESPONSES: dict[int | str, dict[str, Any]] = {
 
 @dataclass(frozen=True)
 class Screenshot:
-    """この道が使うもの。create_app が組み立てて app.state.screenshot に置く。"""
+    """このパスが使うもの。create_app が組み立てて app.state.screenshot に置く。"""
 
     capture: Callable[[], bytes]
     runner: TimedRunner
