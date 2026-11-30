@@ -147,7 +147,7 @@ qata がテストする相手（以下「テストするアプリ」）は、次
 
 | 機能 | 今の qata | 使う言葉 |
 | --- | --- | --- |
-| 画面を見る | ある。qata-agent が全モニターを一枚に撮り、qata-server が MCP の道具 `take_screenshot` で Claude Code に返す（[仕様書](../../docs/spec/README.md)）。qata-agent と qata-server は同じ端末で動かす | スクリーンショット、道具 |
+| 画面を見る | ある。qata-agent が全モニターを一枚に撮り、qata-server が MCP のツール `take_screenshot` で Claude Code に返す（[仕様書](../../docs/spec/README.md)）。qata-agent と qata-server は同じ端末で動かす | スクリーンショット、ツール |
 | 操作を実行する（タッチ・キー） | ない。qata-agent はスクリーンショットを撮ることしかできない | 操作 |
 | 意味のある指示を、具体の操作に変える | ない。用語集に言葉だけある | 部品、部品の辞書、変換ルール（[用語集](../../docs/glossary/domain.md)） |
 | テストケース・手順を作って持つ | ない。qata-server は手順もテストケースも持たない | テストケース、手順、共通手順 |
