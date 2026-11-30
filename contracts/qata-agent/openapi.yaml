@@ -84,3 +84,50 @@ paths:
             application/problem+json:
               schema:
                 $ref: "../schemas/problem.schema.json"
+  /tap:
+    post:
+      operationId: tap
+      summary: 画面の位置を一つタップする
+      description: >-
+        座標で指した画面の位置を一つタップする（触れて、すぐ離す）。Windows のタッチの入力として送る。
+        座標は GET /screenshot の画像の画素の位置（../schemas/screen-position.schema.json）。
+        画面がロックされているときなど、入力が狙ったウィンドウに届かないときと、位置が画面の外のときは、
+        タップせずにエラーにする。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/screen-position.schema.json"
+      responses:
+        "200":
+          description: タップした。本文はタップした位置
+          content:
+            application/json:
+              schema:
+                $ref: "../schemas/screen-position.schema.json"
+        "400":
+          description: >-
+            code が invalid_request のとき：本文が JSON でない・オブジェクトでない、x か y がない・整数でない・
+            負の数、ほかの欄がある。
+            code が position_out_of_screen のとき：位置が、呼ばれたときの画面の外（画像の幅と高さの外、
+            またはモニターのない所）。detail で、受け付ける範囲（画像の幅と高さ）か、その位置にモニターがないことが分かる。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "503":
+          description: >-
+            code が input_failed。画面がロックされている、UAC の確認の画面が出ている、ログオフしている、
+            このセッションが画面に出ていない、Windows がタッチの入力を受け付けなかった、タップする処理が
+            待つ時間の上限までに終わらない。どれかは detail で分かる。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        default:
+          description: そのほかのエラー（アプリ共通の code）
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"

@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/masakazu2025/qata/contracts/schemas/screen-position.schema.json",
+  "title": "ScreenPosition",
+  "description": "画面の位置。take_screenshot（qata-agent の GET /screenshot）の画像の画素の位置で、左上が (0, 0)、x は右・y は下に増える。拡大率で縮めない実際の画素。上の限り（画像の幅と高さ）は画面で変わるので、ここには書かない。アプリ共通。",
+  "type": "object",
+  "properties": {
+    "x": { "type": "integer", "minimum": 0 },
+    "y": { "type": "integer", "minimum": 0 }
+  },
+  "required": ["x", "y"],
+  "additionalProperties": false
+}
