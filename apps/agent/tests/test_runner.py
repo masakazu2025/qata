@@ -139,7 +139,8 @@ def test_timeout_then_busy_then_recovers(
 
     started = time.monotonic()
     res = client.get("/screenshot")
-    assert time.monotonic() - started >= TIMEOUT
+    # Windows の時計の刻み（約 16 ミリ秒）の分だけ、短く測れることがある
+    assert time.monotonic() - started >= TIMEOUT - 0.05
     body = assert_problem(res, Code.SCREENSHOT_FAILED, problem_validator)
     assert body["detail"] == TIMEOUT_DETAIL
     assert state.abandoned == 1
