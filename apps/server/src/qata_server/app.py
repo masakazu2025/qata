@@ -18,7 +18,8 @@ from . import __version__
 from .agent import AgentClient
 from .errors import ROUTING_PROBLEMS
 from .loopback import LoopbackOnly
-from .mcp_server import ScreenshotSource, create_mcp_server
+from .mcp import create_mcp_server
+from .mcp.tools.screenshot import ScreenshotSource
 
 MCP_PATH = "/mcp"
 

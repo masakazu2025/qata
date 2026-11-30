@@ -14,7 +14,7 @@ import yaml
 from jsonschema.protocols import Validator
 
 from qata_server.errors import Code
-from qata_server.mcp_server import TAKE_SCREENSHOT, TAKE_SCREENSHOT_TOOL
+from qata_server.mcp.tools.screenshot import TAKE_SCREENSHOT, TAKE_SCREENSHOT_TOOL
 
 from .conftest import CONTRACTS, problem
 

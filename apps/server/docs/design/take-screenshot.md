@@ -5,8 +5,8 @@ MCP の道具 `take_screenshot`。呼ばれたら、qata-agent を呼ぶ部品�
 関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md。説明の文の秘密）
 関わる契約：contracts/qata-server/mcp.md（道具の形とエラーの code）
 
-コード：`src/qata_server/mcp_server.py`、`src/qata_server/errors.py`
-テスト：`tests/test_mcp_server.py`、`tests/test_app.py`（Streamable HTTP を通したもの）、`tests/test_contract.py`
+コード：`src/qata_server/mcp/tools/screenshot.py`（道具）、`src/qata_server/mcp/server.py`（呼び出しとエラーの結果）、`src/qata_server/errors.py`
+テスト：`tests/mcp/test_screenshot.py`、`tests/test_app.py`（Streamable HTTP を通したもの）、`tests/test_contract.py`
 
 ## やり取り（シーケンス図）
 

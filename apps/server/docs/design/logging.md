@@ -5,8 +5,8 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 関わる要件：なし（コーディングの決まりに合わせる仕事。`notes/2026-11-30-coding-rules.md`）
 関わる契約：contracts/README.md（アプリ共通の決まり：秘密を出さない）
 
-コード：`src/qata_server/log.py`（形と文脈）、`src/qata_server/mcp_server.py`（ツールの口の出入り）、`src/qata_server/__main__.py`（起動のときに `log.setup()`）
-テスト：`tests/test_log.py`、`tests/test_mcp_server.py`（ツールの口のログ）
+コード：`src/qata_server/log.py`（形と文脈）、`src/qata_server/mcp/server.py`（ツールの口の出入り）、`src/qata_server/__main__.py`（起動のときに `log.setup()`）
+テスト：`tests/test_log.py`、`tests/mcp/test_screenshot.py`（ツールの口のログ）
 
 ## ログの形
 

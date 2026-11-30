@@ -5,7 +5,7 @@
 関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md）
 関わる契約：contracts/qata-server/mcp.md（つなぎ方）、contracts/schemas/problem.schema.json、contracts/README.md（アプリ共通の code）
 
-コード：`src/qata_server/app.py`、`src/qata_server/loopback.py`、`src/qata_server/mcp_server.py` の `create_mcp_server`、`src/qata_server/__main__.py` の `HOST`
+コード：`src/qata_server/app.py`、`src/qata_server/loopback.py`、`src/qata_server/mcp/server.py` の `create_mcp_server`、`src/qata_server/__main__.py` の `HOST`
 テスト：`tests/test_app.py`、`tests/test_loopback.py`、`tests/test_main.py`（待ち受けのアドレス）
 
 ## やり取り（シーケンス図）
