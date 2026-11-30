@@ -72,6 +72,7 @@ def tap_screen_tool() -> Tool:
             "タップできなかったときは、一行目にエラーの code、"
             "二行目から説明を書いた文字を返す。"
             "agent_timeout のときは、タップされたか分からない。"
+            "呼び直すと、二回タップすることがある。"
         ),
         input_schema={
             "type": "object",

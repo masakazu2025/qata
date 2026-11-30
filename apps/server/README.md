@@ -54,7 +54,7 @@ claude mcp add --transport http qata-server http://127.0.0.1:8100/mcp
 | --- | --- | --- |
 | `take_screenshot` | なし | qata-agent に撮らせた、全モニターを一枚にしたスクリーンショット（MCP の画像、`image/png`） |
 | `press_key` | `key`（必須）：キーの名前。W3C の `KeyboardEvent.code` の値（`KeyA`・`Digit1`・`Enter`・`F5` など）。受け付ける一覧は `contracts/schemas/key-name.schema.json` | qata-agent に、キーを一つ押して離させる。キーは、そのときキーボードのフォーカスがあるところに届く。押せたら文字「キー 〈名前〉 を押した」。`agent_timeout` のときは、キーが押されたか分からない |
-| `tap_screen` | `x`・`y`（どちらも必須）：画面の位置。`take_screenshot` の画像の画素の位置で、左上が `(0, 0)`、`x` は右・`y` は下に増える 0 以上の整数（画像を縮めずに、実際の画素で数える）。形は `contracts/schemas/screen-position.schema.json` | qata-agent に、その位置を一つタップさせる（触れて、すぐ離す）。タップは、その位置に表示されているものに届く。タップできたら文字「位置 (〈x〉, 〈y〉) をタップした」。画面の外なら `position_out_of_screen`（qata-server は画面の大きさを知らず、qata-agent が決める）。`agent_timeout` のときは、タップされたか分からない |
+| `tap_screen` | `x`・`y`（どちらも必須）：画面の位置。`take_screenshot` の画像の画素の位置で、左上が `(0, 0)`、`x` は右・`y` は下に増える 0 以上の整数（画像を縮めずに、実際の画素で数える）。形は `contracts/schemas/screen-position.schema.json` | qata-agent に、その位置を一つタップさせる（触れて、すぐ離す）。タップは、その位置に表示されているものに届く。タップできたら文字「位置 (〈x〉, 〈y〉) をタップした」。画面の外なら `position_out_of_screen`（qata-server は画面の大きさを知らず、qata-agent が決める）。`agent_timeout` のときは、タップされたか分からない。呼び直すと、二回タップすることがある |
 
 ### エラー
 

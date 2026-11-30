@@ -9,7 +9,7 @@
 | [mcp-endpoint.md](mcp-endpoint.md) | MCP の口（待ち受け・相手の確かめ・道とメソッド） | `EP` | シーケンス図、条件の組み合わせの表、値の範囲の表、原因ごとの表 |
 | [take-screenshot.md](take-screenshot.md) | 道具 `take_screenshot` | `SHOT` | シーケンス図、道具の一覧、条件の組み合わせの表、原因ごとの表 |
 | [press-key.md](press-key.md) | ツール `press_key` | `KEY` | シーケンス図、ツールの一覧、条件の組み合わせの表、原因ごとの表 |
-| [tap-screen.md](tap-screen.md) | ツール `tap_screen` | `TAP` | シーケンス図、ツールの一覧、条件の組み合わせの表、原因ごとの表 |
+| [tap-screen.md](tap-screen.md) | ツール `tap_screen` | `TAP` | シーケンス図、ツールの一覧、条件の組み合わせの表、値の範囲の表、原因ごとの表 |
 | [agent-client.md](agent-client.md) | qata-agent の呼び出し | `AGT` | シーケンス図、条件の組み合わせの表、原因ごとの表、値の範囲の表 |
 | [startup.md](startup.md) | 起動の設定 | `BOOT` | 条件の組み合わせの表、値の範囲の表、原因ごとの表 |
 | [logging.md](logging.md) | ログの形と、出来事ごとのレベル | `LOG` | ログの形の表、出来事とレベルの表 |

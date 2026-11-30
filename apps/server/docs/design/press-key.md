@@ -56,7 +56,7 @@ MCP の SDK は、引数を `inputSchema` で確かめないので、ツール�
 
 | 番号 | `key` のほかの引数 | `key` | 結果（`invalid_arguments` の二行目） |
 | --- | --- | --- | --- |
-| KEY-ARGS-01 | ある | 問わない | 「press_key が取らない引数：」に、`key` のほかの引数の名前を並べ替えて `, ` でつないだもの |
+| KEY-ARGS-01 | ある | 問わない | 「press_key が取らない引数：」に、`key` のほかの引数の名前を並べ替えて `, ` でつないだもの。名前の長さと数は [tap-screen.md](tap-screen.md) の TAP-RANGE-01・02 で切る |
 | KEY-ARGS-02 | ない（`arguments` を省く・`null`・`{}` も） | ない | 「press_key には引数 key が要る」 |
 | KEY-ARGS-03 | ない | 文字でない（数・`null`・真偽・並び・オブジェクト） | 「key は、キーの名前を文字で渡す」 |
 | KEY-ARGS-04 | ない | 文字だが一覧にない（`Ctrl`、大文字と小文字の違う `keya`、空の文字、前後に空白、長い文字など） | 「key が、受け付けるキーの名前でない。KeyboardEvent.code の値（KeyA・Digit1・Enter など）で渡す」。渡した値は載せない |

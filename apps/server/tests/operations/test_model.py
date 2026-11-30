@@ -9,6 +9,7 @@ import pytest
 from qata_server.errors import Code, QataError
 from qata_server.operations.model import (
     ScreenPosition,
+    names_text,
     parse_key_arguments,
     parse_position_arguments,
 )
@@ -141,3 +142,32 @@ def test_position_is_returned(arguments: dict[str, Any], position: tuple[int, in
     parsed = parse_position_arguments(arguments)
     assert parsed == ScreenPosition(*position)
     assert all(type(value) is int for value in parsed)
+
+
+@pytest.mark.parametrize(
+    ("names", "text"),
+    [
+        pytest.param(["a" * 40], "a" * 40, id="TAP-RANGE-01-limit"),
+        pytest.param(["a" * 41], "a" * 40 + "…", id="TAP-RANGE-01"),
+        pytest.param(list("abcde"), "a, b, c, d, e", id="TAP-RANGE-02-limit"),
+        pytest.param(list("abcdefg"), "a, b, c, d, e ほか 2 個", id="TAP-RANGE-02"),
+    ],
+)
+def test_names_text_is_cut(names: list[str], text: str):
+    """TAP-RANGE-01、TAP-RANGE-02：名前は 40 文字・5 個までを並べ、超えた分は切る。"""
+    assert names_text(names) == text
+
+
+def test_long_other_name_is_cut_for_press_key():
+    """KEY-ARGS-01、TAP-RANGE-01：press_key でも、取らない引数の長い名前は切る。"""
+    with pytest.raises(QataError) as info:
+        parse_key_arguments({"key": "KeyA", "z" * 10000: 1}, NAMES)
+    assert info.value.message == OTHERS + "z" * 40 + "…"
+
+
+def test_many_other_names_are_cut_for_tap_screen():
+    """TAP-ARGS-01、TAP-RANGE-02：tap_screen でも、取らない引数の多い名前は切る。"""
+    arguments = {"x": 0, "y": 0, **{f"n{i}": i for i in range(100)}}
+    with pytest.raises(QataError) as info:
+        parse_position_arguments(arguments)
+    assert info.value.message == TAP_OTHERS + "n0, n1, n10, n11, n12 ほか 95 個"

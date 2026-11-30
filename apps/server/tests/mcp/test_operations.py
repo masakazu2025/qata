@@ -162,6 +162,7 @@ async def test_lists_tap_screen():
         "x は右・y は下",
         "position_out_of_screen",
         "agent_timeout のときは、タップされたか分からない",
+        "呼び直すと、二回タップすることがある",
     ]:
         assert words in tool.description
 

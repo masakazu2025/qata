@@ -6,7 +6,7 @@ docs/design/tap-screen.md の TAP-ARGS。
 
 from __future__ import annotations
 
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Mapping, Sequence
 from typing import Any, NamedTuple
 
 from ..errors import Code, QataError
@@ -16,6 +16,10 @@ KEY = "key"
 TAP_SCREEN = "tap_screen"
 X = "x"
 Y = "y"
+
+# 説明に載せる、取らない引数の名前の上限（TAP-RANGE-01・02）
+MAX_NAME_CHARS = 40
+MAX_NAMES = 5
 
 
 def parse_key_arguments(
@@ -30,7 +34,7 @@ def parse_key_arguments(
     if others:
         raise QataError(
             Code.INVALID_ARGUMENTS,
-            f"{PRESS_KEY} が取らない引数：{', '.join(others)}",
+            f"{PRESS_KEY} が取らない引数：{names_text(others)}",
         )
     if KEY not in args:
         raise QataError(Code.INVALID_ARGUMENTS, f"{PRESS_KEY} には引数 {KEY} が要る")
@@ -61,7 +65,7 @@ def parse_position_arguments(arguments: Mapping[str, Any] | None) -> ScreenPosit
     args = arguments or {}
     others = sorted(name for name in args if name not in (X, Y))
     if others:
-        raise _invalid(f"{TAP_SCREEN} が取らない引数：{', '.join(others)}")
+        raise _invalid(f"{TAP_SCREEN} が取らない引数：{names_text(others)}")
     missing = [name for name in (X, Y) if name not in args]
     if missing:
         raise _invalid(f"{TAP_SCREEN} には引数 {', '.join(missing)} が要る")
@@ -92,6 +96,21 @@ def as_integer(value: object) -> int | None:
     if isinstance(value, float) and value.is_integer():
         return int(value)
     return None
+
+
+def names_text(names: Sequence[str]) -> str:
+    """取らない引数の名前を、長さと数を切って並べる（TAP-RANGE-01・02）。
+
+    名前は呼ぶ側が決める文字なので、説明が長くならないようにする。
+    """
+    shown = [
+        name if len(name) <= MAX_NAME_CHARS else name[:MAX_NAME_CHARS] + "…"
+        for name in names[:MAX_NAMES]
+    ]
+    text = ", ".join(shown)
+    if len(names) > MAX_NAMES:
+        text += f" ほか {len(names) - MAX_NAMES} 個"
+    return text
 
 
 def _invalid(message: str) -> QataError:
