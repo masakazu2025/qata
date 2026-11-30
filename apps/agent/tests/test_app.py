@@ -12,11 +12,11 @@ from jsonschema import Draft202012Validator
 from PIL import ImageGrab
 from starlette.exceptions import HTTPException
 
-from qata_agent import screenshot
 from qata_agent.app import create_app, is_loopback
 from qata_agent.problem import KINDS, AgentError, Code
-from qata_agent.screenshot import REASONS, ScreenshotError, capture_png
 from qata_agent.session import ScreenState
+from qata_agent.windows import screenshot
+from qata_agent.windows.screenshot import REASONS, ScreenshotError, capture_png
 
 from .conftest import LOCAL, make_client, png_bytes
 

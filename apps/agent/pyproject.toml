@@ -51,19 +51,18 @@ max-args = 5
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 # Windows の API は windows/ だけが import する（app-structure.md の「import の向き」）。
-# windows/ はステップ 1 で作る。それまでは、今 import しているファイルだけを下の per-file-ignores で外す
+# windows/ とそのテストだけを、下の per-file-ignores で外す
 "ctypes".msg = "Windows の API は windows/ に置く"
 "pywinauto".msg = "Windows の API は windows/ に置く"
 
 [tool.ruff.lint.per-file-ignores]
-# session.py は、windows/ ができるまで Windows の API（ctypes）を呼ぶところ。ステップ 1 で windows/ に移すときに外しを消す
-"src/qata_agent/session.py" = ["TID251"]
+# windows/ は Windows の API を呼ぶところ
+"src/qata_agent/windows/**" = ["TID251"]
 # テストは assert で確かめ（S101）、決まった値（ポート・大きさ・状態の番号）を並べて期待と比べる（PLR2004）。
 # 0.0.0.0 は、断る相手と知らない引数の値として渡すだけで、待ち受けには使わない（S104）
 "tests/**" = ["S101", "PLR2004", "S104"]
-# 本物の Windows の API（ctypes）を呼ぶテストは、session.py と同じく windows/ ができるまで外す
-"tests/test_session.py" = ["TID251"]
-"tests/test_screenshot.py" = ["TID251"]
+# windows/ のテストは、本物の Windows の API（ctypes）を呼んで確かめる
+"tests/windows/**" = ["TID251"]
 
 [tool.pyright]
 pythonVersion = "3.12"
@@ -83,19 +82,29 @@ dev = [
 ]
 
 # import の向き（app-structure.md の「import の向き」）。uv run lint-imports で確かめる。
-# 今あるのは口（app.py）と起動（__main__.py）と、平らに置いた中身だけ。
-# api/・windows/ を作るとき（ステップ 1）に、そのフォルダの決まりを足す
+# 口は api/、組み立てと起動は app.py と __main__.py。ほかは中身
 [tool.importlinter]
 root_package = "qata_agent"
 
 [[tool.importlinter.contracts]]
-name = "中身は口（app）と起動（__main__）を import しない"
+name = "中身は口（api）と組み立て（app）と起動（__main__）を import しない"
 type = "forbidden"
 source_modules = [
     "qata_agent.log",
     "qata_agent.problem",
     "qata_agent.runner",
-    "qata_agent.screenshot",
     "qata_agent.session",
+    "qata_agent.windows",
 ]
+forbidden_modules = ["qata_agent.api", "qata_agent.app", "qata_agent.__main__"]
+
+[[tool.importlinter.contracts]]
+name = "口（api）は組み立て（app）と起動（__main__）を import しない"
+type = "forbidden"
+source_modules = ["qata_agent.api"]
 forbidden_modules = ["qata_agent.app", "qata_agent.__main__"]
+
+[[tool.importlinter.contracts]]
+name = "口（api）の道どうしは import しない"
+type = "independence"
+modules = ["qata_agent.api.*"]

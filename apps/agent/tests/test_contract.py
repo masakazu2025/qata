@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 import yaml
@@ -67,8 +68,22 @@ def test_app_responses_are_in_contract():
             )
 
 
+def route_paths(routes: Iterable[object]) -> set[str]:
+    """道のパス。include_router で足した道は、足した router の中までたどる。"""
+    paths: set[str] = set()
+    for route in routes:
+        path = getattr(route, "path", None)
+        if isinstance(path, str):
+            paths.add(path)
+            continue
+        router = getattr(route, "original_router", None)
+        assert router is not None, f"パスの分からない道: {route!r}"
+        paths |= route_paths(getattr(router, "routes", []))
+    return paths
+
+
 def test_routes_outside_contract_are_framework_only():
     """SHOT-ROUTE-03：契約にないパスは、FastAPI が足す口だけ。"""
     app = create_app()
-    paths = {getattr(route, "path", "") for route in app.routes}
+    paths = route_paths(app.routes)
     assert paths - set(contract()["paths"]) <= FRAMEWORK_PATHS

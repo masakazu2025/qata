@@ -1,11 +1,11 @@
-"""撮る処理を、待つ時間の上限を置いて回す。
+"""中身（撮る処理・押す処理）を、待つ時間の上限を置いて回す。
 
-撮る処理（Pillow の ImageGrab.grab など）は途中で止める口がない。
-上限を過ぎても終わらない撮る処理は、別のスレッドで回したまま待つのをやめる。
-そういう撮る処理が残っている間は、新しく撮り始めずにすぐ返し、
+Pillow の撮る処理や Windows の API は、途中で止める口がない。
+上限を過ぎても終わらない処理は、別のスレッドで回したまま待つのをやめる。
+そういう処理が残っている間は、新しく始めずにすぐ返し、
 返らない呼び出しが積み重ならないようにする。
 
-docs/design/screenshot.md の SHOT-WAIT と SHOT-RANGE-02。
+docs/design/screenshot.md の SHOT-WAIT と SHOT-RANGE-02。理由は docs/adr/0007・0011。
 """
 
 from __future__ import annotations
@@ -16,37 +16,53 @@ import contextvars
 import logging
 import threading
 from collections.abc import Callable
+from dataclasses import dataclass
 
-from .screenshot import PREFIX, ScreenshotError
+from .problem import AgentError
 
 logger = logging.getLogger(__name__)
 
-# qata-server が qata-agent を待つ時間（15 秒）より短くする
-CAPTURE_TIMEOUT = 10.0
+
+@dataclass(frozen=True)
+class Wording:
+    """操作ごとのエラーの文とログの文。{timeout} には上限の秒数が入る。"""
+
+    error: Callable[[str], AgentError]
+    """エラーの文から、その操作の例外を作る。"""
+    timed_out: str
+    """上限を過ぎても終わらなかったときの文。"""
+    still_running: str
+    """上限を過ぎた処理が残っている間に呼ばれたときの文。"""
+    late: str
+    """上限を過ぎた処理が終わったときのログの主語（「上限を過ぎた撮る処理」など）。"""
+    succeeded: str
+    """上限を過ぎた処理が、例外でなく終わったときのログの文。"""
+    thread: str
+    """処理を回すスレッドの名前。"""
 
 
-class _Job:
-    """一回の撮る処理。状態は CaptureRunner の lock の中で読み書きする。"""
+class _Job[T]:
+    """一回の処理。状態は TimedRunner の lock の中で読み書きする。"""
 
     def __init__(self) -> None:
-        self.result: bytes | None = None
+        self.result: list[T] = []
         self.error: BaseException | None = None
         self.finished = False
         self.abandoned = False
 
-    def outcome(self) -> bytes:
-        """終わった撮る処理の結果を返す。例外で終わっていたら、それを投げ直す。"""
+    def outcome(self) -> T:
+        """終わった処理の結果を返す。例外で終わっていたら、それを投げ直す。"""
         if self.error is not None:
             raise self.error
-        if self.result is None:  # 撮る処理は bytes を返すので、ここには来ない
-            raise RuntimeError("撮る処理が結果を返さなかった")
-        return self.result
+        if not self.result:  # 終わった処理には結果か例外があるので、ここには来ない
+            raise RuntimeError("処理が結果を返さなかった")
+        return self.result[0]
 
 
 def _notifier(
     loop: asyncio.AbstractEventLoop, done: asyncio.Event
 ) -> Callable[[], None]:
-    """撮る処理のスレッドから、待つ側の loop に終わりを知らせる関数を作る。"""
+    """処理のスレッドから、待つ側の loop に終わりを知らせる関数を作る。"""
 
     def notify() -> None:
         # 待つ側の loop がもう閉じているときは、知らせる相手がいない
@@ -56,21 +72,11 @@ def _notifier(
     return notify
 
 
-def _late_outcome(error: BaseException | None) -> str:
-    # 例外の型と文だけを添える。要求の中身は撮る処理に渡らないので、
-    # 秘密は入らない（ERR-SECRET-02）
-    if error is None:
-        return "画像が撮れた"
-    return f"例外で終わった: {type(error).__name__}: {error}"
+class TimedRunner:
+    """処理を別のスレッドで回し、上限まで待つ。操作ごとに一つ作る。"""
 
-
-class CaptureRunner:
-    """撮る処理を別のスレッドで回し、上限まで待つ。"""
-
-    def __init__(
-        self, capture: Callable[[], bytes], timeout: float = CAPTURE_TIMEOUT
-    ) -> None:
-        self._capture = capture
+    def __init__(self, wording: Wording, timeout: float) -> None:
+        self._wording = wording
         self._timeout = timeout
         self._lock = threading.Lock()
         self._abandoned = 0
@@ -81,21 +87,21 @@ class CaptureRunner:
 
     @property
     def abandoned(self) -> int:
-        """上限を過ぎても終わっていない撮る処理の数。"""
+        """上限を過ぎても終わっていない処理の数。"""
         with self._lock:
             return self._abandoned
 
-    async def run(self) -> bytes:
+    async def run[T](self, work: Callable[[], T]) -> T:
         self._refuse_while_abandoned()
         done = asyncio.Event()
-        job = _Job()
+        job: _Job[T] = _Job()
         notify = _notifier(asyncio.get_running_loop(), done)
-        # 呼んだ口のログの文脈を、撮る処理のスレッドにも引き継ぐ（LOG-CTX-02）
+        # 呼んだ口のログの文脈を、処理のスレッドにも引き継ぐ（LOG-CTX-02）
         context = contextvars.copy_context()
         threading.Thread(
             target=context.run,
-            args=(self._work, job, notify),
-            name="qata-capture",
+            args=(self._work, work, job, notify),
+            name=self._wording.thread,
             daemon=True,
         ).start()
         try:
@@ -105,27 +111,36 @@ class CaptureRunner:
             # 上限を過ぎたちょうどそのときに終わっていたら、その結果を返す
         return job.outcome()
 
+    def _message(self, template: str) -> str:
+        return template.format(timeout=f"{self._timeout:g}")
+
     def _refuse_while_abandoned(self) -> None:
         with self._lock:
             if self._abandoned:  # SHOT-WAIT-02
-                raise ScreenshotError(
-                    f"{PREFIX}前に撮り始めた処理が、{self._timeout:g} 秒を過ぎても"
-                    "まだ終わっていない"
-                )
+                raise self._wording.error(self._message(self._wording.still_running))
 
-    def _abandon_unless_finished(self, job: _Job) -> None:
+    def _abandon_unless_finished[T](self, job: _Job[T]) -> None:
         with self._lock:
             if not job.finished:  # SHOT-WAIT-05・06
                 job.abandoned = True
                 self._abandoned += 1
-                raise ScreenshotError(
-                    f"{PREFIX}撮る処理が {self._timeout:g} 秒のうちに終わらなかった"
+                raise self._wording.error(
+                    self._message(self._wording.timed_out)
                 ) from None
 
-    def _work(self, job: _Job, notify: Callable[[], None]) -> None:
-        """撮る処理のスレッドで回す。"""
+    def _late_outcome(self, error: BaseException | None) -> str:
+        # 例外の型と文だけを添える。要求の中身は処理に渡す決まった値だけなので、
+        # 秘密は入らない（ERR-SECRET-02）
+        if error is None:
+            return self._wording.succeeded
+        return f"例外で終わった: {type(error).__name__}: {error}"
+
+    def _work[T](
+        self, work: Callable[[], T], job: _Job[T], notify: Callable[[], None]
+    ) -> None:
+        """処理のスレッドで回す。"""
         try:
-            job.result = self._capture()
+            job.result.append(work())
         except BaseException as e:  # 待つ側で投げ直す
             job.error = e
         finally:
@@ -134,9 +149,9 @@ class CaptureRunner:
                 if job.abandoned:  # SHOT-WAIT-08
                     self._abandoned -= 1
                     logger.warning(
-                        "上限を過ぎた撮る処理が終わった（%s。結果は捨てた）。"
-                        "残っている撮る処理は %d",
-                        _late_outcome(job.error),
+                        "%sが終わった（%s。結果は捨てた）。残っている処理は %d",
+                        self._wording.late,
+                        self._late_outcome(job.error),
                         self._abandoned,
                     )
             notify()

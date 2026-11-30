@@ -9,9 +9,9 @@ import sys
 import pytest
 from PIL import Image, ImageGrab
 
-from qata_agent import screenshot
-from qata_agent.screenshot import REASONS, ScreenshotError, capture_png
 from qata_agent.session import ScreenState
+from qata_agent.windows import screenshot
+from qata_agent.windows.screenshot import REASONS, ScreenshotError, capture_png
 
 NOT_VISIBLE = [
     pytest.param(ScreenState.LOCKED, id="locked"),

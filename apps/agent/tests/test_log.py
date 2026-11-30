@@ -16,8 +16,8 @@ import pytest
 from qata_agent import __main__ as cli
 from qata_agent import log
 from qata_agent.app import create_app
-from qata_agent.runner import CaptureRunner
-from qata_agent.screenshot import ScreenshotError
+from qata_agent.runner import TimedRunner
+from qata_agent.windows.screenshot import ScreenshotError
 
 from .conftest import make_client, no_logging_config, png_bytes
 from .test_runner import wait_until
@@ -187,7 +187,7 @@ def test_late_capture_warning_keeps_operation(lines: Lines):
     assert make_client(app).get("/screenshot").status_code == 503
     gate.set()
     assert finished.wait(5)
-    runner: CaptureRunner = app.state.runner
+    runner: TimedRunner = app.state.screenshot.runner
     wait_until(lambda: runner.abandoned == 0)
     [line] = [x for x in lines.lines if " qata_agent.runner " in x]
     match = HEAD.match(line)

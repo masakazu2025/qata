@@ -26,3 +26,4 @@ app-structure.md の「設計の型」で、組み立ては「FastAPI の `Depen
 ## 影響
 
 * `api/<操作>.py` に口を分けるとき（ステップ 1）に、口が `CaptureRunner` などを受ける形を `Depends`（`request.app.state` から引く）にする。そのとき、組み立ては今のまま `create_app` の一か所に置く
+  * 追記（2026-11-30）：要件 0004 で `api/` に分けた。`create_app` が道ごとに使うもの（`/screenshot` なら撮る処理と `TimedRunner`）を組み立てて `app.state` に置き、道は `Depends` でそれを引く。テストは今までどおり `create_app` の引数で差し替える。道の足し方は [0012](0012-operation-registry.md)
