@@ -21,6 +21,16 @@ jobs:
           node-version: 24
       - run: node .github/scripts/check-rule-size.mjs
 
+  agent-models:
+    # 担当の定義に model があり、決めた値か（.claude/lead/rules-upkeep.md の「担当のモデル」）
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - run: node .github/scripts/check-agent-models.mjs
+
   closing-pr:
     # 要件の issue を閉じる PR に、docs/ の変更と、振り返りの「決まりの見直し」の節があるか
     if: github.event_name == 'pull_request'
