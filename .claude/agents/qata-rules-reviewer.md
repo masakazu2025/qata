@@ -29,6 +29,7 @@ color: yellow
 * ルートの `CLAUDE.md`・`README.md`、`.claude/lead/`、`.claude/agents/`、`.claude/skills/`、`.claude/hooks/`、`.claude/scripts/`
 * `.github/workflows/`・`.github/scripts/`・`.github/rule-limits.json`
 * `apps/*/CLAUDE.md`、`ideas/README.md`・`requirements/README.md`・`retrospectives/README.md`
+
 材料：
 
 * 直近の三つの振り返り（`retrospectives/`）と、その要件の作業者の PR に付いたレビューのコメント（`gh pr view <番号> --comments`。issue の本文に PR の一覧がある）。人の判断の issue（`gh issue list --label 人の判断 --state all`）
