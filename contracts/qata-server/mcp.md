@@ -38,6 +38,27 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
   { "type": "text", "text": "agent_unreachable\nqata-agent（http://127.0.0.1:8000）につながらない" }
   ```
 
+### `press_key`
+
+テストする端末で、名前で指したキーを一つ押して、すぐ離す。qata-server が qata-agent の `POST /key-press`（[../qata-agent/openapi.yaml](../qata-agent/openapi.yaml)）を呼んで押す。キーは、そのときキーボードのフォーカスがあるところに届く。
+
+* 説明（クライアントに見せる `description`）：「テストする端末で、名前で指したキーを一つ押す」という意味のことと、キーの名前の書き方（W3C の `KeyboardEvent.code` の値。`KeyA`・`Digit1`・`Enter`・`F5` など）を書く
+
+* 引数：`key`（必須）。`inputSchema` は次のとおり。`key` の受け付ける名前の一覧は、[../schemas/key-name.schema.json](../schemas/key-name.schema.json) だけを正とし、ここには写さない。qata-server は、その `enum` を `inputSchema` に入れて出す
+
+  ```json
+  {
+    "type": "object",
+    "properties": { "key": { "type": "string", "enum": ["<key-name.schema.json の enum>"] } },
+    "required": ["key"],
+    "additionalProperties": false
+  }
+  ```
+
+* 押せたとき：`isError` は `false`。`content` に文字を一つ入れる。文字は「キー <名前> を押した」
+
+* 押せなかったとき：`take_screenshot` と同じく、`isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、qata-agent を呼ばずに `invalid_arguments` で断る
+
 ## エラーの code
 
 | `code` | どんなとき |
@@ -45,7 +66,8 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 | `agent_unreachable` | qata-agent につながらない（起動していない、場所の設定が違うなど） |
 | `agent_timeout` | qata-agent につながったが、待つ時間の上限までに応答がない |
 | `screenshot_failed` | qata-agent が `screenshot_failed` を返した（ロック中・ログオフ中、デスクトップのないセッションなど）。qata-agent の `detail` を説明に入れる |
-| `agent_error` | qata-agent が `screenshot_failed` 以外のエラーを返した、応答が PNG でない、など qata-agent の応答がおかしい |
+| `input_failed` | qata-agent が `input_failed` を返した（ロック中・ログオフ中など）。qata-agent の `detail` を説明に入れる |
+| `agent_error` | qata-agent が `screenshot_failed` 以外のエラーを返した、応答が PNG でない、など qata-agent の応答がおかしい。`press_key` では、qata-agent が `input_failed` 以外のエラーを返した、応答の形が契約と違う、など |
 | `invalid_arguments` | 道具に、受け付けない引数を渡した |
 | `internal_error` | ほかのどれでもない、予期しないエラー。中の様子が漏れないよう、説明は付けない |
 
