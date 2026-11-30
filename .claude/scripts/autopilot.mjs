@@ -24,6 +24,10 @@ const opt = (k, d) => {
 const IDEA = opt("--idea", "ideas/0001-legacy-app-testing");
 const MAX_RUNS = Number(opt("--max-runs", "3")); // 立てる（続ける）セッションの数の上限
 const LAST_STEP = Number(opt("--last-step", "Infinity")); // この番号より後のステップは始めない
+if (LAST_STEP !== Infinity && !(Number.isInteger(LAST_STEP) && LAST_STEP > 0)) {
+  console.error(`--last-step には正の整数を渡す（受け取った値：${opt("--last-step")}）`);
+  process.exit(1);
+}
 const SLEEP_WHEN_DONE = flag("--sleep-when-done");
 const DRY = flag("--dry-run");
 const IDLE_MIN = 15; // 人が触ってからこれだけ経っていなければ、スリープしない
@@ -197,7 +201,7 @@ function writeReport(runs, reason, decisions, sleepNote) {
 async function main() {
   const runs = [];
   let reason = "";
-  log(`始めた：${IDEA}、最大 ${MAX_RUNS} セッション${SLEEP_WHEN_DONE ? "、終わったらスリープ" : ""}${DRY ? "（試し）" : ""}`);
+  log(`始めた：${IDEA}、最大 ${MAX_RUNS} セッション${Number.isFinite(LAST_STEP) ? `、ステップ ${LAST_STEP} まで` : ""}${SLEEP_WHEN_DONE ? "、終わったらスリープ" : ""}${DRY ? "（試し）" : ""}`);
   while (true) {
     if (runs.length >= MAX_RUNS) {
       reason = `決めたセッションの数（${MAX_RUNS}）を回した`;
@@ -207,7 +211,8 @@ async function main() {
     const blocked = blockedSteps(decisions);
     const step = readSteps().find((s) => s.status !== "完了" && !state.done.includes(s.no) && !blocked[s.no] && s.no <= LAST_STEP);
     if (!step) {
-      reason = Number.isFinite(LAST_STEP) ? `ステップ ${LAST_STEP} までを回し終えた（止めた流れ：${Object.keys(blocked).join("、") || "なし"}）` : Object.keys(blocked).length ? `残りのステップがない（止めた流れ：${Object.keys(blocked).join("、")}）` : "ステップを回し終えた";
+      const upTo = Number.isFinite(LAST_STEP) ? `ステップ ${LAST_STEP} まで` : "";
+      reason = Object.keys(blocked).length ? `${upTo}残りのステップがない（止めた流れ：${Object.keys(blocked).join("、")}）` : `${upTo}${upTo ? "を" : "ステップを"}回し終えた`;
       break;
     }
     const target = sessionFor(step);
