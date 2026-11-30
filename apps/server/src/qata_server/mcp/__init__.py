@@ -1,6 +1,6 @@
-"""MCP の口。契約はルートの contracts/qata-server/mcp.md。
+"""MCP のインターフェース。契約はルートの contracts/qata-server/mcp.md。
 
-道具の登録は server.py、道具は tools/ に組ごとに一つ。
+ツールの登録は server.py、ツールは tools/ に組ごとに一つ。
 """
 
 from .server import create_mcp_server

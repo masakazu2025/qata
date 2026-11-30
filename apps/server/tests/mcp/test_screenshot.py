@@ -53,14 +53,15 @@ def error_lines(result: CallToolResult) -> list[str]:
 async def test_lists_take_screenshot():
     """SHOT-LIST-01、SHOT-LIST-02、SHOT-LIST-03
 
-    道具は take_screenshot だけで、形は契約どおり。
+    道具に take_screenshot があり（名前の順に並ぶ）、形は契約どおり。
     """
     async with Client(create_mcp_server(FakeSource(png_bytes()))) as client:
         tools = (await client.list_tools()).tools
-    assert [tool.name for tool in tools] == ["take_screenshot"]
-    assert tools[0].description
-    assert "全モニター" in tools[0].description
-    assert tools[0].input_schema == {
+    assert [tool.name for tool in tools] == ["press_key", "take_screenshot"]
+    tool = tools[1]
+    assert tool.description
+    assert "全モニター" in tool.description
+    assert tool.input_schema == {
         "type": "object",
         "properties": {},
         "additionalProperties": False,

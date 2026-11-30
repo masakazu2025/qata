@@ -1,6 +1,6 @@
 # MCP の口
 
-`http://127.0.0.1:<ポート>/mcp` で MCP の Streamable HTTP を待ち受ける。同じ端末からだけ受け、道具の呼び出しを [take-screenshot.md](take-screenshot.md) に渡す。
+`http://127.0.0.1:<ポート>/mcp` で MCP の Streamable HTTP を待ち受ける。同じ端末からだけ受け、ツールの呼び出しを、ツールの登録の表（[ADR 0013](../adr/0013-tool-registry.md)）から引いたツール（[take-screenshot.md](take-screenshot.md)・[press-key.md](press-key.md)）に渡す。
 
 関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md）
 関わる契約：contracts/qata-server/mcp.md（つなぎ方）、contracts/schemas/problem.schema.json、contracts/README.md（アプリ共通の code）

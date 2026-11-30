@@ -82,6 +82,8 @@
 | BOOT-CAUSE-08 | 待ち受けのポートを、ほかのプログラムが使っている | 待ち受けるとき（uvicorn） | 止まる（終了コード 3） | uvicorn のログの `error while attempting to bind on address` と、アドレスとポート |
 | BOOT-CAUSE-09 | qata-agent が起動していない、場所が違う | 起動のときは確かめない | 起動する。道具を呼んだときに `agent_unreachable`（[agent-client.md](agent-client.md) の AGT-CAUSE-01） | 道具の結果で分かる |
 
+キーの名前の一覧を読めないときも、待ち受ける前に止まる（[press-key.md](press-key.md) の KEY-CAUSE-05）。
+
 BOOT-CAUSE-07・08 は、要件にも契約にもなく、作り方（argparse と uvicorn で起動する）を選んだことで生まれた原因。BOOT-CAUSE-09 は、qata-agent を qata-server のあとから起動してもよいように、起動のときに確かめないと決めたもの。
 
 ## 要件の段への提案

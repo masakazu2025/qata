@@ -54,7 +54,7 @@ async def test_take_screenshot_over_streamable_http(mcp_url: str):
     async with Client(mcp_url) as client:
         tools = (await client.list_tools()).tools
         result = await client.call_tool("take_screenshot", {})
-    assert [tool.name for tool in tools] == ["take_screenshot"]
+    assert "take_screenshot" in [tool.name for tool in tools]
     assert result.is_error is False
     image = result.content[0]
     assert isinstance(image, ImageContent)
@@ -91,6 +91,57 @@ async def test_agent_not_running_is_agent_unreachable(unreachable_mcp_url: str):
     assert text.text.split("\n")[0] == "agent_unreachable"
 
 
+@pytest.mark.anyio
+async def test_press_key_over_streamable_http(mcp_url: str):
+    """KEY-SEQ-01、KEY-FORM-01、EP-SEQ-01：press_key を呼ぶと、押したことが返る。"""
+    async with Client(mcp_url) as client:
+        result = await client.call_tool("press_key", {"key": "Enter"})
+    assert result.is_error is False
+    text = result.content[0]
+    assert isinstance(text, TextContent)
+    assert text.text == "キー Enter を押した"
+
+
+@pytest.mark.anyio
+async def test_press_key_on_locked_screen_is_input_failed(locked_mcp_url: str):
+    """KEY-SEQ-02、KEY-CAUSE-02、AGT-PRESS-06：ロック中は input_failed と detail。"""
+    async with Client(locked_mcp_url) as client:
+        result = await client.call_tool("press_key", {"key": "KeyA"})
+    assert result.is_error is True
+    text = result.content[0]
+    assert isinstance(text, TextContent)
+    assert text.text == "input_failed\n画面がロックされている"
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("arguments", "code"),
+    [
+        pytest.param({}, "invalid_arguments", id="KEY-ARGS-02-http"),
+        pytest.param({"key": "Ctrl"}, "invalid_arguments", id="KEY-ARGS-04-http"),
+        pytest.param({"key": "keya"}, "invalid_arguments", id="KEY-ARGS-04-case"),
+        pytest.param(
+            {"key": "KeyA", "x": 1}, "invalid_arguments", id="KEY-ARGS-01-http"
+        ),
+        pytest.param({"key": "KeyA"}, "agent_unreachable", id="KEY-CAUSE-03-http"),
+    ],
+)
+async def test_press_key_without_agent(
+    unreachable_mcp_url: str, arguments: dict[str, object], code: str
+):
+    """KEY-SEQ-03、KEY-CAUSE-01、KEY-CAUSE-03、AGT-CAUSE-01
+
+    qata-agent が止まっていても、引数の誤りは invalid_arguments で断る。
+    正しい引数なら agent_unreachable。
+    """
+    async with Client(unreachable_mcp_url) as client:
+        result = await client.call_tool("press_key", arguments)
+    assert result.is_error is True
+    text = result.content[0]
+    assert isinstance(text, TextContent)
+    assert text.text.split("\n")[0] == code
+
+
 def test_arguments_over_http_are_invalid_arguments(mcp_url: str):
     """SHOT-CAUSE-01：Streamable HTTP を通しても、SDK は引数を確かめず、道具が断る。"""
     response = httpx.post(
@@ -116,7 +167,8 @@ def test_post_without_accept_is_answered_in_json(mcp_url: str):
     response = httpx.post(mcp_url, json=LIST)
     assert response.status_code == 200
     assert response.headers["content-type"].startswith("application/json")
-    assert response.json()["result"]["tools"][0]["name"] == "take_screenshot"
+    names = [tool["name"] for tool in response.json()["result"]["tools"]]
+    assert "take_screenshot" in names
 
 
 def test_get_opens_an_event_stream(mcp_url: str):

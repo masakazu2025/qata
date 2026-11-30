@@ -17,3 +17,5 @@
 | [0009](0009-errors-at-the-edge.md) | エラーは、中身が `QataError` を投げ、口が `errors.py` の表で契約の code と形に変える | 決めた |
 | [0010](0010-assembly.md) | 組み立ては `__main__` と `create_app` で一度にし、口には型で渡す | 決めた |
 | [0011](0011-async.md) | 口も中身も `async def` で書く | 決めた |
+| [0012](0012-key-names-from-contract.md) | キーの名前の一覧は、契約のファイルを起動のときに読む | 決めた（仮） |
+| [0013](0013-tool-registry.md) | MCP の道具は、登録の表に各ファイルが自分を登録する | 決めた |

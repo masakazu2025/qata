@@ -1,16 +1,19 @@
 """qata-agent を呼ぶ。口は contracts/qata-agent/openapi.yaml。
 
 図や表は docs/design/agent-client.md（AGT-SEQ・AGT-CAUSE・AGT-RANGE）。
+GET /screenshot と POST /key-press で、つなぐ・読むときの扱いは同じ。
 """
 
 from __future__ import annotations
 
 import logging
+from typing import Any
 
 import anyio
 import httpx
 
 from ..errors import Code, QataError
+from .key_press import MAX_KEY_PRESS_BYTES, check_key_press
 from .response import (
     MAX_PNG_BYTES,
     Reply,
@@ -52,22 +55,53 @@ class AgentClient:
         return QataError(code, f"{self.place}{what}")
 
     async def get_screenshot(self) -> bytes:
+        reply = await self._call(
+            "GET", "/screenshot", accept="image/png", max_ok_bytes=self.max_png_bytes
+        )
+        return extract_screenshot(reply, self.place)
+
+    async def press_key(self, key: str) -> None:
+        """キーを一つ押させる。key は一覧の中の名前（ツールが確かめたもの）。"""
+        logger.debug("qata-agent にキーを押させる：%s", key)
+        reply = await self._call(
+            "POST",
+            "/key-press",
+            accept="application/json",
+            max_ok_bytes=MAX_KEY_PRESS_BYTES,
+            body={"key": key},
+        )
+        check_key_press(reply, key, self.place)
+
+    async def _call(
+        self,
+        method: str,
+        path: str,
+        *,
+        accept: str,
+        max_ok_bytes: int,
+        body: dict[str, Any] | None = None,
+    ) -> Reply:
         try:
             # httpx の timeout は一回の読み書きごとなので、全体の上限を別に置く
             with anyio.fail_after(self.timeout):
-                reply = await self._get(f"{self.base_url}/screenshot")
+                return await self._send(method, path, accept, max_ok_bytes, body)
         except TooLargeError as exc:
             logger.debug("qata-agent の応答が大きすぎる")
             raise self._fail(
                 Code.AGENT_ERROR,
-                "の応答が大きすぎる"
-                f"（HTTP 200、上限 {self.max_png_bytes // (1024 * 1024)} MB）",
+                f"の応答が大きすぎる（HTTP 200、上限 {size_text(max_ok_bytes)}）",
             ) from exc
         except (httpx.HTTPError, httpx.InvalidURL, TimeoutError) as exc:
             raise self._transport_failure(exc) from exc
-        return extract_screenshot(reply, self.place)
 
-    async def _get(self, url: str) -> Reply:
+    async def _send(
+        self,
+        method: str,
+        path: str,
+        accept: str,
+        max_ok_bytes: int,
+        body: dict[str, Any] | None,
+    ) -> Reply:
         async with (
             httpx.AsyncClient(
                 transport=self._transport,
@@ -77,13 +111,14 @@ class AgentClient:
                 follow_redirects=False,
             ) as client,
             client.stream(
-                "GET",
-                url,
+                method,
+                f"{self.base_url}{path}",
+                json=body,
                 # 圧縮を受けない（docs/adr/0007）
-                headers={"Accept": "image/png", "Accept-Encoding": "identity"},
+                headers={"Accept": accept, "Accept-Encoding": "identity"},
             ) as response,
         ):
-            return await read_reply(response, self.max_png_bytes)
+            return await read_reply(response, max_ok_bytes)
 
     def _transport_failure(self, exc: Exception) -> QataError:
         """つなぐ・読むときの例外を QataError にする（AGT-CAUSE）。順に見る。"""
@@ -107,3 +142,9 @@ class AgentClient:
             )
         logger.debug("qata-agent の応答を読めない：%r", exc)
         return self._fail(Code.AGENT_ERROR, f"の応答を読めない（{kind}）")
+
+
+def size_text(size: int) -> str:
+    """上限の大きさを、MB か KB の文字にする（64 MB・64 KB）。"""
+    mib = 1024 * 1024
+    return f"{size // mib} MB" if size >= mib else f"{size // 1024} KB"

@@ -5,7 +5,7 @@ MCP の道具 `take_screenshot`。呼ばれたら、qata-agent を呼ぶ部品�
 関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md。説明の文の秘密）
 関わる契約：contracts/qata-server/mcp.md（道具の形とエラーの code）
 
-コード：`src/qata_server/mcp/tools/screenshot.py`（道具）、`src/qata_server/mcp/server.py`（呼び出しとエラーの結果）、`src/qata_server/errors.py`
+コード：`src/qata_server/mcp/tools/screenshot.py`（ツール）、`src/qata_server/mcp/server.py`（呼び出しとエラーの結果）、`src/qata_server/errors.py`
 テスト：`tests/mcp/test_screenshot.py`、`tests/test_app.py`（Streamable HTTP を通したもの）、`tests/test_contract.py`
 
 ## やり取り（シーケンス図）
@@ -45,7 +45,7 @@ sequenceDiagram
 
 | 番号 | 項目 | 返すもの |
 | --- | --- | --- |
-| SHOT-LIST-01 | 道具 | `take_screenshot` の一つだけ |
+| SHOT-LIST-01 | ツール | `take_screenshot` がある。ほかのツール（[press-key.md](press-key.md) の `press_key`）と並ぶ。並びの順はツールの名前の順 |
 | SHOT-LIST-02 | `inputSchema` | 契約のとおり `{"type": "object", "properties": {}, "additionalProperties": false}`。ほかの項目（`title` など）は足さない |
 | SHOT-LIST-03 | `description` | 「テストする端末の、全モニターを一枚に撮ったスクリーンショットを返す」と、撮れなかったときの文字の書き方 |
 

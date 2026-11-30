@@ -32,11 +32,13 @@ uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を
 
 * 待ち受けるのは `127.0.0.1` だけで、同じ端末からだけ呼べる（[ADR 0004](docs/adr/0004-loopback-only.md)）。止めるときは Ctrl+C
 
-* qata-agent の場所は、`--agent-url` か環境変数 `QATA_AGENT_URL` で変えられる。両方あれば `--agent-url` が勝ち、環境変数が空なら設定していないものとして扱う。既定は `http://127.0.0.1:8000`。場所の後ろに `/screenshot` を付けて呼ぶ
+* qata-agent の場所は、`--agent-url` か環境変数 `QATA_AGENT_URL` で変えられる。両方あれば `--agent-url` が勝ち、環境変数が空なら設定していないものとして扱う。既定は `http://127.0.0.1:8000`。場所の後ろに `/screenshot`・`/key-press` を付けて呼ぶ
 
 * 場所が URL として使えない（ポートが数字でない・範囲の外、`?`・`#`・空白がある、`@` がある（`ユーザー名:パスワード@` も、道の `@` も）など）ときは、起動のときに止まる。エラーの文には、何が誤りかと、どの設定（`--agent-url` か `QATA_AGENT_URL`）から来たかだけを書き、入れた URL は出さない（秘密が入っていても漏らさないため）
 
 * `--port` は半角の数字だけを受け付ける
+
+* 受け付けるキーの名前の一覧は、起動のときに契約の `contracts/schemas/key-name.schema.json` から読む。リポジトリを checkout した中（`apps/server/`）から起動する。読めなければ起動しない（[ADR 0012](docs/adr/0012-key-names-from-contract.md)）。一覧を直したら起動し直す
 
 ### Claude Code に登録する
 
@@ -44,17 +46,18 @@ uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を
 claude mcp add --transport http qata-server http://127.0.0.1:8100/mcp
 ```
 
-ポートを変えたときは、URL のポートも合わせる。登録したら、Claude Code で「画面を見て」などと頼むと、道具 `take_screenshot` が呼ばれる。
+ポートを変えたときは、URL のポートも合わせる。登録したら、Claude Code で「画面を見て」などと頼むとツール `take_screenshot` が、「Enter キーを押して」などと頼むとツール `press_key` が呼ばれる。
 
 ### 道具
 
 | 道具 | 引数 | 返すもの |
 | --- | --- | --- |
 | `take_screenshot` | なし | qata-agent に撮らせた、全モニターを一枚にしたスクリーンショット（MCP の画像、`image/png`） |
+| `press_key` | `key`（必須）：キーの名前。W3C の `KeyboardEvent.code` の値（`KeyA`・`Digit1`・`Enter`・`F5` など）。受け付ける一覧は `contracts/schemas/key-name.schema.json` | qata-agent に、キーを一つ押して離させる。キーは、そのときキーボードのフォーカスがあるところに届く。押せたら文字「キー 〈名前〉 を押した」 |
 
 ### エラー
 
-撮れなかったときは、道具の結果を `isError` にし、文字の一行目に `code`、二行目から説明を書く。
+撮れなかった・押せなかったときは、ツールの結果を `isError` にし、文字の一行目に `code`、二行目から説明を書く。
 
 ```
 agent_unreachable
@@ -63,9 +66,9 @@ qata-agent（http://127.0.0.1:8000）につながらない
 
 どんなときにどれを返すかの一覧は、設計の原因ごとの表を正にする。
 
-* 道具の結果で返すエラー：[take-screenshot.md の「失敗の原因」](docs/design/take-screenshot.md#失敗の原因)、[agent-client.md の「応答の見分け」](docs/design/agent-client.md#応答の見分け)と[「つなぐ・読むときの失敗」](docs/design/agent-client.md#つなぐ読むときの失敗)
+* ツールの結果で返すエラー：[take-screenshot.md の「失敗の原因」](docs/design/take-screenshot.md#失敗の原因)、[press-key.md の「失敗の原因」](docs/design/press-key.md#失敗の原因)、[agent-client.md の「応答の見分け」](docs/design/agent-client.md#応答の見分け)・[「キーを押す応答の見分け」](docs/design/agent-client.md#キーを押す応答の見分け)と[「つなぐ・読むときの失敗」](docs/design/agent-client.md#つなぐ読むときの失敗)
 * HTTP の口で返すエラー（ほかの端末から呼んだとき、`/mcp` のほかの道を呼んだときなど）：[mcp-endpoint.md の「HTTP の口の失敗」](docs/design/mcp-endpoint.md#http-の口の失敗)
-* 起動のときに止まる原因：[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)
+* 起動のときに止まる原因：[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)と、[press-key.md の KEY-CAUSE-05](docs/design/press-key.md#失敗の原因)
 
 `code` を決めた理由は [ADR 0002](docs/adr/0002-error-codes.md)。
 
@@ -80,7 +83,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 * [contracts/qata-server/mcp.md](../../contracts/qata-server/mcp.md)：MCP の口と道具
 * [contracts/qata-agent/openapi.yaml](../../contracts/qata-agent/openapi.yaml)：qata-agent を呼ぶ口
 
-契約を読むのはテストだけで（`tests/conftest.py` の `CONTRACTS`）、アプリは動くときに契約のファイルを読まない。テストはリポジトリ全体を checkout したうえで回す。
+契約を読むのは、テスト（`tests/conftest.py` の `CONTRACTS`）と、起動のときのキーの名前の一覧（`src/qata_server/operations/key_names.py`。[ADR 0012](docs/adr/0012-key-names-from-contract.md)）だけ。アプリもテストも、リポジトリ全体を checkout したうえで動かす。
 
 ## 開発
 
@@ -100,6 +103,8 @@ uv run lint-imports
 * 大きさ（ファイル・関数の行数）は、リポジトリの根で `python -I .github/scripts/check_code_size.py server --strict` を実行して確かめる
 
 CI（GitHub Actions）は ubuntu-latest で、同じものを回す。
+
+対話できるデスクトップの画面が要るテストはない（qata-agent はモックで置き換えるため）。人がいない間（`QATA_UNATTENDED=1`）も、そのまま `uv run pytest` を実行する。
 
 テストでは qata-agent を本物で立てず、httpx の `MockTransport` でモックに置き換える（`tests/conftest.py` の `fake_agent`）。MCP のインターフェースは、本物の uvicorn で立て、MCP の SDK のクライアントから Streamable HTTP でつないで確かめる（`tests/test_app.py`・`tests/test_loopback.py`）。
 

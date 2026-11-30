@@ -1,0 +1,143 @@
+"""ツール press_key。MCP のクライアントから、同じプロセスの中で呼ぶ。
+
+図や表は docs/design/press-key.md（KEY）と、docs/design/logging.md の LOG-EVENT。
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+
+import pytest
+from mcp import Client
+from mcp.types import CallToolResult, TextContent
+
+from qata_server.errors import Code, QataError
+from qata_server.mcp import create_mcp_server
+from qata_server.operations.key_names import key_names
+
+pytestmark = pytest.mark.anyio
+
+
+class FakeAgent:
+    def __init__(self, error: Exception | None = None) -> None:
+        self.error = error
+        self.pressed: list[str] = []
+
+    async def press_key(self, key: str) -> None:
+        self.pressed.append(key)
+        if self.error is not None:
+            raise self.error
+
+
+async def call(
+    agent: FakeAgent, arguments: dict[str, object] | None = None
+) -> CallToolResult:
+    async with Client(create_mcp_server(agent)) as client:
+        return await client.call_tool("press_key", arguments)
+
+
+def text_of(result: CallToolResult) -> str:
+    assert len(result.content) == 1
+    content = result.content[0]
+    assert isinstance(content, TextContent)
+    return content.text
+
+
+async def test_lists_press_key_with_contract_schema():
+    """KEY-LIST-01、KEY-LIST-02、KEY-LIST-03
+
+    press_key が take_screenshot と並び、inputSchema の enum は契約の一覧そのまま。
+    """
+    async with Client(create_mcp_server(FakeAgent())) as client:
+        tools = {tool.name: tool for tool in (await client.list_tools()).tools}
+    assert set(tools) == {"press_key", "take_screenshot"}
+    tool = tools["press_key"]
+    assert tool.input_schema == {
+        "type": "object",
+        "properties": {"key": {"type": "string", "enum": list(key_names())}},
+        "required": ["key"],
+        "additionalProperties": False,
+    }
+    assert tool.description
+    for words in ["キーを一つ押", "KeyboardEvent.code", "KeyA", "大文字と小文字"]:
+        assert words in tool.description
+
+
+@pytest.mark.parametrize("key", ["KeyA", "Digit1", "Space", "Enter", "F5"])
+async def test_pressed_key_is_reported_as_text(key: str):
+    """KEY-SEQ-01、KEY-FORM-01、KEY-ARGS-05：押せたら、文字を一つだけ返す。"""
+    agent = FakeAgent()
+    result = await call(agent, {"key": key})
+    assert result.is_error is False
+    assert text_of(result) == f"キー {key} を押した"
+    assert agent.pressed == [key]
+
+
+@pytest.mark.parametrize(
+    "arguments",
+    [
+        pytest.param(None, id="KEY-ARGS-02-omitted"),
+        pytest.param({"key": "Ctrl"}, id="KEY-ARGS-04-modifier"),
+        pytest.param({"key": "KeyA", "x": 1}, id="KEY-ARGS-01-extra"),
+    ],
+)
+async def test_invalid_arguments_do_not_call_agent(arguments: dict[str, object] | None):
+    """KEY-SEQ-03、KEY-CAUSE-01：引数が誤っていれば、qata-agent を呼ばずに断る。"""
+    agent = FakeAgent()
+    result = await call(agent, arguments)
+    assert result.is_error is True
+    assert text_of(result).split("\n")[0] == "invalid_arguments"
+    assert agent.pressed == []
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        pytest.param(Code.INPUT_FAILED, id="KEY-CAUSE-02"),
+        pytest.param(Code.AGENT_UNREACHABLE, id="KEY-CAUSE-03-unreachable"),
+        pytest.param(Code.AGENT_TIMEOUT, id="KEY-CAUSE-03-timeout"),
+        pytest.param(Code.AGENT_ERROR, id="KEY-CAUSE-03"),
+    ],
+)
+async def test_failure_puts_code_on_first_line(code: Code):
+    """KEY-SEQ-02、KEY-FORM-02：一行目に code、二行目から説明をそのまま。"""
+    agent = FakeAgent(QataError(code, "説明の一行目\n説明の二行目"))
+    result = await call(agent, {"key": "KeyA"})
+    assert result.is_error is True
+    assert text_of(result) == f"{code}\n説明の一行目\n説明の二行目"
+
+
+async def test_unexpected_error_is_internal_error_without_detail():
+    """KEY-SEQ-04、KEY-FORM-03、KEY-CAUSE-04：予期しない例外は、説明を付けない。"""
+    result = await call(FakeAgent(RuntimeError("中の様子")), {"key": "KeyA"})
+    assert result.is_error is True
+    assert text_of(result) == "internal_error"
+
+
+# ---- LOG-EVENT：ツールの口のログ ----
+
+
+def events(log_lines: Callable[[], list[str]]) -> list[str]:
+    """時刻とアプリの名前を除いた「レベル ロガー 文 文脈」の並び（info から）。"""
+    parts = [line.split(" ", 4) for line in log_lines()]
+    return [f"{level} {rest}" for _, _, level, _, rest in parts if level != "DEBUG"]
+
+
+async def test_tool_logs_call_and_return(log_lines: Callable[[], list[str]]):
+    """LOG-EVENT-01、LOG-EVENT-02：press_key の口の入りと出を、ツールの名前で出す。"""
+    await call(FakeAgent(), {"key": "KeyA"})
+    assert events(log_lines) == [
+        "INFO qata_server.mcp.server ツールが呼ばれた operation=press_key",
+        "INFO qata_server.mcp.server ツールが結果を返した operation=press_key",
+    ]
+
+
+async def test_failure_logs_code(log_lines: Callable[[], list[str]]):
+    """LOG-EVENT-03：エラーの結果は code を出す。一覧にない値はログにも出さない。"""
+    await call(FakeAgent(), {"key": "secret-like-value"})
+    lines = log_lines()
+    assert events(log_lines)[-1] == (
+        "INFO qata_server.mcp.server ツールがエラーを返した"
+        " operation=press_key code=invalid_arguments"
+    )
+    assert not [line for line in lines if "secret-like-value" in line]

@@ -1,6 +1,6 @@
-"""道具 take_screenshot。図や表は docs/design/take-screenshot.md。
+"""ツール take_screenshot。図や表は docs/design/take-screenshot.md。
 
-失敗は QataError を投げ、道具の結果の形に変えるのは server.py の口が受け持つ。
+失敗は QataError を投げ、ツールの結果の形に変えるのは server.py の口が受け持つ。
 """
 
 from __future__ import annotations
@@ -11,6 +11,7 @@ from typing import Any, Protocol
 from mcp.types import CallToolResult, ImageContent, Tool
 
 from ...errors import Code, QataError
+from . import register
 
 TAKE_SCREENSHOT = "take_screenshot"
 
@@ -28,6 +29,7 @@ class ScreenshotSource(Protocol):
     async def get_screenshot(self) -> bytes: ...
 
 
+@register(TAKE_SCREENSHOT, lambda: TAKE_SCREENSHOT_TOOL)
 async def take_screenshot(
     source: ScreenshotSource, arguments: dict[str, Any] | None
 ) -> CallToolResult:
