@@ -14,7 +14,7 @@
 | テンキー | `Numpad0`〜`Numpad9`、`NumpadAdd`、`NumpadSubtract`、`NumpadMultiply`、`NumpadDivide`、`NumpadDecimal`、`NumpadEnter` |
 | 入力と移動 | `Enter`、`Tab`、`Space`、`Backspace`、`Delete`、`Insert`、`Escape`、`Home`、`End`、`PageUp`、`PageDown`、`ArrowUp`、`ArrowDown`、`ArrowLeft`、`ArrowRight` |
 
-一覧の正は [contracts/schemas/key-name.schema.json](../../contracts/schemas/key-name.schema.json) にある。
+上の表は、読みやすくまとめた写し。一覧の正は [contracts/schemas/key-name.schema.json](../../contracts/schemas/key-name.schema.json) にあり、食い違うときは契約が正。
 
 ## qata-agent
 
@@ -66,7 +66,7 @@ Windows の端末の上で動き、その端末の画面を撮り、キーを一
 
 動かして要れば直す。
 
-* キーの名前の一覧は、上の「キーの名前」の 91 個だけ。足すのは、要件で決めてから
+* キーの名前の一覧は、上の「キーの名前」の 91 個だけ。今は足せない。要るときは製品の変更として足す
 * 押せたときの応答は、`200` の `{"key": "<押したキーの名前>"}`
 * 本文の誤りは、どれも `400`（`invalid_request`）で、受け付けなかった値は `detail` に載せない
 * 押せない状態（ロック・画面に出ていない・ログオフ）は、押さずに `503`（`input_failed`）で、`detail` で状態が分かる
