@@ -10,7 +10,7 @@
 
 * [uv](https://docs.astral.sh/uv/)（Python 3.12 は uv が入れる）
 
-* 画面を撮りたいユーザーとしてログオンしていること。サービスのような、デスクトップのないセッションでは撮れない
+* 画面を撮りたい・キーを押したいユーザーとしてログオンしていること。サービスのような、デスクトップのないセッションでは撮れず、押せない
 
 ### 導入のしかた
 
@@ -62,6 +62,8 @@ uv run qata-server                                     # http://127.0.0.1:8100/m
 uv run qata-server --port 8123                         # ポートを変えるとき
 uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を変えるとき
 ```
+
+`press_key` が受け付けるキーの名前は、起動のときに契約のファイル（`contracts/schemas/key-name.schema.json`）から読む。そのため、取ってきたリポジトリの中の `apps/server/` から起動する。読めないときは、理由を標準エラーに出して止まる（終了コード 2）。
 
 qata-agent の場所は、環境変数 `QATA_AGENT_URL` でも変えられる。両方あれば `--agent-url` が使われる。止めるときは Ctrl+C を押す。
 
