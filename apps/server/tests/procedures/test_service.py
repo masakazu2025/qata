@@ -4,7 +4,7 @@ procedure-store.md（STORE-DATA）。"""
 from __future__ import annotations
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import Engine, text
 from sqlalchemy.exc import StatementError
 
 from qata_server.db import open_database
@@ -197,7 +197,74 @@ def test_corrupt_row_is_value_error():
     """PROC-CAUSE-05：保存した操作の並びの形が違うと、読めない。"""
     engine = open_database(None)
     with engine.begin() as connection:
-        connection.execute(text("insert into procedures values ('a', null, '\"x\"')"))
+        connection.execute(
+            text("insert into procedures values ('id1', 'a', null, '\"x\"')")
+        )
     store = SqlProcedureStore(engine)
     with pytest.raises(ValueError, match="形が違う"):
         store.get("a")
+
+
+def store_id(store: SqlProcedureStore, name: str) -> str:
+    from sqlalchemy import select
+    from sqlalchemy.orm import Session
+
+    from qata_server.procedures.store import ProcedureRow
+
+    engine: Engine = store._engine  # pyright: ignore[reportPrivateUsage]  # テストだけが中を見る
+    with Session(engine) as session:
+        row = session.scalars(
+            select(ProcedureRow).where(ProcedureRow.name == name)
+        ).one()
+        return row.id
+
+
+async def test_rename_keeps_content_and_id():
+    """PROC-STATE-13、STORE-DATA-08：名前だけを直し、中身と id は変えない。"""
+    store = make_store()
+    service = make_service(store=store)
+    await service.create(procedure("a"))
+    before = store_id(store, "a")
+    await service.rename("a", "b")
+    assert await service.get("b") == procedure("b")
+    assert (await code_of(service.get("a"))).code == Code.PROCEDURE_NOT_FOUND
+    assert store_id(store, "b") == before
+    await service.update(procedure("b", OPS[:1]))
+    assert store_id(store, "b") == before
+
+
+async def test_recreate_gets_another_id():
+    """STORE-DATA-08：消して同じ名前で作り直すと、別の id になる。"""
+    store = make_store()
+    service = make_service(store=store)
+    await service.create(procedure("a"))
+    first = store_id(store, "a")
+    await service.delete("a")
+    await service.create(procedure("a"))
+    assert store_id(store, "a") != first
+
+
+async def test_rename_to_same_name_changes_nothing():
+    """PROC-STATE-14：同じ名前なら、何も変えずに成功する。"""
+    service = make_service()
+    await service.create(procedure("a"))
+    await service.rename("a", "a")
+    assert await service.get("a") == procedure("a")
+
+
+async def test_rename_missing_and_taken():
+    """PROC-STATE-12、PROC-STATE-15：ない名前・新しい名前がもうある。どちらも変えない。"""
+    service = make_service()
+    error = await code_of(service.rename("a", "b"))
+    assert (error.code, error.message) == (Code.PROCEDURE_NOT_FOUND, "手順 a がない")
+    await service.create(procedure("a"))
+    await service.create(procedure("b", OPS[:1]))
+    taken = await code_of(service.rename("a", "b"))
+    assert (taken.code, taken.message) == (
+        Code.PROCEDURE_ALREADY_EXISTS,
+        "手順 b がもうある",
+    )
+    assert await service.get("a") == procedure("a")
+    assert (await service.get("b")).operations == tuple(OPS[:1])
+    same = await code_of(service.rename("zz", "zz"))
+    assert same.code == Code.PROCEDURE_NOT_FOUND

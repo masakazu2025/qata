@@ -1,12 +1,12 @@
 # 手順の保存（作る・一覧する・読む・直す・消す）
 
-MCP のツール `create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`delete_procedure`。名前を付けた操作の並び（手順）を、qata-server の保存先に持つ。再生（`run_procedure`）は [procedure-run.md](procedure-run.md)、保存先の場所と形は [procedure-store.md](procedure-store.md)。
+MCP のツール `create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`。名前を付けた操作の並び（手順）を、qata-server の保存先に持つ。再生（`run_procedure`）は [procedure-run.md](procedure-run.md)、保存先の場所と形は [procedure-store.md](procedure-store.md)。
 
 関わる要件：0006（requirements/0006-procedures/qata-server.md）
 関わる契約：contracts/qata-server/mcp.md（手順のツールとエラーの code）、contracts/schemas/procedure.schema.json（手順の形）、contracts/schemas/key-name.schema.json・screen-position.schema.json（操作の引数）
 
-コード：`src/qata_server/mcp/tools/procedures.py`（ツール）、`src/qata_server/procedures/`（`model.py` 値と引数の規則、`schema.py` ツールの `inputSchema`、`service.py` 一つの振る舞い、`store.py` 保存）、`src/qata_server/operations/execute.py`（操作の引数の確かめ）
-テスト：`tests/mcp/test_procedures.py`、`tests/procedures/`、`tests/test_app.py`（Streamable HTTP を通したもの）、`tests/test_contract.py`
+コード：`src/qata_server/mcp/tools/procedures.py`・`procedure_by_name.py`（ツール）、`src/qata_server/procedures/`（`model.py` 値と引数の規則、`schema.py` ツールの `inputSchema`、`service.py` 一つの振る舞い、`store.py` 保存）、`src/qata_server/operations/execute.py`（操作の引数の確かめ）
+テスト：`tests/mcp/test_procedures.py`、`tests/procedures/`、`tests/db/`、`tests/test_contract_procedures.py`
 
 ## 手順の形（値の範囲の表）
 
@@ -24,7 +24,7 @@ MCP のツール `create_procedure`・`list_procedures`・`get_procedure`・`upd
 
 ## 保存の状態遷移（状態 × 出来事）
 
-状態は、ある名前の手順が「ない」か「ある」か。名前は作ったあと変えない。
+状態は、ある名前の手順が「ない」か「ある」か。ツールで手順を指すのは名前だけで、名前は `rename_procedure` で直せる。手順ごとに変わらない id を中で持ち（[procedure-store.md](procedure-store.md) の STORE-DATA-02）、ツールには出さない。名前を直しても id は変わらない。
 
 | 番号 | 状態 | 出来事 | 結果 | 次の状態 |
 | --- | --- | --- | --- | --- |
@@ -38,6 +38,10 @@ MCP のツール `create_procedure`・`list_procedures`・`get_procedure`・`upd
 | PROC-STATE-08 | ある | `delete_procedure` | 消して、「手順 〈名前〉 を消した」 | ない |
 | PROC-STATE-09 | 一つもない | `list_procedures` | `{"procedures": []}` | 変わらない |
 | PROC-STATE-10 | いくつかある | `list_procedures` | 名前、説明（ないときは空の文字）、操作の個数を、名前のコードポイントの順に | 変わらない |
+| PROC-STATE-12 | ない | `rename_procedure`（今の名前がない） | `procedure_not_found`。作らない | ない |
+| PROC-STATE-13 | ある（`new_name` の手順はない） | `rename_procedure` | 名前だけを `new_name` に直し、中身（説明・操作の並び）と id は変えない。「手順 〈名前〉 の名前を 〈新しい名前〉 に直した」 | `new_name` の手順がある（今の名前は、ない） |
+| PROC-STATE-14 | ある | `rename_procedure`（`new_name` が今の名前と同じ） | 何も変えず、PROC-STATE-13 と同じ文字を返す | 変わらない |
+| PROC-STATE-15 | ある（`new_name` の手順もある） | `rename_procedure` | `procedure_already_exists`。どちらの手順も変えない | 変わらない |
 | PROC-STATE-11 | ない | 同じ名前の `create_procedure` が同時に二つ | 片方だけ保存され、もう片方は `procedure_already_exists`（どちらが残るかは決めない） | ある |
 
 保存の失敗（PROC-CAUSE-04）は、どの状態でも、保存しかけたものを残さず、状態を変えない。`run_procedure` の列は [procedure-run.md](procedure-run.md)。
@@ -82,11 +86,12 @@ sequenceDiagram
 
 | 番号 | 項目 | 返すもの |
 | --- | --- | --- |
-| PROC-LIST-01 | ツール | 手順のツール六つが、`take_screenshot`・`press_key`・`tap_screen` と並んである。三つの形は変えない |
+| PROC-LIST-01 | ツール | 手順のツール七つが、`take_screenshot`・`press_key`・`tap_screen` と並んである。三つの形は変えない |
 | PROC-LIST-02 | `create_procedure`・`update_procedure` の `inputSchema` | 契約の `procedure.schema.json` の `$ref`（`key-name.schema.json`・`screen-position.schema.json`）を開いて一つの形にしたもの。`$schema`・`$id`・`title`・`description`（契約の説明の欄）は除き、キーの名前の `enum` は契約の一覧と同じ名前を同じ順で入れる。コードに持ち、テストで契約のファイルを開いた形と突き合わせる |
 | PROC-LIST-03 | `list_procedures` の `inputSchema` | 引数なし。`take_screenshot` と同じ |
 | PROC-LIST-04 | `get_procedure`・`delete_procedure`・`run_procedure` の `inputSchema` | `{"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"], "additionalProperties": false}` |
-| PROC-LIST-05 | `description` | 契約が決めた意味のこと。`create_procedure` は、名前が手順を指す唯一の手がかりで作ったあと変えないこと、書ける操作の名前と引数（`take_screenshot`・`press_key`・`tap_screen`、同じ名前のツールと同じ）。`update_procedure` は、名前は変えず、説明と操作の並びを丸ごと置き換え、説明を省くと説明のない手順になること。`run_procedure` は、先頭から順に実行して失敗したらそこで止まること、止まったときはそれまでの操作は実行済みで元に戻さないこと |
+| PROC-LIST-05 | `description` | 契約が決めた意味のこと。`create_procedure` は、ツールで手順を指すのは名前だけで名前は `rename_procedure` で直せること、書ける操作の名前と引数（`take_screenshot`・`press_key`・`tap_screen`、同じ名前のツールと同じ）。`update_procedure` は、名前は変えず（`rename_procedure` で直す）、説明と操作の並びを丸ごと置き換え、説明を省くと説明のない手順になること。`rename_procedure` は、名前だけを直して中身は変えないこと、同じ名前なら何も変えないこと、ない名前・新しい名前がもうあるときのエラー。`run_procedure` は、先頭から順に実行して失敗したらそこで止まること、止まったときはそれまでの操作は実行済みで元に戻さないこと |
+| PROC-LIST-06 | `rename_procedure` の `inputSchema` | 契約の mcp.md のとおり `{"type": "object", "properties": {"name": {"type": "string"}, "new_name": 〈契約の procedure.schema.json の name と同じ形〉}, "required": ["name", "new_name"], "additionalProperties": false}`。コードに持ち、テストで契約のファイルと突き合わせる |
 
 ## 引数（条件の組み合わせの表）
 
@@ -129,11 +134,22 @@ MCP の SDK は引数を `inputSchema` で確かめないので、ツールの�
 | --- | --- | --- |
 | PROC-ARGS-20 | 引数がある | `invalid_arguments`「list_procedures は引数を取らない：〈名前〉」 |
 
+### `rename_procedure`
+
+上の行から順に見る。
+
+| 番号 | 条件 | 結果 |
+| --- | --- | --- |
+| PROC-ARGS-21 | `name`・`new_name` のほかの引数がある | `invalid_arguments`「rename_procedure が取らない引数：…」 |
+| PROC-ARGS-22 | `name`・`new_name` のどちらか、または両方がない | `invalid_arguments`「rename_procedure には引数 〈名前〉 が要る」 |
+| PROC-ARGS-23 | `name`・`new_name` のどちらかが文字でない | `invalid_arguments`「〈欄〉 は、文字で渡す」 |
+| PROC-ARGS-24 | `new_name` が名前の決まりに合わない（PROC-RANGE-01・02） | `invalid_arguments`「new_name は、1〜64 文字で、前後に空白を置かず、制御文字と / を入れない」。`name` は決まりを確かめない（PROC-ARGS-19 と同じ） |
+
 ## 結果の形（条件の組み合わせの表）
 
 | 番号 | どんなとき | `isError` | `content` |
 | --- | --- | --- | --- |
-| PROC-FORM-01 | 作れた・直せた・消せた | `false` | 文字を一つだけ。PROC-STATE-01・06・08 の文 |
+| PROC-FORM-01 | 作れた・直せた・名前を直せた・消せた | `false` | 文字を一つだけ。PROC-STATE-01・06・08・13・14 の文 |
 | PROC-FORM-02 | `list_procedures` | `false` | 文字を一つだけ。JSON `{"procedures": [{"name", "description", "operation_count"}, ...]}`。字下げは 2 文字、日本語はそのまま（`\u` にしない）。`description` は、ないときは空の文字 |
 | PROC-FORM-03 | `get_procedure`（説明あり） | `false` | 文字を一つだけ。`{"name", "description", "operations"}` の JSON。欄の順はこのとおり。操作の中は `operation`・`arguments` の順 |
 | PROC-FORM-04 | `get_procedure`（説明なしで保存したもの） | `false` | PROC-FORM-03 から `description` の欄を除いたもの。空の文字で保存したものは、`description` を空の文字で出す |
@@ -146,18 +162,22 @@ MCP の SDK は引数を `inputSchema` で確かめないので、ツールの�
 | 番号 | 原因 | どこで起きるか | 返すもの | 利用者が分かること |
 | --- | --- | --- | --- | --- |
 | PROC-CAUSE-01 | 引数が誤っている | 呼ばれたとき | `invalid_arguments`（PROC-ARGS の各行）。保存しない | どの欄がどう誤っているか。操作の誤りは何番目か。渡した値は分からない |
-| PROC-CAUSE-02 | その名前の手順がない（決まりに合わない名前も） | `get_procedure`・`update_procedure`・`delete_procedure`・`run_procedure` | `procedure_not_found`。説明は「手順 〈名前〉 がない」。決まりに合わない名前のときは名前を載せず、「その名前の手順はない（名前の決まりに合わない）」 | 名前の手順がないこと。名前は呼んだ側が渡した値（決まりに合うときだけ載せる） |
-| PROC-CAUSE-03 | 同じ名前の手順がもうある | `create_procedure` | `procedure_already_exists`。説明は「手順 〈名前〉 がもうある」。今ある手順は変えない | 同じ名前があること |
+| PROC-CAUSE-02 | その名前の手順がない（決まりに合わない名前も） | `get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` | `procedure_not_found`。説明は「手順 〈名前〉 がない」。決まりに合わない名前のときは名前を載せず、「その名前の手順はない（名前の決まりに合わない）」 | 名前の手順がないこと。名前は呼んだ側が渡した値（決まりに合うときだけ載せる） |
+| PROC-CAUSE-03 | 同じ名前の手順がもうある | `create_procedure`、`rename_procedure`（`new_name`） | `procedure_already_exists`。説明は「手順 〈名前〉 がもうある」（`rename_procedure` では新しい名前）。今ある手順は変えない | 同じ名前があること |
 | PROC-CAUSE-04 | 保存に失敗した（ファイルに書けない・壊れている・ディスクがいっぱいなど） | 保存先 | `internal_error`（説明なし）。書きかけは取り消す（トランザクション）。様子はログに出す | なし |
 | PROC-CAUSE-05 | 保存した中身が読めない（保存先の中身が手で直されたなど） | `get_procedure`・`list_procedures` | `internal_error`（説明なし）。様子はログに出す | なし |
 | PROC-CAUSE-06 | ほかのどれでもない例外 | どこでも | `internal_error` | なし |
 
-PROC-CAUSE-04・05 は、要件にも契約にもなく、保存先に SQLite を選んだことで生まれた原因。ログ：ツールが呼ばれたこと・返した `code` は [logging.md](logging.md) の LOG-EVENT-01〜04。保存・直す・消すは LOG-EVENT-09〜11。
+PROC-CAUSE-04・05 は、要件にも契約にもなく、保存先に SQLite を選んだことで生まれた原因。ログ：ツールが呼ばれたこと・返した `code` は [logging.md](logging.md) の LOG-EVENT-01〜04。保存・直す・消すは LOG-EVENT-09〜11・18。
 
 ## 要件の段への提案
 
 * PROC-ARGS-04・PROC-RANGE-02：名前の前後の空白は、契約の `pattern` の `\s`（JSON Schema が使う ECMAScript の空白。改行・全角の空白・`U+FEFF` を含む）に合わせて断る。制御文字の範囲は `U+0000`〜`U+001F` と `U+007F` だけ（`U+0080`〜`U+009F` は断らない）と仮に決めた。契約の `pattern` のとおり
 * PROC-ARGS-09〜14：操作の誤りの文は、操作の番号を頭に付け、中は同じ名前のツールの説明をそのまま使うと仮に決めた。いくつも誤っているときに先に言う順（番号の小さい操作、中は PROC-ARGS-09〜14 の順）も仮に決めた
+* SHOT-ARGS-03（[take-screenshot.md](take-screenshot.md)）：手順の中の `take_screenshot` と同じ関数にしたので、`take_screenshot` のツールに渡した引数の名前も、一つ 40 文字・5 個までに切る（6 個以上は「ほか 〈残りの数〉 個」）。ツールとしての振る舞いを、長い名前のときだけ変えた（表と、テスト `test_screenshot_argument_names_are_cut` を直した）
+* PROC-STATE-13〜15：`rename_procedure` で `new_name` が今の名前と同じなら、手順があれば何も変えずに成功にする（契約のとおり）
+* SHOT-ARGS-03（[take-screenshot.md](take-screenshot.md)）：手順の中の `take_screenshot` と同じ関数にしたので、`take_screenshot` のツールに渡した引数の名前も、一つ 40 文字・5 個までに切る（6 個以上は「ほか 〈残りの数〉 個」）。ツールとしての振る舞いを、長い名前のときだけ変えた（表と、テスト `test_screenshot_argument_names_are_cut` を直した）
+* PROC-STATE-13〜15：`rename_procedure` で `new_name` が今の名前と同じなら、手順があれば何も変えずに成功にする（契約のとおり）
 * PROC-ARGS-19・PROC-CAUSE-02：`get_procedure`・`delete_procedure`・`run_procedure` の `name` は、名前の決まりを確かめず、保存先を引いて `procedure_not_found` にすると仮に決めた。決まりに合わない名前は、改行などで説明の形（一行目が `code`）を崩しうるので、説明に載せない
 * PROC-STATE-02：`update_procedure` と同じ中身を `create_procedure` で作ろうとしても、同じ名前があれば `procedure_already_exists`（中身が同じでも成功にはしない）
 * PROC-FORM-02〜04：JSON の字下げは 2 文字、日本語はそのまま出すと仮に決めた

@@ -6,7 +6,7 @@ MCP のツール `run_procedure`。保存した手順を名前で読み、中の
 関わる契約：contracts/qata-server/mcp.md（`run_procedure` と `procedure_step_failed`）、contracts/schemas/procedure.schema.json
 
 コード：`src/qata_server/mcp/tools/procedure_run.py`（ツール）、`src/qata_server/procedures/service.py`（`run`）、`src/qata_server/operations/execute.py`（操作を確かめて実行する）
-テスト：`tests/procedures/test_run.py`、`tests/mcp/test_procedure_run.py`、`tests/test_app.py`
+テスト：`tests/procedures/test_run.py`、`tests/mcp/test_procedures.py`
 
 ## やり取り（シーケンス図）
 

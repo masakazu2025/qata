@@ -25,6 +25,23 @@ NO_ARGUMENTS_SCHEMA: dict[str, Any] = {
 }
 
 
+# 手順の名前の形（契約の procedure.schema.json の name と同じ）
+NAME_SCHEMA: dict[str, Any] = {
+    "type": "string",
+    "minLength": 1,
+    "maxLength": 64,
+    "pattern": NAME_PATTERN,
+}
+
+# rename_procedure の inputSchema（契約の mcp.md）
+RENAME_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {"name": {"type": "string"}, "new_name": dict(NAME_SCHEMA)},
+    "required": ["name", "new_name"],
+    "additionalProperties": False,
+}
+
+
 def operation_schemas(key_names: Collection[str]) -> list[dict[str, Any]]:
     """手順に書ける操作の形。操作を足すときは、契約の oneOf と一緒にここへ足す。"""
     key_arguments: dict[str, Any] = {
@@ -63,12 +80,7 @@ def procedure_input_schema(key_names: Collection[str]) -> dict[str, Any]:
     return {
         "type": "object",
         "properties": {
-            "name": {
-                "type": "string",
-                "minLength": 1,
-                "maxLength": 64,
-                "pattern": NAME_PATTERN,
-            },
+            "name": dict(NAME_SCHEMA),
             "description": {"type": "string", "maxLength": 500},
             "operations": {
                 "type": "array",

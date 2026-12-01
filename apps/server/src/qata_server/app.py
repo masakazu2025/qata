@@ -82,8 +82,9 @@ async def common_http_problem(request: Request, exc: Exception) -> Response:
 def create_app(agent: Agent | None = None, engine: Engine | None = None) -> FastAPI:
     """agent は qata-agent を呼ぶ部品、engine は手順の保存先（なければメモリ）。"""
     agent = agent if agent is not None else AgentClient()
+    engine = engine if engine is not None else open_database(None)
     procedures = ProcedureService(
-        SqlProcedureStore(engine if engine is not None else open_database(None)),
+        SqlProcedureStore(engine),
         agent,
         key_names,
     )
@@ -98,6 +99,7 @@ def create_app(agent: Agent | None = None, engine: Engine | None = None) -> Fast
     async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
         async with server.session_manager.run():
             yield
+        engine.dispose()  # 止めるとき、保存先の接続を閉じる
 
     app = FastAPI(
         title="qata-server",

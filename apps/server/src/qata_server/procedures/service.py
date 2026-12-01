@@ -19,6 +19,7 @@ from ..operations.model import names_text
 from .model import (
     OPERATION,
     Procedure,
+    RenameResult,
     RunResult,
     Summary,
     check_operation,
@@ -36,6 +37,8 @@ class ProcedureStore(Protocol):
     def summaries(self) -> list[Summary]: ...
 
     def replace(self, procedure: Procedure) -> bool: ...
+
+    def rename(self, name: str, new_name: str) -> RenameResult: ...
 
     def remove(self, name: str) -> bool: ...
 
@@ -82,6 +85,17 @@ class ProcedureService:
             raise not_found(procedure.name)
         with log.add_context(procedure=procedure.name):
             logger.info("手順を直した")
+
+    async def rename(self, name: str, new_name: str) -> None:
+        result = await anyio.to_thread.run_sync(self._store.rename, name, new_name)
+        if result == "missing":
+            raise not_found(name)
+        if result == "exists":
+            raise QataError(
+                Code.PROCEDURE_ALREADY_EXISTS, f"手順 {new_name} がもうある"
+            )
+        with log.add_context(procedure=new_name):
+            logger.info("手順の名前を直した")
 
     async def delete(self, name: str) -> None:
         if not await anyio.to_thread.run_sync(self._store.remove, name):

@@ -11,7 +11,8 @@ from typing import Any, Protocol
 
 from mcp.types import CallToolResult, ContentBlock, ImageContent, TextContent, Tool
 
-from ...procedures.model import RunResult, parse_name_argument
+from ...procedures.lookup import parse_name_argument
+from ...procedures.model import RunResult
 from ...procedures.schema import NAME_ONLY_SCHEMA
 from . import register
 

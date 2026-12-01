@@ -38,6 +38,7 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 | LOG-EVENT-09 | 手順を保存した（`create_procedure`） | `procedures/service.py` | info | 手順を保存した | `operation`、`procedure=<名前>` |
 | LOG-EVENT-10 | 手順を直した（`update_procedure`） | `procedures/service.py` | info | 手順を直した | `operation`、`procedure` |
 | LOG-EVENT-11 | 手順を消した（`delete_procedure`） | `procedures/service.py` | info | 手順を消した | `operation`、`procedure` |
+| LOG-EVENT-18 | 手順の名前を直した（`rename_procedure`） | `procedures/service.py` | info | 手順の名前を直した | `operation`、`procedure=<新しい名前>` |
 | LOG-EVENT-12 | 手順の再生を始める（読んで、確かめ直したあと） | `procedures/service.py` | info | 手順の再生を始める（操作 〈個数〉 個） | `operation=run_procedure`、`procedure` |
 | LOG-EVENT-13 | 手順の中の操作を実行する | `procedures/service.py` | info | 操作を実行する | `operation=<操作の名前>`、`procedure`、`step=<番号>` |
 | LOG-EVENT-14 | 手順の中の操作が成功した | `procedures/service.py` | info | 操作を実行した | LOG-EVENT-13 と同じ |

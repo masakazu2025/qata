@@ -1,5 +1,6 @@
-"""手順を保存するツール create_procedure・list_procedures・get_procedure・
-update_procedure・delete_procedure。
+"""手順を保存するツール create_procedure・list_procedures・update_procedure。
+
+名前で指すツール（get・rename・delete）は procedure_by_name.py。
 
 図や表は docs/design/procedures.md。引数を確かめてから、中身（ProcedureService）を呼ぶ。
 失敗は QataError を投げ、ツールの結果の形に変えるのは server.py の口が受け持つ。
@@ -13,15 +14,13 @@ from typing import Any, Protocol
 from mcp.types import CallToolResult, TextContent, Tool
 
 from ...operations.key_names import key_names
+from ...procedures.lookup import parse_no_arguments
 from ...procedures.model import (
     Procedure,
     Summary,
-    parse_name_argument,
-    parse_no_arguments,
     parse_procedure,
 )
 from ...procedures.schema import (
-    NAME_ONLY_SCHEMA,
     NO_ARGUMENTS_SCHEMA,
     procedure_input_schema,
 )
@@ -29,9 +28,7 @@ from . import register
 
 CREATE_PROCEDURE = "create_procedure"
 LIST_PROCEDURES = "list_procedures"
-GET_PROCEDURE = "get_procedure"
 UPDATE_PROCEDURE = "update_procedure"
-DELETE_PROCEDURE = "delete_procedure"
 
 WRITABLE = (
     "手順に書ける操作は、take_screenshot（引数なし）、"
@@ -49,6 +46,8 @@ class ProcedureApi(Protocol):
     async def get(self, name: str) -> Procedure: ...
 
     async def update(self, procedure: Procedure) -> None: ...
+
+    async def rename(self, name: str, new_name: str) -> None: ...
 
     async def delete(self, name: str) -> None: ...
 
@@ -71,7 +70,7 @@ def create_tool() -> Tool:
         name=CREATE_PROCEDURE,
         description=(
             "名前を付けた操作の並び（手順）を qata-server に保存する。"
-            "名前が手順を指す唯一の手がかりで、作ったあとは変えない。"
+            "ツールで手順を指すのは名前だけで、名前は rename_procedure で直せる。"
             f"{WRITABLE}"
             "同じ名前の手順がもうあるときは procedure_already_exists になる。"
             f"{FAILED}"
@@ -117,36 +116,13 @@ async def list_procedures(
     return text_result(json_text({"procedures": items}))
 
 
-GET_TOOL = Tool(
-    name=GET_PROCEDURE,
-    description=(
-        "名前で指した手順の中身を返す。保存したときの name・description・operations を"
-        "JSON の文字で返す（説明を省いて保存したものは description を出さない）。"
-        "ない名前は procedure_not_found になる。"
-    ),
-    input_schema=NAME_ONLY_SCHEMA,
-)
-
-
-@register(GET_PROCEDURE, lambda: GET_TOOL)
-async def get_procedure(
-    backend: ProcedureBackend, arguments: dict[str, Any] | None
-) -> CallToolResult:
-    name = parse_name_argument(GET_PROCEDURE, arguments)
-    procedure = await backend.procedures.get(name)
-    body: dict[str, Any] = {"name": procedure.name}
-    if procedure.description is not None:
-        body["description"] = procedure.description
-    body["operations"] = list(procedure.operations)
-    return text_result(json_text(body))
-
-
 def update_tool() -> Tool:
     return Tool(
         name=UPDATE_PROCEDURE,
         description=(
             "名前で指した手順の説明と操作の並びを、渡したもので置き換える。"
-            "名前は変えない。description を省くと、説明のない手順になる"
+            "名前は変えない（名前は rename_procedure で直す）。"
+            "description を省くと、説明のない手順になる"
             "（今の説明は残さない）。"
             f"{WRITABLE}ない名前は procedure_not_found になる。{FAILED}"
         ),
@@ -162,21 +138,3 @@ async def update_procedure(
     await backend.procedures.update(procedure)
     count = len(procedure.operations)
     return text_result(f"手順 {procedure.name} を直した（操作 {count} 個）")
-
-
-DELETE_TOOL = Tool(
-    name=DELETE_PROCEDURE,
-    description=(
-        f"名前で指した手順を消す。ない名前は procedure_not_found になる。{FAILED}"
-    ),
-    input_schema=NAME_ONLY_SCHEMA,
-)
-
-
-@register(DELETE_PROCEDURE, lambda: DELETE_TOOL)
-async def delete_procedure(
-    backend: ProcedureBackend, arguments: dict[str, Any] | None
-) -> CallToolResult:
-    name = parse_name_argument(DELETE_PROCEDURE, arguments)
-    await backend.procedures.delete(name)
-    return text_result(f"手順 {name} を消した")

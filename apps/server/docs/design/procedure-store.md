@@ -6,7 +6,7 @@
 関わる契約：なし（保存先の形は qata-server の中のもの。外へ出る形は contracts/schemas/procedure.schema.json）
 
 コード：`src/qata_server/__main__.py`（`--db-file`・`QATA_DB_FILE`）、`src/qata_server/db/`（`engine.py` 開く・形を上げる、`migrations/` Alembic の移行）、`src/qata_server/procedures/store.py`（表と読み書き）
-テスト：`tests/test_main.py`（保存先の決まり方・止まる）、`tests/db/`（移行）、`tests/procedures/test_store.py`
+テスト：`tests/test_main_db.py`（保存先の決まり方・止まる）、`tests/db/`（移行）、`tests/procedures/test_service.py`
 
 ## 保存先の決まり方（条件の組み合わせの表）
 
@@ -39,17 +39,19 @@ STORE-CAUSE は、要件にも契約にもなく、保存先に SQLite を選ん
 | 番号 | 項目 | 決まり |
 | --- | --- | --- |
 | STORE-DATA-01 | 移行 | 空のファイルから最新の形まで上げて、モデル（表の定義）と差がない。確かめるのは上げる道だけ（下げない。戻すときは新しい移行を足す） |
-| STORE-DATA-02 | 表 | `procedures`。欄は `name`（文字、主キー）・`description`（文字、ないときは NULL）・`operations`（JSON の文字）。名前の比べ方は、書いたとおり（大文字小文字を区別し、正規化しない） |
+| STORE-DATA-02 | 表 | `procedures`。欄は `id`（文字、主キー。手順ごとに変わらず、ツールには出さない。作るときに UUID を振る）・`name`（文字、一意）・`description`（文字、ないときは NULL）・`operations`（JSON の文字）。名前の比べ方は、書いたとおり（大文字小文字を区別し、正規化しない） |
 | STORE-DATA-03 | 操作の並び | 順を保って JSON にして保存し、読んだときに同じ順・同じ中身で戻る。`description` を省いたもの（NULL）と空の文字は区別して戻る |
 | STORE-DATA-04 | 起動し直し | 手順を保存して閉じ、同じ場所を開き直すと、一覧・読むが前と同じ |
-| STORE-DATA-05 | 同じ名前の同時の保存 | 主キーで防ぐ。先に入ったほうだけが保存され、あとから入れようとしたほうは `procedure_already_exists` |
+| STORE-DATA-05 | 同じ名前の同時の保存 | `name` の一意の制約で防ぐ。先に入ったほうだけが保存され、あとから入れようとしたほうは `procedure_already_exists`。`rename_procedure` で新しい名前が重なるときも、同じ制約で `procedure_already_exists` |
 | STORE-DATA-06 | 保存の失敗 | 書きかけを残さない（一回の保存を一つのトランザクションにする）。`internal_error` |
+| STORE-DATA-08 | id | 名前を直しても、`update_procedure` で中身を置き換えても、id は変わらない。消して同じ名前で作り直すと、別の id になる |
 | STORE-DATA-07 | 一覧の並び | 名前のコードポイントの順（保存先の並びに頼らず、読んだあとで並べる） |
 
 ## 要件の段への提案
 
 * STORE-PATH-01：既定の場所を `~/.qata/qata-server.db` と仮に決めた。引数と環境変数の名前は `--db-file`・`QATA_DB_FILE`
 * STORE-CAUSE-01〜03：保存先を開けないときの文は、場所を出さず、どの設定から来たかと理由だけにすると仮に決めた
+* STORE-DATA-02・08：id は、後のステップで、ほかの手順からの呼び出しや結果と結ぶために中で持つ（#79 の人の判断）。形は UUID の文字と仮に決めた。
 * STORE-DATA-02：保存の作り（表の分け方）は仮に決めた。操作の並びは一つの JSON の欄に入れ、操作ごとの表にはしない（後のステップで操作の種類が増えても表を変えずに済む。一つの手順をまとめて読み書きするため、操作を引いて探す要は今ない）
 
 ## 未決

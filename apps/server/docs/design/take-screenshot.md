@@ -57,7 +57,7 @@ MCP の SDK は、引数を `inputSchema` で確かめないので、道具の�
 | --- | --- | --- |
 | SHOT-ARGS-01 | 省く・`null` | 撮る（SHOT-SEQ-01・02・04） |
 | SHOT-ARGS-02 | `{}` | 撮る |
-| SHOT-ARGS-03 | 一つ以上 | `invalid_arguments`。二行目は「take_screenshot は引数を取らない：」に、渡した引数の名前を並べ替えて `, ` でつないだもの。qata-agent は呼ばない（SHOT-SEQ-03） |
+| SHOT-ARGS-03 | 一つ以上 | `invalid_arguments`。二行目は「take_screenshot は引数を取らない：」に、渡した引数の名前を並べ替えて `, ` でつないだもの。名前の長さと数は [tap-screen.md](tap-screen.md) の TAP-RANGE-01・02 で切る（一つ 40 文字・5 個まで）。qata-agent は呼ばない（SHOT-SEQ-03） |
 
 ## 結果の形（条件の組み合わせの表）
 

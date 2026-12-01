@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import threading
+import uuid
 from collections.abc import Callable
 from functools import wraps
 from typing import Any, Concatenate, cast
@@ -16,13 +17,15 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ..db.base import Base
-from .model import Procedure, Summary
+from .model import Procedure, RenameResult, Summary
 
 
 class ProcedureRow(Base):
     __tablename__ = "procedures"
 
-    name: Mapped[str] = mapped_column(primary_key=True)
+    # 手順ごとに変わらない id。ツールには出さない（名前を直しても変わらない）
+    id: Mapped[str] = mapped_column(primary_key=True)
+    name: Mapped[str] = mapped_column(unique=True)
     description: Mapped[str | None]
     operations: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
 
@@ -51,6 +54,7 @@ class SqlProcedureStore:
             with Session(self._engine) as session, session.begin():
                 session.add(
                     ProcedureRow(
+                        id=uuid.uuid4().hex,
                         name=procedure.name,
                         description=procedure.description,
                         operations=list(procedure.operations),
@@ -63,7 +67,9 @@ class SqlProcedureStore:
     @_locked
     def get(self, name: str) -> Procedure | None:
         with Session(self._engine) as session:
-            row = session.get(ProcedureRow, name)
+            row = session.scalars(
+                select(ProcedureRow).where(ProcedureRow.name == name)
+            ).one_or_none()
             return None if row is None else _to_procedure(row)
 
     @_locked
@@ -88,6 +94,22 @@ class SqlProcedureStore:
                 )
             )
             return cast("CursorResult[Any]", result).rowcount > 0
+
+    @_locked
+    def rename(self, name: str, new_name: str) -> RenameResult:
+        """名前を直す。id と中身は変えない（PROC-STATE-12〜15）。"""
+        try:
+            with Session(self._engine) as session, session.begin():
+                result = session.execute(
+                    update(ProcedureRow)
+                    .where(ProcedureRow.name == name)
+                    .values(name=new_name)
+                )
+                if cast("CursorResult[Any]", result).rowcount == 0:
+                    return "missing"
+        except IntegrityError:
+            return "exists"
+        return "renamed"
 
     @_locked
     def remove(self, name: str) -> bool:

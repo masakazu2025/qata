@@ -22,6 +22,7 @@ from qata_server.mcp.tools.procedures import (
 )
 from qata_server.operations.key_names import key_names
 from qata_server.procedures.model import is_valid_name, parse_procedure
+from qata_server.procedures.schema import RENAME_SCHEMA
 
 from .conftest import CONTRACTS
 from .procedures.fakes import CREATE_ARGS, OPS
@@ -80,6 +81,7 @@ def test_contract_text_names_the_tools():
         "list_procedures",
         "get_procedure",
         "update_procedure",
+        "rename_procedure",
         "delete_procedure",
         "run_procedure",
     ]:
@@ -153,3 +155,16 @@ def test_name_rule_agrees_with_schema_pattern():
             if code in (0xFEFF, 0x85):
                 continue
             assert is_valid_name(name) is (pattern.search(name) is not None), hex(code)
+
+
+def test_rename_schema_matches_contract():
+    """PROC-LIST-06：rename_procedure の inputSchema は、契約の mcp.md のとおり。"""
+    text = (CONTRACTS / "qata-server" / "mcp.md").read_text(encoding="utf-8")
+    assert "#### `rename_procedure`" in text
+    name = contract_schema()["properties"]["name"]
+    assert {
+        "type": "object",
+        "properties": {"name": {"type": "string"}, "new_name": name},
+        "required": ["name", "new_name"],
+        "additionalProperties": False,
+    } == RENAME_SCHEMA

@@ -71,6 +71,7 @@ claude mcp add --transport http qata-server http://127.0.0.1:8100/mcp
 | `list_procedures` | なし | `{"procedures": [{"name", "description", "operation_count"}, ...]}` の JSON の文字（名前のコードポイントの順） |
 | `get_procedure` | `name` | 保存した中身の JSON の文字。ないとき `procedure_not_found` |
 | `update_procedure` | `create_procedure` と同じ | 説明と操作の並びを丸ごと置き換える。名前は変えない。ないとき `procedure_not_found` |
+| `rename_procedure` | `name`・`new_name`（どちらも必須） | 名前だけを直して「手順 〈名前〉 の名前を 〈新しい名前〉 に直した」。中身と、中で持つ手順ごとの id（ツールには出さない）は変えない。同じ名前なら何も変えずに同じ文字。ないとき `procedure_not_found`、新しい名前の手順がもうあるとき `procedure_already_exists` |
 | `delete_procedure` | `name` | 消して「手順 〈名前〉 を消した」。ないとき `procedure_not_found` |
 | `run_procedure` | `name` | 先頭から順に実行し、「手順 〈名前〉 を再生した（操作 〈個数〉 個）」のあとに、撮った画像を撮った順に返す。失敗したらそこで止まり、`procedure_step_failed`（何番目のどの操作でどの `code` で止まったか）。実行済みの操作は元に戻さない |
 

@@ -26,6 +26,7 @@ pytestmark = pytest.mark.anyio
 
 TOOLS = {
     "create_procedure",
+    "rename_procedure",
     "list_procedures",
     "get_procedure",
     "update_procedure",
@@ -86,8 +87,8 @@ async def test_descriptions_say_what_the_contract_says():
         return tools[tool].description or ""
 
     for expected in [
-        "唯一の手がかり",
-        "作ったあとは変えない",
+        "名前だけ",
+        "rename_procedure",
         "take_screenshot",
         "press_key",
         "tap_screen",
@@ -330,3 +331,54 @@ async def test_stop_logs(log_lines: Callable[[], list[str]]):
     assert len(unexpected) == 1
     assert "code=internal_error" in unexpected[0]
     assert "RuntimeError" in unexpected[0]
+
+
+async def test_rename_tool():
+    """PROC-STATE-12〜15、PROC-FORM-01、PROC-CAUSE-02、PROC-CAUSE-03：名前を直すツール。"""
+    session = Session()
+    await session.call("create_procedure", {"name": "a", "operations": OPS})
+    await session.call("create_procedure", {"name": "b", "operations": OPS})
+    result = await session.call("rename_procedure", {"name": "a", "new_name": "c"})
+    assert result.is_error is False
+    assert text_of(result) == "手順 a の名前を c に直した"
+    same = await session.call("rename_procedure", {"name": "c", "new_name": "c"})
+    assert text_of(same) == "手順 c の名前を c に直した"
+    missing = await session.call("rename_procedure", {"name": "a", "new_name": "d"})
+    assert text_of(missing) == "procedure_not_found\n手順 a がない"
+    taken = await session.call("rename_procedure", {"name": "c", "new_name": "b"})
+    assert text_of(taken) == "procedure_already_exists\n手順 b がもうある"
+    listed = json.loads(text_of(await session.call("list_procedures")))
+    assert [one["name"] for one in listed["procedures"]] == ["b", "c"]
+
+
+RENAME_CASES = [
+    pytest.param(
+        {"name": "a", "new_name": "b", "x": 1}, "取らない引数：x", id="PROC-ARGS-21"
+    ),
+    pytest.param({"name": "a"}, "には引数 new_name が要る", id="PROC-ARGS-22"),
+    pytest.param(
+        {"name": "a", "new_name": 1}, "new_name は、文字で渡す", id="PROC-ARGS-23"
+    ),
+    pytest.param(
+        {"name": "a", "new_name": "b/c"}, "new_name は、1〜64 文字", id="PROC-ARGS-24"
+    ),
+]
+
+
+@pytest.mark.parametrize(("arguments", "message"), RENAME_CASES)
+async def test_rename_bad_arguments(arguments: dict[str, Any], message: str):
+    """PROC-ARGS-21〜24：名前を直す引数の誤りは、何も変えずに invalid_arguments。"""
+    session = await created(Session())
+    result = await session.call("rename_procedure", arguments)
+    assert result.is_error is True
+    assert text_of(result).splitlines()[0] == "invalid_arguments"
+    assert message in text_of(result)
+
+
+async def test_rename_log(log_lines: Callable[[], list[str]]):
+    """LOG-EVENT-18：名前を直したことをログに出す。"""
+    session = Session()
+    await session.call("create_procedure", {"name": "a", "operations": OPS})
+    await session.call("rename_procedure", {"name": "a", "new_name": "b"})
+    lines = "\n".join(log_lines())
+    assert "手順の名前を直した operation=rename_procedure procedure=b" in lines
