@@ -26,7 +26,7 @@ const SESSION_MODEL = "sonnet";
 // 試すときは QATA_CLAUDE_CMD に、claude の代わりに起動するコマンドを JSON の配列で入れる（例：["node","fake-claude.mjs"]）
 const CLAUDE_CMD = process.env.QATA_CLAUDE_CMD ? JSON.parse(process.env.QATA_CLAUDE_CMD) : ["claude"];
 
-const git = (...a) => execFileSync("git", ["-C", ROOT, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+const git = (...a) => execFileSync("git", ["-C", ROOT, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 const recordPath = (name) => join(SESSIONS, `${name}.json`);
 export const readRecord = (name) => JSON.parse(readFileSync(recordPath(name), "utf8"));
 const writeRecord = (rec) => writeFileSync(recordPath(rec.name), JSON.stringify(rec, null, 2) + "\n");
