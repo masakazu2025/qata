@@ -1,6 +1,5 @@
-// 要件の issue を閉じる PR（説明に `Closes #N` があるもの）に、製品ドキュメントの変更と、
-// 振り返り（「決まりの見直し」の節があるもの）がそろっているかを確かめる。
-// 一回りごとに製品ドキュメントを必ず整えるため（.claude/lead/README.md の「一回りの流れ」）。
+// 要件の issue を閉じる PR（説明に `Closes #N` があるもの）に、振り返り（「決まりの見直し」の節があるもの）と、
+// 製品ドキュメントの変更（DOCS_FROZEN の間は求めない）がそろっているかを確かめる（.claude/lead/README.md の「一回りの流れ」）。
 // 使い方：PR_BODY に PR の説明、CHANGED に PR で変わったファイルの一覧（改行で区切る）を入れて回す。
 import { existsSync, readFileSync } from "node:fs";
 
@@ -36,4 +35,4 @@ if (problems.length) {
   for (const p of problems) console.error(`- ${p}`);
   process.exit(1);
 }
-console.log(`製品ドキュメントの変更と、振り返りの「決まりの見直し」の節がある：${retros.join("、")}`);
+console.log(`${DOCS_FROZEN ? "" : "製品ドキュメントの変更と、"}振り返りの「決まりの見直し」の節がある：${retros.join("、")}`);
