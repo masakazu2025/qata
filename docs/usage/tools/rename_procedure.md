@@ -4,7 +4,7 @@
 
 ## よくあるエラー
 
-ない名前を指すと `procedure_not_found` が返る。どんなときにどのエラーが返るかは、[仕様書](../../spec/automation-server.md) の qata-server の「エラー」にある。
+ない名前を指すと `procedure_not_found` が返る。`new_name` の手順がもうあるときは `procedure_already_exists` が返り、どちらの手順も変わらない。どんなときにどのエラーが返るかは、[仕様書](../../spec/automation-server.md) の qata-server の「エラー」にある。
 
 ## 関係するツール
 
