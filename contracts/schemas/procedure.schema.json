@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/masakazu2025/qata/contracts/schemas/procedure.schema.json",
   "title": "Procedure",
-  "description": "手順。名前を付けた操作の並び。名前が手順を指す唯一の手がかりで、作ったあとは変えない。操作の名前と引数は、同じ名前の MCP のツールと同じ。後のステップで操作の名前を足すときは、oneOf に形を一つ足す。アプリ共通。",
+  "description": "手順。名前を付けた操作の並び。ツールで手順を指すのは名前だけで、名前は rename_procedure で直せる。手順ごとの変わらない id は qata-server が中で持ち、この形には出さない。操作の名前と引数は、同じ名前の MCP のツールと同じ。後のステップで操作の名前を足すときは、oneOf に形を一つ足す。アプリ共通。",
   "type": "object",
   "properties": {
     "name": {
