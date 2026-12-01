@@ -2,7 +2,7 @@
 // 決まりは .claude/lead/sessions.md と .claude/lead/unattended.md にある。
 //
 // 利用の上限に当たったら、戻る時刻まで待って、同じセッションに「止まったところから続けて」を渡す。
-// 見分け方：stream-json に流れる rate_limit_event の status が "allowed" 以外なら上限。戻る時刻はその resetsAt。
+// 見分け方：stream-json に流れる rate_limit_event の status が "rejected" なら上限（"allowed_warning" は上限に近い知らせで、上限ではない）。戻る時刻はその resetsAt。
 // それがなくても、エラーで終わり、API のエラーが 429 か、返答が上限のときの短い文（LIMIT_TEXT）なら上限とみなし、
 // 戻る時刻が分からないので UNKNOWN_RESET_WAIT_MS 待って試す。どちらにも当たらないエラーは、ただのエラーとして返す。
 import { execFileSync, spawn } from "node:child_process";
@@ -114,7 +114,7 @@ function runOnce(rec, prompt, resume) {
     // そのため、result が空でない result 行の最後を返答とし、空のものは別に覚えておく
     let result;
     let lastEmpty;
-    let limitInfo; // 最後の rate_limit_event のうち、allowed でないもの
+    let limitInfo; // 最後の rate_limit_event のうち、rejected のもの
     let sessionId = rec.sessionId;
     child.stdout.on("data", (chunk) => {
       log.write(chunk);
