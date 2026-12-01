@@ -81,6 +81,12 @@ def fake_agent(handler: Handler) -> httpx.MockTransport:
     return httpx.MockTransport(handler)
 
 
+@pytest.fixture(autouse=True)
+def isolated_db_file(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """main() が、利用者のホームの保存先を開かないようにする。"""
+    monkeypatch.setenv("QATA_DB_FILE", str(tmp_path / "default-test.db"))
+
+
 @pytest.fixture
 def anyio_backend() -> str:
     return "asyncio"

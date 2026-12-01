@@ -12,22 +12,47 @@ from typing import Protocol
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
+from sqlalchemy import Engine
 from starlette.exceptions import HTTPException
 from starlette.responses import JSONResponse, Response
 
 from . import __version__
 from .agent import AgentClient
+from .db import open_database
 from .errors import ROUTING_PROBLEMS
 from .loopback import LoopbackOnly
 from .mcp import create_mcp_server
 from .mcp.tools.operations import KeyPresser, ScreenTapper
 from .mcp.tools.screenshot import ScreenshotSource
+from .operations.key_names import key_names
+from .procedures.service import ProcedureService
+from .procedures.store import SqlProcedureStore
 
 MCP_PATH = "/mcp"
 
 
 class Agent(ScreenshotSource, KeyPresser, ScreenTapper, Protocol):
     """ツールが使う中身。ツールごとの Protocol を合わせたもの（docs/adr/0013）。"""
+
+
+class Backend:
+    """ツールに渡す中身。qata-agent を呼ぶ部品と、手順を持つ部品を一つにまとめる。
+
+    ツールは、自分の Protocol で要るものだけを使う（docs/adr/0013・0015）。
+    """
+
+    def __init__(self, agent: Agent, procedures: ProcedureService) -> None:
+        self._agent = agent
+        self.procedures = procedures
+
+    async def get_screenshot(self) -> bytes:
+        return await self._agent.get_screenshot()
+
+    async def press_key(self, key: str) -> None:
+        await self._agent.press_key(key)
+
+    async def tap(self, x: int, y: int) -> None:
+        await self._agent.tap(x, y)
 
 
 def problem_response(
@@ -54,8 +79,15 @@ async def common_http_problem(request: Request, exc: Exception) -> Response:
     return problem_response(exc.status_code, code, title, exc.headers)
 
 
-def create_app(agent: Agent | None = None) -> FastAPI:
-    server = create_mcp_server(agent if agent is not None else AgentClient())
+def create_app(agent: Agent | None = None, engine: Engine | None = None) -> FastAPI:
+    """agent は qata-agent を呼ぶ部品、engine は手順の保存先（なければメモリ）。"""
+    agent = agent if agent is not None else AgentClient()
+    procedures = ProcedureService(
+        SqlProcedureStore(engine if engine is not None else open_database(None)),
+        agent,
+        key_names,
+    )
+    server = create_mcp_server(Backend(agent, procedures))
     # 道具は一回呼んで一回返すだけなので、セッションを持たず、JSON で返す
     # （docs/adr/0001-mcp-lowlevel-server.md）
     mcp_app = server.streamable_http_app(

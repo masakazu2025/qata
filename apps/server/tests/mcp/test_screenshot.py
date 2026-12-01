@@ -57,12 +57,10 @@ async def test_lists_take_screenshot():
     """
     async with Client(create_mcp_server(FakeSource(png_bytes()))) as client:
         tools = (await client.list_tools()).tools
-    assert [tool.name for tool in tools] == [
-        "press_key",
-        "take_screenshot",
-        "tap_screen",
-    ]
-    tool = tools[1]
+    names = [tool.name for tool in tools]
+    assert names == sorted(names)
+    assert {"press_key", "take_screenshot", "tap_screen"} <= set(names)
+    tool = tools[names.index("take_screenshot")]
     assert tool.description
     assert "全モニター" in tool.description
     assert tool.input_schema == {

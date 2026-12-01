@@ -59,7 +59,7 @@ async def test_lists_press_key_with_contract_schema():
     """
     async with Client(create_mcp_server(FakeAgent())) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    assert set(tools) == {"press_key", "take_screenshot", "tap_screen"}
+    assert {"press_key", "take_screenshot", "tap_screen"} <= set(tools)
     tool = tools["press_key"]
     assert tool.input_schema == {
         "type": "object",
@@ -143,7 +143,7 @@ async def test_lists_tap_screen():
     """
     async with Client(create_mcp_server(FakeAgent())) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
-    assert set(tools) == {"press_key", "take_screenshot", "tap_screen"}
+    assert {"press_key", "take_screenshot", "tap_screen"} <= set(tools)
     tool = tools["tap_screen"]
     assert tool.input_schema == {
         "type": "object",

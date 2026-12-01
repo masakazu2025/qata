@@ -2,7 +2,7 @@
 
 qata-server が出すログの形と、どの出来事をどのレベルで出すか。夜に止まった原因を、朝にログだけで追えるようにする（`.claude/skills/worker-flow/coding-rules.md` の「ログ」）。
 
-関わる要件：0004（requirements/0004-key-press/qata-server.md。ツールが呼ばれたこと・返した code・押したキーの名前）、0005（requirements/0005-tap/qata-server.md。タップした座標）。形はコーディングの決まりに合わせる仕事（`notes/2026-11-30-coding-rules.md`）
+関わる要件：0006（requirements/0006-procedures/qata-server.md。手順の名前と、何番目のどの操作か）、0004（requirements/0004-key-press/qata-server.md。ツールが呼ばれたこと・返した code・押したキーの名前）、0005（requirements/0005-tap/qata-server.md。タップした座標）。形はコーディングの決まりに合わせる仕事（`notes/2026-11-30-coding-rules.md`）
 関わる契約：contracts/README.md（アプリ共通の決まり：秘密を出さない）
 
 コード：`src/qata_server/log.py`（形と文脈）、`src/qata_server/mcp/server.py`（ツールの口の出入り）、`src/qata_server/__main__.py`（起動のときに `log.setup()`）
@@ -35,8 +35,17 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 | LOG-EVENT-06 | qata-agent とのやり取りが失敗した（つながらない、PNG でない、など。AGT-CAUSE・AGT-COMB・AGT-PRESS） | `agent/` | debug | 何が起きたかと、例外の種類と文（`repr`）。場所の URL は出さない（[agent-client.md](agent-client.md)） | 口で入れた文脈（`operation`） |
 | LOG-EVENT-07 | qata-agent にキーを押させる（引数を確かめたあと） | `agent/` | debug | qata-agent にキーを押させる：〈キーの名前〉。名前は一覧の中のものだけなので、そのまま出す（一覧にない値は KEY-ARGS-04 で断り、ログにも出さない） | 口で入れた文脈（`operation`） |
 | LOG-EVENT-08 | qata-agent に画面の位置をタップさせる（引数を確かめたあと） | `agent/` | debug | qata-agent にタップさせる：(〈x〉, 〈y〉)。確かめたあとの 0 以上の整数の組だけなので、そのまま出す（整数でない値は [tap-screen.md](tap-screen.md) の TAP-ARGS-03 で断り、ログにも出さない） | 口で入れた文脈（`operation`） |
+| LOG-EVENT-09 | 手順を保存した（`create_procedure`） | `procedures/service.py` | info | 手順を保存した | `operation`、`procedure=<名前>` |
+| LOG-EVENT-10 | 手順を直した（`update_procedure`） | `procedures/service.py` | info | 手順を直した | `operation`、`procedure` |
+| LOG-EVENT-11 | 手順を消した（`delete_procedure`） | `procedures/service.py` | info | 手順を消した | `operation`、`procedure` |
+| LOG-EVENT-12 | 手順の再生を始める（読んで、確かめ直したあと） | `procedures/service.py` | info | 手順の再生を始める（操作 〈個数〉 個） | `operation=run_procedure`、`procedure` |
+| LOG-EVENT-13 | 手順の中の操作を実行する | `procedures/service.py` | info | 操作を実行する | `operation=<操作の名前>`、`procedure`、`step=<番号>` |
+| LOG-EVENT-14 | 手順の中の操作が成功した | `procedures/service.py` | info | 操作を実行した | LOG-EVENT-13 と同じ |
+| LOG-EVENT-15 | 手順の再生が途中で止まった（操作が `QataError` で失敗した） | `procedures/service.py` | error | 手順の再生が途中で止まった | LOG-EVENT-13 と同じに、`code=<元の code>`。始める前の確かめで止まるとき（RUN-CHECK-02）は、操作を実行していないのでログを出さず、ツールのエラー（LOG-EVENT-03）だけ |
+| LOG-EVENT-16 | 手順の再生が最後まで終わった | `procedures/service.py` | info | 手順の再生が終わった | `operation=run_procedure`、`procedure` |
+| LOG-EVENT-17 | 手順の中の操作で予期しない例外が起きた | `procedures/service.py` | error | 操作で予期しないエラー。例外のスタックを付ける（この一回だけ） | LOG-EVENT-15 と同じに、`code=internal_error` |
 
-秘密：ログに出す値は、ツールの名前・`code`・qata-agent の応答の型や状態・httpx の例外の `repr`・一覧の中のキーの名前・確かめたあとの座標の整数だけ。qata-agent の場所は起動のときに `@`・`?`・`#` を断る（[startup.md](startup.md)）ので、出しても秘密は入らないが、ログには出さない。
+秘密：ログに出す値は、ツールの名前・手順の名前（決まりに合うもの）・操作の番号と名前・`code`・qata-agent の応答の型や状態・httpx の例外の `repr`・一覧の中のキーの名前・確かめたあとの座標の整数だけ。qata-agent の場所は起動のときに `@`・`?`・`#` を断る（[startup.md](startup.md)）ので、出しても秘密は入らないが、ログには出さない。
 
 ## 要件の段への提案
 

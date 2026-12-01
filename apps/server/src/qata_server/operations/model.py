@@ -11,6 +11,7 @@ from typing import Any, NamedTuple
 
 from ..errors import Code, QataError
 
+TAKE_SCREENSHOT = "take_screenshot"
 PRESS_KEY = "press_key"
 KEY = "key"
 TAP_SCREEN = "tap_screen"
@@ -20,6 +21,15 @@ Y = "y"
 # 説明に載せる、取らない引数の名前の上限（TAP-RANGE-01・02）
 MAX_NAME_CHARS = 40
 MAX_NAMES = 5
+
+
+def parse_screenshot_arguments(arguments: Mapping[str, Any] | None) -> None:
+    """take_screenshot は引数を取らない。あれば invalid_arguments（SHOT-ARGS）。"""
+    if arguments:
+        raise QataError(
+            Code.INVALID_ARGUMENTS,
+            f"{TAKE_SCREENSHOT} は引数を取らない：{names_text(sorted(arguments))}",
+        )
 
 
 def parse_key_arguments(

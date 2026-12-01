@@ -17,6 +17,8 @@ qata の全体はルートの [README.md](../../README.md) に、決まりは [C
 
 Claude を server から直接呼ぶ道具は、まだ決めていない。
 
+手順の保存先は SQLite のファイル（[ADR 0014](docs/adr/0014-procedure-storage.md)）。
+
 機能ごとの振る舞い（シーケンス図・条件の組み合わせの表・原因ごとの表・値の範囲の表）は [docs/design/](docs/design/) に、設計の判断の理由は [docs/adr/](docs/adr/) にある。
 
 ## 使い方
@@ -28,6 +30,7 @@ uv sync
 uv run qata-server                                     # http://127.0.0.1:8100/mcp で待ち受ける
 uv run qata-server --port 8123                         # ポートを変える
 uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を変える
+uv run qata-server --db-file C:/qata/procedures.db     # 手順の保存先を変える
 ```
 
 * 待ち受けるのは `127.0.0.1` だけで、同じ端末からだけ呼べる（[ADR 0004](docs/adr/0004-loopback-only.md)）。止めるときは Ctrl+C
@@ -35,6 +38,8 @@ uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を
 * qata-agent の場所は、`--agent-url` か環境変数 `QATA_AGENT_URL` で変えられる。両方あれば `--agent-url` が勝ち、環境変数が空なら設定していないものとして扱う。既定は `http://127.0.0.1:8000`。場所の後ろに `/screenshot`・`/key-press`・`/tap` を付けて呼ぶ
 
 * 場所が URL として使えない（ポートが数字でない・範囲の外、`?`・`#`・空白がある、`@` がある（`ユーザー名:パスワード@` も、道の `@` も）など）ときは、起動のときに止まる。エラーの文には、何が誤りかと、どの設定（`--agent-url` か `QATA_AGENT_URL`）から来たかだけを書き、入れた URL は出さない（秘密が入っていても漏らさないため）
+
+* 手順の保存先は、`--db-file` か環境変数 `QATA_DB_FILE` で変えられる（両方あれば `--db-file` が勝ち、環境変数が空なら設定していないものとして扱う）。既定は利用者のホームの下の `.qata/qata-server.db`（リポジトリの外。手順に画面の位置などが入るため）。フォルダがなければ作り、起動のときに形を最新にする。開けない・SQLite のファイルでないなら、待ち受ける前に止まる（文に場所は出さない。[procedure-store.md](docs/design/procedure-store.md)）
 
 * `--port` は半角の数字だけを受け付ける
 
@@ -56,9 +61,24 @@ claude mcp add --transport http qata-server http://127.0.0.1:8100/mcp
 | `press_key` | `key`（必須）：キーの名前。W3C の `KeyboardEvent.code` の値（`KeyA`・`Digit1`・`Enter`・`F5` など）。受け付ける一覧は `contracts/schemas/key-name.schema.json` | qata-agent に、キーを一つ押して離させる。キーは、そのときキーボードのフォーカスがあるところに届く。押せたら文字「キー 〈名前〉 を押した」。`agent_timeout` のときは、キーが押されたか分からない |
 | `tap_screen` | `x`・`y`（どちらも必須）：画面の位置。`take_screenshot` の画像の画素の位置で、左上が `(0, 0)`、`x` は右・`y` は下に増える 0 以上の整数（画像を縮めずに、実際の画素で数える）。形は `contracts/schemas/screen-position.schema.json` | qata-agent に、その位置を一つタップさせる（触れて、すぐ離す）。タップは、その位置に表示されているものに届く。タップできたら文字「位置 (〈x〉, 〈y〉) をタップした」。画面の外なら `position_out_of_screen`（qata-server は画面の大きさを知らず、qata-agent が決める）。`agent_timeout` のときは、タップされたか分からない。呼び直すと、二回タップすることがある |
 
+### 手順のツール
+
+操作を並べて名前を付けた手順を保存し、名前で再生する。手順の形は `contracts/schemas/procedure.schema.json`（名前 1〜64 文字・説明 500 文字まで・操作 1〜100 個。操作は `take_screenshot`・`press_key`・`tap_screen` で、名前と引数は同じ名前のツールと同じ）。
+
+| ツール | 引数 | 返すもの |
+| --- | --- | --- |
+| `create_procedure` | `name`・`operations`（必須）、`description` | 保存して「手順 〈名前〉 を保存した（操作 〈個数〉 個）」。同じ名前があれば `procedure_already_exists` |
+| `list_procedures` | なし | `{"procedures": [{"name", "description", "operation_count"}, ...]}` の JSON の文字（名前のコードポイントの順） |
+| `get_procedure` | `name` | 保存した中身の JSON の文字。ないとき `procedure_not_found` |
+| `update_procedure` | `create_procedure` と同じ | 説明と操作の並びを丸ごと置き換える。名前は変えない。ないとき `procedure_not_found` |
+| `delete_procedure` | `name` | 消して「手順 〈名前〉 を消した」。ないとき `procedure_not_found` |
+| `run_procedure` | `name` | 先頭から順に実行し、「手順 〈名前〉 を再生した（操作 〈個数〉 個）」のあとに、撮った画像を撮った順に返す。失敗したらそこで止まり、`procedure_step_failed`（何番目のどの操作でどの `code` で止まったか）。実行済みの操作は元に戻さない |
+
+再生は、始めに手順を一度だけ読み、すべての操作の引数を今の決まりで確かめ直してから実行する。再生の全体にかける時間の上限はない（操作ごとに qata-agent を待つ 15 秒だけ）。撮った画像は、再生の間メモリに持つ。
+
 ### エラー
 
-撮れなかった・押せなかった・タップできなかったときは、ツールの結果を `isError` にし、文字の一行目に `code`、二行目から説明を書く。
+撮れなかった・押せなかった・タップできなかった・手順を扱えなかったときは、ツールの結果を `isError` にし、文字の一行目に `code`、二行目から説明を書く。
 
 ```
 agent_unreachable
@@ -68,8 +88,9 @@ qata-agent（http://127.0.0.1:8000）につながらない
 どんなときにどれを返すかの一覧は、設計の原因ごとの表を正にする。
 
 * ツールの結果で返すエラー：[take-screenshot.md の「失敗の原因」](docs/design/take-screenshot.md#失敗の原因)、[press-key.md の「失敗の原因」](docs/design/press-key.md#失敗の原因)、[tap-screen.md の「失敗の原因」](docs/design/tap-screen.md#失敗の原因)、[agent-client.md の「応答の見分け」](docs/design/agent-client.md#応答の見分け)・[「キーを押す応答の見分け」](docs/design/agent-client.md#キーを押す応答の見分け)・[「タップする応答の見分け」](docs/design/agent-client.md#タップする応答の見分け)と[「つなぐ・読むときの失敗」](docs/design/agent-client.md#つなぐ読むときの失敗)
+* 手順のツールで返すエラー：[procedures.md の「失敗の原因」](docs/design/procedures.md#失敗の原因)、[procedure-run.md の「失敗の原因」](docs/design/procedure-run.md#失敗の原因)
 * HTTP の口で返すエラー（ほかの端末から呼んだとき、`/mcp` のほかの道を呼んだときなど）：[mcp-endpoint.md の「HTTP の口の失敗」](docs/design/mcp-endpoint.md#http-の口の失敗)
-* 起動のときに止まる原因：[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)と、[press-key.md の KEY-CAUSE-05](docs/design/press-key.md#失敗の原因)
+* 起動のときに止まる原因：[procedure-store.md の「起動の失敗」](docs/design/procedure-store.md#起動の失敗)と、[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)と、[press-key.md の KEY-CAUSE-05](docs/design/press-key.md#失敗の原因)
 
 `code` を決めた理由は [ADR 0002](docs/adr/0002-error-codes.md)。
 
@@ -82,6 +103,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 受け渡しの形は、リポジトリのルートの [contracts/](../../contracts/) を正とする。写さずに直接読む。
 
 * [contracts/qata-server/mcp.md](../../contracts/qata-server/mcp.md)：MCP の口と道具
+* [contracts/schemas/procedure.schema.json](../../contracts/schemas/procedure.schema.json)：手順の形
 * [contracts/qata-agent/openapi.yaml](../../contracts/qata-agent/openapi.yaml)：qata-agent を呼ぶ口
 
 契約を読むのは、テスト（`tests/conftest.py` の `CONTRACTS`）と、起動のときのキーの名前の一覧（`src/qata_server/operations/key_names.py`。[ADR 0012](docs/adr/0012-key-names-from-contract.md)）だけ。アプリもテストも、リポジトリ全体を checkout したうえで動かす。
