@@ -124,7 +124,7 @@ qata-server が呼ぶ qata-agent の場所（URL）は、既定で `http://127.0
 | `position_out_of_screen` | `tap_screen` の位置が画面の外（qata-agent が返した）。qata-agent の `detail`（受け付ける範囲）が説明に入る |
 | `agent_error` | qata-agent の応答が使えない（ほかのエラーを返した、PNG でない、64 MB より大きい、圧縮されているなど）。`press_key` では、`input_failed` 以外のエラーを返した、応答が契約の形でない、送った名前と違うキーを押したと返した、本文が 64 KB より大きい、など。`tap_screen` では、`input_failed`・`position_out_of_screen` 以外のエラー（`invalid_request` も）を返した、応答が契約の形でない、送った位置と違う位置をタップしたと返した、本文が 64 KB より大きい、など |
 | `invalid_arguments` | ツールに、受け付けない引数を渡した。`press_key` では、`key` がない・文字でない・一覧にない、`key` のほかの引数がある。`tap_screen` では、`x` か `y` がない・整数でない・負の数、ほかの引数がある。手順のツールでは、引数が手順の形（上の「手順の形」）に合わない。操作の誤りは、何番目の操作かを説明に書く。qata-agent は呼ばない。一覧にない値と、渡された値は説明に載せない |
-| `procedure_not_found` | `get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` で、その名前の手順がない。名前が決まりに合わないときも、同じ（決まりに合わない名前は、説明に載せない） |
+| `procedure_not_found` | `get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` で、その名前の手順がない。`get_procedure`・`delete_procedure`・`run_procedure` の `name` と、`rename_procedure` の `name` は、名前が決まりに合わないときも同じ（決まりに合わない名前は、説明に載せない）。`update_procedure` で名前が決まりに合わないときは、`invalid_arguments` |
 | `procedure_already_exists` | `create_procedure` で、同じ名前の手順がもうある。`rename_procedure` で、`new_name` の手順がもうある。どちらの手順も変わらない |
 | `procedure_step_failed` | `run_procedure` で、中の操作が失敗して止まった。二行目に、何番目のどの操作で、どの `code` で止まったかが入る。始める前の確かめで止まったときは、元の `code` が `invalid_arguments` |
 | `internal_error` | ほかのどれでもない、予期しないエラー。説明は付けない。手順を保存先に書けない・読めないときも、この `code` で返す（書きかけのものは残さない） |
@@ -183,6 +183,8 @@ qata-server が呼ぶ qata-agent の場所（URL）は、既定で `http://127.0
 * qata-agent の制限事項（キーを位置で送る・管理者の権限で動くウィンドウに届かなくても見分けられない、など）は、そのまま `press_key`・`tap_screen` にも、手順の中の同じ操作にも当てはまる
 
 * 手順に書ける操作は、`take_screenshot`・`press_key`・`tap_screen` の三つだけ。待つ操作、ほかの手順を呼ぶ操作、再生のときに値を渡すこと、画面の状態を確かめることは、今はできない。後でできるようにする
+
+* 再生が失敗しても、実行済みの操作は元に戻らない。後で、元に戻すようにする予定がある
 
 * 再生は、途中で取り消せない。再生の全体にかける時間の上限もない
 
