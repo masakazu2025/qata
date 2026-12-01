@@ -3,7 +3,7 @@ name: qata-server
 description: qata-server（apps/server。役割：テストケースの検証・登録、実行の指揮、結果の保存。MCP と REST のインターフェースを持つ）の作業者。要件と契約を受けて、設計の図や表を書き、テストとコードを作って PR を出す。apps/server の中を作る・直すタスクは、この作業者に渡す
 disallowedTools: Agent
 isolation: worktree
-model: opus
+model: sonnet
 skills:
   - worker-flow
   - design-models
