@@ -53,3 +53,29 @@ qata-agent と qata-server を起動し、Claude Code に qata-server を登録�
 3. 続けて `take_screenshot` を呼び、画面が変わったかを見て答える
 
 押せなかったときは、Claude Code にエラーが返る。画面がロックされているとき（`input_failed`）は、ロックを解いてから頼み直す。`agent_timeout` が返ったときは、キーが押されたか分からない。`take_screenshot` で確かめてから、押し直す。どんなときにどのエラーが返るかは、[仕様書](../spec/README.md) の qata-server の「エラー」にある。
+
+## 画面の位置を一つタップする（qata-agent）
+
+qata-agent を起動しておく（[導入手順書](../install/README.md)）。タップは、その位置に表示されているものに届く。位置は、「スクリーンショットを撮る」の手順で撮った画像の画素の位置で指す。左上が `(0, 0)`、`x` は右・`y` は下。画像を縮めずに、実際の画素で数える。
+
+PowerShell から呼ぶときは、本文をファイルに書いてから送る。
+
+```
+'{"x": 120, "y": 45}' | Set-Content $env:TEMP\tap.json
+curl.exe -s -i -X POST http://127.0.0.1:8000/tap -H "Content-Type: application/json" --data-binary "@$env:TEMP\tap.json"
+```
+
+タップできたときは `200` で `{"x": 120, "y": 45}` が返る。画面がロックされているときは、タップせずに `input_failed` を返すので、ロックを解いてから呼び直す。位置が画像の外のときは `position_out_of_screen` を返し、受け付ける範囲が `detail` に入る。本文が誤っているときは `invalid_request` を返す。どんなときにどのエラーが返るかは、[仕様書](../spec/README.md) の qata-agent の「エラー」にある。
+
+タップしたあとに画面が変わったかは、「スクリーンショットを撮る」の手順で撮って確かめる。
+
+## Claude Code から画面の位置をタップする（qata-server）
+
+qata-agent と qata-server を起動し、Claude Code に qata-server を登録しておく。
+
+1. Claude Code で、「画面を見て、〇〇のボタンを押して」のように頼む
+2. Claude Code がツール `take_screenshot` で画面を撮り、押したいところの位置を画像から読む
+3. Claude Code がツール `tap_screen` を、`{"x": 120, "y": 45}` のように呼ぶ
+4. 続けて `take_screenshot` を呼び、画面が変わったかを見て答える
+
+タップできなかったときは、Claude Code にエラーが返る。画面がロックされているとき（`input_failed`）は、ロックを解いてから頼み直す。位置が画面の外のとき（`position_out_of_screen`）は、撮った画像の幅と高さの内側の位置で頼み直す。`agent_timeout` が返ったときは、タップされたか分からない。`take_screenshot` で確かめてから、タップし直す。どんなときにどのエラーが返るかは、[仕様書](../spec/README.md) の qata-server の「エラー」にある。
