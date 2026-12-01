@@ -169,7 +169,9 @@ qata-agent と qata-web は変えない。qata-agent は、今ある `GET /scree
 
 ## 受け入れ条件
 
-qata-server を起動し、Claude Code（か MCP のクライアント）からツールを呼んで確かめる。どれも、qata-agent を止めた状態で確かめられる（テスト対象の画面に働きかけない）。対話できるデスクトップの画面で、再生した操作が画面に届くことを確かめるのは、この要件には書かない（リードが、人が戻ってから実行する手順として別に残す）。
+### 対話できるデスクトップの画面がなくても確かめられるもの
+
+qata-server を起動し、Claude Code（か MCP のクライアント）からツールを呼んで確かめる。どれも、qata-agent を止めた状態で確かめられる（テスト対象の画面に働きかけない）。
 
 1. ツールの一覧（`tools/list`）に、`create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`delete_procedure`・`run_procedure` があり、`inputSchema` が契約のとおり。`take_screenshot`・`press_key`・`tap_screen` もそのままある
 2. 上の「手順の形」の例を `create_procedure` で保存すると、保存できた結果が返る。`list_procedures` で、その名前・説明・操作の個数 3 が返り、`get_procedure` で、保存したものと同じ中身の JSON が返る
@@ -185,3 +187,11 @@ qata-server を起動し、Claude Code（か MCP のクライアント）から�
     * 2 番目の操作で qata-agent がエラー（`input_failed` など）を返すと、`procedure_step_failed` で「2 番目」が返り、3 番目の操作では qata-agent が呼ばれない
     * 保存したあとで受け付けなくなった操作がある手順を再生すると、qata-agent を一度も呼ばずに `procedure_step_failed`（元の code は `invalid_arguments`）が返る
 11. どんなときにどのエラーを返すかの一覧が、作業者の PR の説明にある
+
+### 対話できるデスクトップの画面で確かめるもの（人がいない間は実行せず、人が戻ってから実行する）
+
+ロックしていないデスクトップ（実機でも VM でもよい）で、qata-agent と qata-server を同じ端末で起動し、人が確かめる。リードは、人がいない間はこの確かめを実行せず、手順を `local/pending-checks.md` に残す。
+
+12. メモ帳を開き、`take_screenshot` で本文の位置を読んで、`tap_screen`（本文の位置）→ `press_key`（`KeyA`）→ `take_screenshot` の手順を保存する。`run_procedure` で呼ぶと、再生した結果と画像が一つ返り、画像の本文に `a` が入っている（IME を切った状態で）
+13. `take_screenshot` を二つ入れ、その間に `press_key`（`KeyA`）を置いた手順を再生すると、画像が二つ撮った順に返り、一つ目には `a` がなく、二つ目には `a` が入っている
+14. 画面をロックした状態で、`press_key` を含む手順を再生すると、`isError` で一行目が `procedure_step_failed`、二行目の元の code が `input_failed` の結果が返る

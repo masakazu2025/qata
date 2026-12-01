@@ -15,7 +15,7 @@
 | 番号 | カテゴリ | ステップ | 新しい軸 | 受け持つアプリ | 状態 | 要件 |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1 | 自動化 | キーを一つ押す操作を、qata-agent で実行でき、Claude Code からツールで呼べる | 操作の種類：キー | qata-agent・qata-server | 完了 | [0004](../../requirements/0004-key-press/) |
-| 2 | 自動化 | 画面の位置を一つタッチする操作を、qata-agent で実行でき、Claude Code からツールで呼べる | 操作の種類：タッチ | qata-agent・qata-server | 要件あり | [0005](../../requirements/0005-tap/) |
+| 2 | 自動化 | 画面の位置を一つタッチする操作を、qata-agent で実行でき、Claude Code からツールで呼べる | 操作の種類：タッチ | qata-agent・qata-server | 完了 | [0005](../../requirements/0005-tap/) |
 | 3 | 自動化 | 操作を並べて名前を付けた手順を、Claude Code からツールで、qata-server に保存して持つ（作る・一覧する・読む・直す・消す）。まだ再生はしない | 状態：保存された手順 | qata-server | 要件あり | [0006](../../requirements/0006-procedures/) |
 | 4 | 自動化 | 保存した手順を名前で呼んで再生する。中の操作を順に実行し、途中で失敗したら止めて、どの操作で止まったかを返す | 操作の種類：手順の再生 | qata-server | 要件あり | [0006](../../requirements/0006-procedures/) |
 | 5 | 自動化 | 手順の再生中は、ほかの操作と、ほかの手順の再生を断る | ルール：同時に動くときの決め方（一番単純な形） | qata-server | 未着手 | |
