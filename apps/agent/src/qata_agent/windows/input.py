@@ -44,18 +44,19 @@ WORDING = Wording(
 )
 
 
-def ensure_deliverable() -> None:
-    """押した入力が届かない状態（ロック中・ログオフ中など）なら InputError にする。
+def ensure_deliverable(prefix: str = PREFIX) -> None:
+    """入力が届かない状態（ロック中・ログオフ中など）なら InputError にする。
 
-    調べる処理が失敗したときは、ログに残して押す側に倒す（KEY-COMB-03）。
+    prefix は detail の頭（操作ごとの「〜できなかった: 」）。
+    調べる処理が失敗したときは、ログに残して送る側に倒す（KEY-COMB-03・TAP-COMB-03）。
     """
     try:
         state = screen_state()
     except Exception:
-        logger.warning("画面の状態を調べられなかったので、押してみる", exc_info=True)
+        logger.warning("画面の状態を調べられなかったので、送ってみる", exc_info=True)
         return
-    if state is not ScreenState.AVAILABLE:  # KEY-COMB-01
-        raise InputError(PREFIX + REASONS[state])
+    if state is not ScreenState.AVAILABLE:  # KEY-COMB-01・TAP-COMB-01
+        raise InputError(prefix + REASONS[state])
 
 
 def press_key(name: str) -> None:

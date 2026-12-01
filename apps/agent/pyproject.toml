@@ -26,7 +26,7 @@ build-backend = "uv_build"
 testpaths = ["tests"]
 addopts = "--strict-markers"
 markers = [
-    "real_screen: 本物の画面が要る（撮る・ロックしていないデスクトップを調べる・キーを送る）。人がいない間は -m \"not real_screen\" で外す",
+    "real_screen: 本物の画面が要る（撮る・ロックしていないデスクトップを調べる・キーを送る・タッチの入力を初期化する）。人がいない間は -m \"not real_screen\" で外す",
 ]
 
 [tool.ruff]
@@ -90,6 +90,7 @@ root_package = "qata_agent"
 name = "中身は口（api）と組み立て（app）と起動（__main__）を import しない"
 type = "forbidden"
 source_modules = [
+    "qata_agent.body",
     "qata_agent.log",
     "qata_agent.problem",
     "qata_agent.runner",

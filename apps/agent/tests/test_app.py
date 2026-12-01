@@ -25,6 +25,7 @@ FRAMEWORK_PATHS = ["/docs", "/redoc", "/openapi.json", "/docs/oauth2-redirect"]
 WITH_DETAIL = {
     Code.CLIENT_NOT_ALLOWED,
     Code.INVALID_REQUEST,
+    Code.POSITION_OUT_OF_SCREEN,
     Code.SCREENSHOT_FAILED,
     Code.INPUT_FAILED,
 }
@@ -309,10 +310,11 @@ def test_detail_does_not_echo_request(
 
 
 def test_every_code_has_one_status_and_title():
-    """ERR-FORM-03：code ごとに status と title が一つ。503 は二つの code が使う。"""
+    """ERR-FORM-03：code ごとに status と title が一つ。400・503 は二つの code。"""
     assert set(KINDS) == set(Code)
     expected = {
         Code.INVALID_REQUEST: (400, "Invalid request"),
+        Code.POSITION_OUT_OF_SCREEN: (400, "Position out of screen"),
         Code.CLIENT_NOT_ALLOWED: (403, "Client not allowed"),
         Code.NOT_FOUND: (404, "Not found"),
         Code.METHOD_NOT_ALLOWED: (405, "Method not allowed"),

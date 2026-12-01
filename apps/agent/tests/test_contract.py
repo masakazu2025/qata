@@ -6,11 +6,13 @@
 
 from __future__ import annotations
 
+import json
 from collections.abc import Iterable
 from typing import Any
 
 import yaml
 
+from qata_agent.api.tap import POSITION_SCHEMA
 from qata_agent.app import create_app
 
 from .conftest import CONTRACTS
@@ -18,10 +20,11 @@ from .conftest import CONTRACTS
 METHODS = {"get", "put", "post", "delete", "patch", "head", "options", "trace"}
 # FastAPI が足す、画面から試すための口。契約の外（SHOT-ROUTE-03）
 FRAMEWORK_PATHS = {"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"}
-# 設計で作ると決めたエンドポイント（SHOT-ROUTE-01・KEY-ROUTE-01）
+# 設計で作ると決めたエンドポイント（SHOT-ROUTE-01・KEY-ROUTE-01・TAP-ROUTE-01）
 IMPLEMENTED = {
     ("/screenshot", "get"): "getScreenshot",
     ("/key-press", "post"): "pressKey",
+    ("/tap", "post"): "tap",
 }
 
 
@@ -44,7 +47,7 @@ def app_openapi() -> dict[str, Any]:
 
 
 def test_implemented_operations_are_in_contract_and_app():
-    """SHOT-ROUTE-01・KEY-ROUTE-01：作ると決めたものが、契約とアプリで同じ id。"""
+    """SHOT-ROUTE-01・KEY-ROUTE-01・TAP-ROUTE-01：作ると決めたものが、同じ id。"""
     expected = operations(contract())
     actual = operations(app_openapi())
     for key, operation_id in IMPLEMENTED.items():
@@ -90,3 +93,18 @@ def test_routes_outside_contract_are_framework_only():
     app = create_app()
     paths = route_paths(app.routes)
     assert paths - set(contract()["paths"]) <= FRAMEWORK_PATHS
+
+
+def test_position_schema_is_same_as_contract():
+    """TAP-BODY-11：POST /tap の本文と応答の形が、契約の screen-position に含まれる。
+
+    契約に項目が足されても落ちないよう、実装の項目が契約にあるかだけを見る。
+    """
+    text = (CONTRACTS / "schemas" / "screen-position.schema.json").read_text(
+        encoding="utf-8"
+    )
+    schema = json.loads(text)
+    assert POSITION_SCHEMA["type"] == schema["type"]
+    for name, spec in POSITION_SCHEMA["properties"].items():
+        assert schema["properties"][name] == spec, name
+    assert set(schema["required"]) <= set(POSITION_SCHEMA["required"])

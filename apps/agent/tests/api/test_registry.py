@@ -17,7 +17,7 @@ def test_routers_are_read_from_files_in_name_order():
         [route.path for route in router.routes if isinstance(route, APIRoute)]
         for router in api.routers()
     ]
-    assert paths == [["/key-press"], ["/screenshot"]]
+    assert paths == [["/key-press"], ["/screenshot"], ["/tap"]]
 
 
 def test_file_without_router_stops(monkeypatch: pytest.MonkeyPatch):

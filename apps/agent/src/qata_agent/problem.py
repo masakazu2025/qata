@@ -19,6 +19,7 @@ MEDIA_TYPE = "application/problem+json"
 
 class Code(StrEnum):
     INVALID_REQUEST = "invalid_request"
+    POSITION_OUT_OF_SCREEN = "position_out_of_screen"
     CLIENT_NOT_ALLOWED = "client_not_allowed"
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
@@ -53,6 +54,7 @@ class ErrorKind:
 # 違う code が同じステータスのこともある（ERR-FORM-03）
 KINDS: dict[Code, ErrorKind] = {
     Code.INVALID_REQUEST: ErrorKind(400, "Invalid request"),
+    Code.POSITION_OUT_OF_SCREEN: ErrorKind(400, "Position out of screen"),
     Code.CLIENT_NOT_ALLOWED: ErrorKind(403, "Client not allowed"),
     Code.NOT_FOUND: ErrorKind(404, "Not found"),
     Code.METHOD_NOT_ALLOWED: ErrorKind(405, "Method not allowed"),
