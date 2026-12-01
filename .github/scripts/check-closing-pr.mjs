@@ -10,13 +10,16 @@ const changed = (process.env.CHANGED ?? "").split("\n").map((s) => s.trim()).fil
 
 // 要件を閉じる PR は、製品ドキュメントの作業者のブランチ（docs/<要件の issue の番号>-<短い名前>）から出る。
 // 人の判断の issue などを決まりの PR で閉じるときは確かめない
-if (!/^docs\/\d+-/.test(branch) || !/\b(Closes|Close|Closed|Fixes|Fix|Fixed|Resolves|Resolve|Resolved) #\d+/i.test(body)) {
-  console.log("要件の issue を閉じる PR（docs/<番号>- のブランチで Closes のあるもの）ではないので、確かめない");
+// 製品ドキュメントを止めている間（docs/README.md）は、リードの retro/<番号>- のブランチから出し、docs/ の変更は求めない
+const DOCS_FROZEN = true;
+const closingBranch = DOCS_FROZEN ? /^(docs|retro)\/\d+-/ : /^docs\/\d+-/;
+if (!closingBranch.test(branch) || !/\b(Closes|Close|Closed|Fixes|Fix|Fixed|Resolves|Resolve|Resolved) #\d+/i.test(body)) {
+  console.log("要件の issue を閉じる PR（docs/<番号>- か retro/<番号>- のブランチで Closes のあるもの）ではないので、確かめない");
   process.exit(0);
 }
 
 const problems = [];
-if (!changed.some((p) => p.startsWith("docs/"))) {
+if (!DOCS_FROZEN && !changed.some((p) => p.startsWith("docs/"))) {
   problems.push("要件の issue を閉じる PR には、製品ドキュメント（docs/）の変更を入れる（製品ドキュメントの作業者 qata-docs）");
 }
 const retros = changed.filter((p) => /^retrospectives\/\d{4}-[^/]+\.md$/.test(p) && existsSync(p));
