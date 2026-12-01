@@ -178,6 +178,29 @@ def test_release_not_accepted_is_logged(
     assert [r.levelname for r in caplog.records] == ["WARNING"]
 
 
+@pytest.mark.parametrize(
+    ("again", "warned"),
+    [
+        pytest.param((True, 0), False, id="released"),
+        pytest.param((False, 5), True, id="not"),
+    ],
+)
+def test_up_call_raising_releases_again(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    again: Result,
+    warned: bool,
+):
+    """TAP-COMB-11・ERR-CAUSE-46：離す呼び出しが例外でも、離し直して input_failed。"""
+    f = fake(
+        monkeypatch, ScreenState.AVAILABLE, (True, 0), (True, 0), OSError("x"), again
+    )
+    with pytest.raises(InputError, match="失敗"):
+        tap(10, 5)
+    assert f.calls == [*TAPPED, TAPPED[2]]
+    assert ("画面に触れたままのことがある" in caplog.text) is warned
+
+
 def test_not_windows_cannot_send(monkeypatch: pytest.MonkeyPatch):
     """TAP-COMB-09・ERR-CAUSE-45：Windows でなければ送らずに input_failed。"""
     f = fake(monkeypatch)

@@ -96,10 +96,15 @@ def test_routes_outside_contract_are_framework_only():
 
 
 def test_position_schema_is_same_as_contract():
-    """TAP-BODY-11：POST /tap の本文と応答の形が、契約の screen-position と同じ。"""
+    """TAP-BODY-11：POST /tap の本文と応答の形が、契約の screen-position に含まれる。
+
+    契約に項目が足されても落ちないよう、実装の項目が契約にあるかだけを見る。
+    """
     text = (CONTRACTS / "schemas" / "screen-position.schema.json").read_text(
         encoding="utf-8"
     )
     schema = json.loads(text)
-    for key in ("type", "properties", "required", "additionalProperties"):
-        assert POSITION_SCHEMA[key] == schema[key], key
+    assert POSITION_SCHEMA["type"] == schema["type"]
+    for name, spec in POSITION_SCHEMA["properties"].items():
+        assert schema["properties"][name] == spec, name
+    assert set(schema["required"]) <= set(POSITION_SCHEMA["required"])

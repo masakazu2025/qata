@@ -109,8 +109,11 @@ if sys.platform == "win32":
     @contextlib.contextmanager
     def per_monitor_dpi() -> Generator[None]:
         """この間だけ、このスレッドを拡大率で縮めない画素で扱う状態にする。"""
-        old = _set_dpi_context(_PER_MONITOR_AWARE)
-        if not old:
+        try:
+            old = _set_dpi_context(_PER_MONITOR_AWARE)
+        except Exception:  # TAP-POS-08：失敗を返したときと同じに扱う
+            old = None
+        if not old:  # TAP-POS-08
             logger.warning("拡大率を意識した状態にできなかった。位置がずれることがある")
         try:
             yield

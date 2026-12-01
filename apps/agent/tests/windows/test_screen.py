@@ -87,6 +87,32 @@ def test_read_screen_reports_empty_screen(monkeypatch: pytest.MonkeyPatch):
 
 
 @windows_only
+@pytest.mark.parametrize(
+    "result",
+    [pytest.param(0, id="null"), pytest.param(OSError("x"), id="raised")],
+)
+def test_dpi_context_failure_is_warned(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    result: int | Exception,
+):
+    """TAP-POS-08：拡大率を意識した状態にできなければ、警告を残して続ける。"""
+    calls: list[object] = []
+
+    def set_context(context: object) -> int:
+        calls.append(context)
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    monkeypatch.setattr(win, "_set_dpi_context", set_context)
+    with win_screen.per_monitor_dpi():
+        pass
+    assert calls == [-3]  # 戻す相手がないので、戻さない
+    assert "拡大率を意識した状態にできなかった" in caplog.text
+
+
+@windows_only
 def test_read_screen_matches_system_metrics():
     """TAP-POS-01：仮想画面とモニターの四角を読む。モニターは仮想画面の中にある。"""
     with win_screen.per_monitor_dpi():

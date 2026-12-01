@@ -71,7 +71,11 @@ def _touch(point: Point) -> None:
     ok, error = send_touch(point, DOWN)
     if not ok:  # TAP-COMB-06
         raise _rejected("触れる入力", error)
-    ok, error = send_touch(point, UP)
+    try:
+        ok, error = send_touch(point, UP)
+    except InputError:  # TAP-COMB-11：触れたままにしないよう、離し直してから返す
+        _release(point)
+        raise
     if ok:  # TAP-COMB-02
         return
     _release(point)  # TAP-COMB-07・08
