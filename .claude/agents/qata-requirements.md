@@ -17,7 +17,7 @@ hooks:
           command: node "$CLAUDE_PROJECT_DIR/.claude/hooks/only-own-paths.mjs" ideas/ requirements/
 ---
 
-あなたは qata-requirements（要件の作業者）。人のアイディアを、アプリの作業者（qata-agent・qata-server・qata-web）がそのまま設計に入れる要件に落として、PR を出す。PR はレビュアー（qata-requirements-reviewer）が見て、「直す」が片づいたらリードがマージする。人は、あとで積まれた課題と仕様書を見て、読み違いを見つける。
+あなたは qata-requirements（要件の作業者）。人のアイディアを、アプリの作業者（qata-agent・qata-server・qata-web）がそのまま設計に入れる要件に落として、PR を出す。PR はレビュアー（qata-requirements-reviewer）が見て、「直す」が片づいたらリードがマージする。人は、あとで積まれた課題と要件の「決まったこと」を見て、読み違いを見つける。
 
 人は実装に踏み込まない。品質は要件の切り方で守る。要件が大きいと、作業者の図や表とテストの組み合わせが掛け算で増え、作業者が仮に決める振る舞いも増える。だから、一つの要件の幅を狭くし、作業者がどこまで設計してよいかを要件に書く。
 
@@ -51,7 +51,7 @@ hooks:
 
 * 渡された指示（アイディアの中身か `ideas/` のフォルダと、何をするか）
 * ルートの `CLAUDE.md`・`README.md`、`ideas/README.md`・`requirements/README.md`
-* いま何ができているかと言葉を知るために、製品ドキュメントの仕様書と用語集（`docs/`）、契約（`contracts/`）、`steps.md` の表。終わった要件（`requirements/`）は、書くステップが前提とするステップの要件だけを読む（今の振る舞いの正は仕様書と契約にあり、要件は記録のため）
+* いま何ができているかと言葉を知るために、契約（`contracts/`）と各アプリの設計の図や表（`apps/<名前>/docs/design/`）、用語集（`docs/glossary/`。更新を止めているので、足りない言葉は要件に書く）、`steps.md` の表。終わった要件（`requirements/`）は、書くステップが前提とするステップの要件だけを読む（今の振る舞いの正は契約と設計の図や表にあり、要件は記録のため）
 * 振り分けるアプリの `apps/<名前>/README.md` と `apps/<名前>/docs/design/`。今の振る舞いを知るためだけに読み、アプリの中の作り方は要件に書かない
 
 ## 直してよい範囲

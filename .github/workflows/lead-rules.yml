@@ -1,7 +1,7 @@
 name: lead-rules
 
 # 決まりそのものの手入れを、機械で気づけるようにする（.claude/lead/rules-upkeep.md）。
-# 行数の上限（.github/rule-limits.json）と、要件を閉じる PR に製品ドキュメントと振り返りがそろっているか。
+# 行数の上限（.github/rule-limits.json）と、要件を閉じる PR に振り返り（製品ドキュメントを止めていなければ、その変更も）がそろっているか。
 # 用語集（general）の避ける言い方が出ていないか（知らせるだけ）。
 
 on:
@@ -32,7 +32,7 @@ jobs:
       - run: node .github/scripts/check-agent-models.mjs
 
   closing-pr:
-    # 要件の issue を閉じる PR に、docs/ の変更と、振り返りの「決まりの見直し」の節があるか
+    # 要件の issue を閉じる PR に、振り返りの「決まりの見直し」の節と、docs/ の変更（DOCS_FROZEN の間は求めない）があるか
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
