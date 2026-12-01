@@ -3,7 +3,7 @@ name: qata-web-reviewer
 description: qata-web（apps/web）のレビュアー。作業者の PR を、要件・設計の図や表・テスト・コードまで通して見て、見つけたことを PR のコメントに書く。ファイルは直さない。qata-web の PR のレビューは、このレビュアーに渡す
 disallowedTools: Edit, Write, NotebookEdit, Agent
 isolation: worktree
-model: sonnet
+model: opus
 skills:
   - review-pr
   - wording

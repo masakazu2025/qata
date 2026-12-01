@@ -20,6 +20,8 @@ const UNKNOWN_RESET_WAIT_MS = Number(process.env.QATA_UNKNOWN_RESET_WAIT_MS ?? 3
 const RESET_MARGIN_MS = Number(process.env.QATA_RESET_MARGIN_MS ?? 2 * 60 * 1000); // 試すときだけ短くする
 // 返答の本文に当てるのは、上限のときの短い文だけ（仕事の中身の「rate limit」や「PR #429」に当てないため）
 const LIMIT_TEXT = /usage limit reached|hit your (usage )?limit/i;
+// 仕事のセッションのモデル。理由は .claude/lead/rules-upkeep.md の「担当のモデル」。担当は定義の model: で動く
+const SESSION_MODEL = "sonnet";
 
 // 試すときは QATA_CLAUDE_CMD に、claude の代わりに起動するコマンドを JSON の配列で入れる（例：["node","fake-claude.mjs"]）
 const CLAUDE_CMD = process.env.QATA_CLAUDE_CMD ? JSON.parse(process.env.QATA_CLAUDE_CMD) : ["claude"];
@@ -97,6 +99,7 @@ function runOnce(rec, prompt, resume) {
       "--output-format", "stream-json",
       "--verbose",
       "--permission-mode", "auto",
+      "--model", SESSION_MODEL, // --resume でも付ける（付けないと既定のモデルで続く）
       "--append-system-prompt-file", systemPromptFile(rec),
     ];
     if (resume) cliArgs.push("--resume", rec.sessionId);

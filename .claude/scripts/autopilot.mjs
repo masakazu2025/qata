@@ -1,5 +1,5 @@
 // 人がいない間に、steps.md のステップを一つずつ、仕事のセッションで回し続ける。
-// 人が始める合図：node .claude/scripts/autopilot.mjs --background [--sleep-when-done] [--max-runs 3] [--last-step N] [--idea ideas/0001-legacy-app-testing]
+// 人が始める合図：node .claude/scripts/autopilot.mjs --background [--sleep-when-done] [--max-runs 3] [--last-step N] [--bundle 2] [--idea ideas/0001-legacy-app-testing]
 //   --background：自分を切り離して起動し直し、すぐ返る（窓口の Bash の道具の時間切れで切られないため）
 // 試すとき：--dry-run（セッションを立てずに、次に回すステップと止まり方を出す）。claude の代わりは QATA_CLAUDE_CMD（lib/claude-session.mjs）
 //
@@ -27,6 +27,11 @@ const MAX_RUNS = Number(opt("--max-runs", "3")); // 立てる（続ける）セ�
 const LAST_STEP = Number(opt("--last-step", "Infinity")); // この番号より後のステップは始めない
 if (LAST_STEP !== Infinity && !(Number.isInteger(LAST_STEP) && LAST_STEP > 0)) {
   console.error(`--last-step には正の整数を渡す（受け取った値：${opt("--last-step")}）`);
+  process.exit(1);
+}
+const BUNDLE = Number(opt("--bundle", "1")); // 続けて並ぶ同じカテゴリのステップを、これだけ一つの仕事のセッション（要件一つ）にまとめる
+if (!(Number.isInteger(BUNDLE) && BUNDLE > 0)) {
+  console.error(`--bundle には正の整数を渡す（受け取った値：${opt("--bundle")}）`);
   process.exit(1);
 }
 const SLEEP_WHEN_DONE = flag("--sleep-when-done");
@@ -78,7 +83,7 @@ function readSteps() {
     .filter((l) => /^\|\s*\d+\s*\|/.test(l))
     .map((l) => {
       const c = l.split("|").map((s) => s.trim());
-      return { no: Number(c[1]), title: c[3], status: c[6] };
+      return { no: Number(c[1]), category: c[2], title: c[3], status: c[6] };
     });
 }
 
@@ -103,14 +108,29 @@ function blockedSteps(decisions) {
   return map;
 }
 
-function promptFor(step, decisions) {
+// 次に回すステップを、--bundle の数まで束ねて返す。束ねるのは、番号が続き、カテゴリが同じものだけ
+// （カテゴリが変わる段の前には決まりの見直しがあるため。.claude/lead/rules-upkeep.md）
+function nextGroup(steps, blocked) {
+  const ok = (s) => s.status !== "完了" && !state.done.includes(s.no) && !blocked[s.no] && s.no <= LAST_STEP;
+  const first = steps.find(ok);
+  if (!first) return undefined;
+  const group = [first];
+  for (const s of steps.slice(steps.indexOf(first) + 1)) {
+    const last = group[group.length - 1];
+    if (group.length >= BUNDLE || !ok(s) || s.no !== last.no + 1 || s.category !== first.category) break;
+    group.push(s);
+  }
+  return group;
+}
+const groupLabel = (group) => group.map((s) => s.no).join("・");
+
+function promptFor(group, decisions) {
   const blocked = blockedSteps(decisions);
   const lines = Object.entries(blocked).map(([n, r]) => `ステップ ${n}（${r}）`);
   for (const i of decisions.urgent) if (!i.steps.length) lines.push(`#${i.number} ${i.title}（ステップの番号なし。中身を読んで、乗るかを見る）`);
   return readFileSync(join(ROOT, ".claude", "lead", "autopilot-prompt.md"), "utf8")
     .replaceAll("{{idea}}", IDEA)
-    .replaceAll("{{step}}", String(step.no))
-    .replaceAll("{{title}}", step.title)
+    .replaceAll("{{steps}}", group.map((s) => `ステップ ${s.no}（${s.title}）`).join("と"))
     .replaceAll("{{blocked}}", lines.join("、") || "なし")
     .replaceAll("{{root}}", ROOT);
 }
@@ -128,9 +148,10 @@ function parseReply(text = "") {
 }
 
 // 続けるセッションがあれば続け、なければ使っていない名前で立てる（sessionId のない記録や消した記録の名前は使わない）
-function sessionFor(step) {
+function sessionFor(group) {
+  const base = group.length === 1 ? `step-${group[0].no}` : `steps-${group.map((s) => s.no).join("-")}`;
   for (let k = 1; ; k++) {
-    const name = k === 1 ? `step-${step.no}` : `step-${step.no}-${k}`;
+    const name = k === 1 ? base : `${base}-${k}`;
     const rec = findRecord(name);
     if (!rec || rec.legacy) return { name };
     if (rec.sessionId && !rec.removed) return { resumeKey: name };
@@ -205,7 +226,7 @@ function writeReport(runs, reason, decisions, sleepNote) {
 async function main() {
   const runs = [];
   let reason = "";
-  log(`始めた：${IDEA}、最大 ${MAX_RUNS} セッション${Number.isFinite(LAST_STEP) ? `、ステップ ${LAST_STEP} まで` : ""}${SLEEP_WHEN_DONE ? "、終わったらスリープ" : ""}${DRY ? "（試し）" : ""}`);
+  log(`始めた：${IDEA}、最大 ${MAX_RUNS} セッション${Number.isFinite(LAST_STEP) ? `、ステップ ${LAST_STEP} まで` : ""}${BUNDLE > 1 ? `、${BUNDLE} ステップずつ束ねる` : ""}${SLEEP_WHEN_DONE ? "、終わったらスリープ" : ""}${DRY ? "（試し）" : ""}`);
   while (true) {
     if (runs.length >= MAX_RUNS) {
       reason = `決めたセッションの数（${MAX_RUNS}）を回した`;
@@ -213,46 +234,48 @@ async function main() {
     }
     const decisions = openDecisions();
     const blocked = blockedSteps(decisions);
-    const step = readSteps().find((s) => s.status !== "完了" && !state.done.includes(s.no) && !blocked[s.no] && s.no <= LAST_STEP);
-    if (!step) {
+    const group = nextGroup(readSteps(), blocked);
+    if (!group) {
       const upTo = Number.isFinite(LAST_STEP) ? `ステップ ${LAST_STEP} まで` : "";
       reason = Object.keys(blocked).length ? `${upTo}残りのステップがない（止めた流れ：${Object.keys(blocked).join("、")}）` : `${upTo}${upTo ? "を" : "ステップを"}回し終えた`;
       break;
     }
-    const target = sessionFor(step);
-    log(`ステップ ${step.no}（${step.title}）を ${target.name ?? target.resumeKey} で${target.resumeKey ? "続ける" : "始める"}`);
+    const target = sessionFor(group);
+    const label = groupLabel(group);
+    const key = group[0].no; // 失敗の数は、束の最初の番号で数える
+    log(`ステップ ${label}（${group.map((s) => s.title).join(" ／ ")}）を ${target.name ?? target.resumeKey} で${target.resumeKey ? "続ける" : "始める"}`);
     if (DRY) {
-      runs.push({ step: step.no, name: target.name ?? target.resumeKey, kind: "dry-run", line: target.resumeKey ? "続けるはず" : "始めるはず" });
-      state.done.push(step.no); // 試しでは、次のステップを見るために済んだことにする（state は書かない）
+      runs.push({ step: label, name: target.name ?? target.resumeKey, kind: "dry-run", line: target.resumeKey ? "続けるはず" : "始めるはず" });
+      state.done.push(...group.map((s) => s.no)); // 試しでは、次のステップを見るために済んだことにする（state は書かない）
       continue;
     }
 
     let out;
     try {
-      out = await runSession({ ...target, prompt: promptFor(step, decisions), onLimitWait, log });
+      out = await runSession({ ...target, prompt: promptFor(group, decisions), onLimitWait, log });
     } catch (e) {
       out = { kind: "error", detail: e.message };
     }
     const parsed = out.kind === "ok" ? parseReply(out.result) : { status: "stopped" };
-    const run = { step: step.no, ...out, ...parsed };
+    const run = { step: label, ...out, ...parsed };
     delete run.result;
     runs.push(run);
-    log(`ステップ ${step.no}：${out.kind} ${parsed.line || out.detail || ""}`);
+    log(`ステップ ${label}：${out.kind} ${parsed.line || out.detail || ""}`);
 
     if (out.kind === "limit") {
       reason = `利用の上限から戻れなかった（${out.detail ?? "?"}）`;
       break;
     }
     if (parsed.status === "done") {
-      state.done.push(step.no);
-      delete fails[step.no];
+      state.done.push(...group.map((s) => s.no));
+      delete fails[key];
       saveState();
     } else if (parsed.status === "blocked") {
-      blockedThisRun[step.no] = parsed.line || "人の判断";
+      for (const s of group) blockedThisRun[s.no] = parsed.line || "人の判断";
     } else {
-      fails[step.no] = (fails[step.no] ?? 0) + 1;
-      if (fails[step.no] >= MAX_SAME_STEP_FAILS) {
-        reason = `ステップ ${step.no} が ${MAX_SAME_STEP_FAILS} 回続けて終わらなかった（${out.detail || parsed.line || "?"}）`;
+      fails[key] = (fails[key] ?? 0) + 1;
+      if (fails[key] >= MAX_SAME_STEP_FAILS) {
+        reason = `ステップ ${label} が ${MAX_SAME_STEP_FAILS} 回続けて終わらなかった（${out.detail || parsed.line || "?"}）`;
         break;
       }
     }
