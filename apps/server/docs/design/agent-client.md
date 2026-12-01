@@ -1,16 +1,16 @@
 # qata-agent の呼び出し
 
-qata-agent の `GET /screenshot` を呼び、撮れた PNG を返すか、`POST /key-press` を呼び、キーを押させる。失敗は `QataError`（ツールのエラーの `code` と説明）にして投げる。待つ時間と、読む大きさに上限を置く。つなぐ・読むときの失敗（AGT-CAUSE）と上限（AGT-RANGE）は、二つの呼び出しで同じ。
+qata-agent の `GET /screenshot` を呼び、撮れた PNG を返すか、`POST /key-press` を呼び、キーを押させるか、`POST /tap` を呼び、画面の位置をタップさせる。失敗は `QataError`（ツールのエラーの `code` と説明）にして投げる。待つ時間と、読む大きさに上限を置く。つなぐ・読むときの失敗（AGT-CAUSE）と上限（AGT-RANGE）は、どの呼び出しでも同じ。
 
-関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md）、0004（requirements/0004-key-press/qata-server.md）
-関わる契約：contracts/qata-agent/openapi.yaml、contracts/schemas/problem.schema.json、contracts/qata-server/mcp.md（エラーの code）、contracts/README.md（秘密を出さない）
+関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md）、0004（requirements/0004-key-press/qata-server.md）、0005（requirements/0005-tap/qata-server.md）
+関わる契約：contracts/qata-agent/openapi.yaml、contracts/schemas/screen-position.schema.json、contracts/schemas/problem.schema.json、contracts/qata-server/mcp.md（エラーの code）、contracts/README.md（秘密を出さない）
 
-コード：`src/qata_server/agent/`（`client.py` の `AgentClient`、応答の見分けは `response.py`、キーを押した応答の見分けは `key_press.py`）
-テスト：`tests/agent/test_client.py`、`tests/agent/test_response.py`、`tests/agent/test_key_press.py`
+コード：`src/qata_server/agent/`（`client.py` の `AgentClient`、応答の見分けは `response.py`、キーを押した応答の見分けは `key_press.py`、タップした応答の見分けは `tap.py`）
+テスト：`tests/agent/test_client.py`、`tests/agent/test_response.py`、`tests/agent/test_key_press.py`、`tests/agent/test_tap.py`
 
 ## やり取り（シーケンス図）
 
-番号：`AGT-SEQ-01`（撮れる）、`AGT-SEQ-02`（qata-agent がエラーを返す）、`AGT-SEQ-03`（つながらない・切れる・遅い）、`AGT-SEQ-04`（キーを押せる。下の「キーを押す応答の見分け」）
+番号：`AGT-SEQ-01`（撮れる）、`AGT-SEQ-02`（qata-agent がエラーを返す）、`AGT-SEQ-03`（つながらない・切れる・遅い）、`AGT-SEQ-04`（キーを押せる。下の「キーを押す応答の見分け」）、`AGT-SEQ-05`（タップできる。下の「タップする応答の見分け」）
 
 呼ぶたびに httpx のクライアントを作り、終わったら閉じる。転送（3xx）には付いていかない。圧縮を受けないことを `Accept-Encoding: identity` で知らせ、圧縮した応答が来ても展開しない（AGT-COMB-18。[ADR 0007](../adr/0007-agent-response-not-compressed.md)）。
 
@@ -46,6 +46,21 @@ sequenceDiagram
         A-->>G: 200 application/json {"key": "<名前>"}
         Note over G: 64 KB まで読む。形と、送った名前と同じかを確かめる
         G-->>G: 押せた（返す値はない）
+    end
+```
+
+タップするときも、送るものと、`200` の見分けだけが違う。
+
+```mermaid
+sequenceDiagram
+    participant G as AgentClient
+    participant A as qata-agent
+
+    G->>A: POST <場所>/tap（{"x": <x>, "y": <y>}、Accept: application/json、Accept-Encoding: identity）
+    alt AGT-SEQ-05 タップできる
+        A-->>G: 200 application/json {"x": <x>, "y": <y>}
+        Note over G: 64 KB まで読む。形と、送った位置と同じかを確かめる
+        G-->>G: タップできた（返す値はない）
     end
 ```
 
@@ -97,6 +112,28 @@ sequenceDiagram
 
 AGT-PRESS-02〜05・09・10 は、要件の「`input_failed` 以外のエラー、`200` の本文が契約の形でない」を、どこまで確かめるかとして仮に決めたもの。
 
+## タップする応答の見分け
+
+条件の組み合わせの表。`POST /tap` の応答を受けたあとの見分け。見る順番と説明の文の頭は、上の「応答の見分け」と同じ。qata-agent のエラーのうち、`input_failed` と `position_out_of_screen` の二つを、そのまま通す。
+
+| 番号 | HTTP | 本文 | content-type・中身 | 返すもの |
+| --- | --- | --- | --- | --- |
+| AGT-TAP-01 | 200 | 64 KB まで | `application/json`（`; ...` の引数が付いてもよい。大文字・小文字は区別しない）で、`{"x": <送った x>, "y": <送った y>}`（ほかの欄はない。`x`・`y` は JSON の整数で、`1.0` のような小数点の付いた数と真偽は、契約の形でないとする） | タップできた |
+| AGT-TAP-02 | 200 | 64 KB まで | `application/json` でない、または content-type がない | `agent_error`「の応答が契約の形でない（HTTP 200、content-type 〈型〉）」。ないときは〈型〉を「なし」 |
+| AGT-TAP-03 | 200 | 64 KB まで | `application/json` だが、JSON でない・オブジェクトでない・`x` か `y` がない・整数でない（`1.0`・真偽も）・ほかの欄がある | `agent_error`「の応答が契約の形でない（HTTP 200）」 |
+| AGT-TAP-04 | 200 | 64 KB まで | 形は合うが、位置が送った位置と違う | `agent_error`「が、送った位置（(〈x〉, 〈y〉)）と違う位置をタップしたと返した」。〈x〉〈y〉は送った値。qata-agent の返した値は載せない |
+| AGT-TAP-05 | 200 | `Content-Length` が 64 KB を超える、または読むうちに超える | 見ない | `agent_error`「の応答が大きすぎる（HTTP 200、上限 64 KB）」。読むのをやめる |
+| AGT-TAP-06 | 2xx 以外（ステータスは問わない） | 64 KB まで | Problem で、`code` が `input_failed`、`detail` がある | `input_failed`。説明は qata-agent の `detail` そのまま |
+| AGT-TAP-07 | 2xx 以外 | 64 KB まで | Problem で、`code` が `input_failed`、`detail` がなく `title` がある | `input_failed`。説明は qata-agent の `title` |
+| AGT-TAP-08 | 2xx 以外 | 64 KB まで | Problem で、`code` が `input_failed`、`detail` も `title` もない | `input_failed`「qata-agent がタップできなかった」 |
+| AGT-TAP-09 | 2xx 以外 | 64 KB まで | Problem で、`code` が `position_out_of_screen`、`detail` がある | `position_out_of_screen`。説明は qata-agent の `detail`（受け付ける範囲）そのまま |
+| AGT-TAP-10 | 2xx 以外 | 64 KB まで | Problem で、`code` が `position_out_of_screen`、`detail` がなく `title` がある | `position_out_of_screen`。説明は qata-agent の `title` |
+| AGT-TAP-11 | 2xx 以外 | 64 KB まで | Problem で、`code` が `position_out_of_screen`、`detail` も `title` もない | `position_out_of_screen`「位置が画面の外」 |
+| AGT-TAP-12 | 2xx 以外 | 64 KB まで | Problem で、`code` がほか（`invalid_request`・`screenshot_failed`・`not_found` など） | `agent_error`。文は AGT-COMB-11・12 と同じ |
+| AGT-TAP-13 | 2xx 以外・3xx・200 以外の 2xx・圧縮した応答・64 KB を超えるエラーの本文 | — | Problem でない、`code` が文字でない、など | AGT-COMB-13・14・15・16・17・18 と同じ（`input_failed`・`position_out_of_screen` でも、本文を読まないときは `agent_error`） |
+
+AGT-TAP-02〜05・12・13 は、要件の「`input_failed`・`position_out_of_screen` 以外のエラー、`200` の本文が契約の形でない」を、どこまで確かめるかとして仮に決めたもの。AGT-PRESS と同じ決め方にそろえた。
+
 ## つなぐ・読むときの失敗
 
 原因ごとの表。
@@ -129,11 +166,14 @@ AGT-CAUSE-02・04〜08・10 と AGT-COMB-04〜07・13〜18 は、要件にも契
 | AGT-RANGE-03 | 呼び出しの全体の時間（`DEFAULT_TIMEOUT`） | 15 秒まで。一回の読み書きの上限も 15 秒 | 15 秒を過ぎたら | `agent_timeout`（AGT-CAUSE-04・05） |
 | AGT-RANGE-04 | つなぐまでの時間（`CONNECT_TIMEOUT`） | 5 秒まで。全体の上限が 5 秒より短いときは、全体の上限 | 5 秒を過ぎたら | `agent_unreachable`（AGT-CAUSE-02） |
 | AGT-RANGE-05 | キーを押せた応答（`200`）の本文の大きさ（`MAX_KEY_PRESS_BYTES`） | 64 KB（65,536 バイト）まで。エラーの本文（AGT-RANGE-02）と同じ数え方・同じ大きさ | ちょうどは受ける。1 バイト超えると受けない | `agent_error`（AGT-PRESS-05） |
+| AGT-RANGE-06 | タップできた応答（`200`）の本文の大きさ（`MAX_TAP_BYTES`） | 64 KB（65,536 バイト）まで。エラーの本文（AGT-RANGE-02）と同じ数え方・同じ大きさ | ちょうどは受ける。1 バイト超えると受けない | `agent_error`（AGT-TAP-05） |
 
 ## 要件の段への提案
 
 * AGT-PRESS-01・03・04：qata-agent の `200` の本文は、契約の形（`key` だけ）で、送った名前と同じ `key` のときだけ押せたとする。違えば `agent_error` と仮に決めた
 * AGT-RANGE-05：キーを押せた応答の本文の上限は、エラーの本文と同じ 64 KB と仮に決めた
+* AGT-TAP-01・03・04：qata-agent の `200` の本文は、契約の形（`x`・`y` だけ）で、送った位置と同じときだけタップできたとする。違えば `agent_error` と仮に決めた。AGT-RANGE-06：その本文の上限も 64 KB と仮に決めた
+* AGT-TAP-11：`position_out_of_screen` に `detail` も `title` もないときの説明を「位置が画面の外」と仮に決めた
 * AGT-COMB-18・AGT-CAUSE-10：0003 で「圧縮を受けない（`Accept-Encoding: identity` を送る）」と決まった。送っても qata-agent が圧縮して返したときは、展開して受けず、`agent_error`「の応答が圧縮されている」で断ると仮に決めた（[ADR 0007](../adr/0007-agent-response-not-compressed.md)）。契約では qata-agent は圧縮しないので、契約に従う qata-agent では起きない
 * AGT-COMB-17：`200` 以外の 2xx は、本文を読まずに「思っていない応答を返した」とだけ書くと仮に決めた。2xx の本文は Problem ではないと考え、`code` や `detail` を読まない
 

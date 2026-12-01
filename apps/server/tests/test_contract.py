@@ -14,7 +14,7 @@ import yaml
 from jsonschema.protocols import Validator
 
 from qata_server.errors import Code
-from qata_server.mcp.tools.operations import press_key_tool
+from qata_server.mcp.tools.operations import press_key_tool, tap_screen_tool
 from qata_server.mcp.tools.screenshot import TAKE_SCREENSHOT, TAKE_SCREENSHOT_TOOL
 
 from .conftest import CONTRACTS, problem
@@ -104,11 +104,48 @@ def test_agent_key_press_operation():
     assert "application/problem+json" in op["responses"]["503"]["content"]
 
 
+def test_tap_screen_input_schema_matches_contract():
+    """TAP-LIST-02
+
+    tap_screen の inputSchema は、契約の screen-position.schema.json と同じ形。
+    mcp.md は形を写さず、そのファイルを指す。
+    """
+    text = mcp_contract()
+    heading = "### `tap_screen`"
+    assert heading in text
+    section = re.split(r"\n#{2,3} ", text.split(heading, 1)[1], maxsplit=1)[0]
+    assert "screen-position.schema.json" in section
+    schema = json.loads(
+        (CONTRACTS / "schemas" / "screen-position.schema.json").read_text(
+            encoding="utf-8"
+        )
+    )
+    for note in ("$schema", "$id", "title", "description"):
+        schema.pop(note)
+    assert schema == tap_screen_tool().input_schema
+
+
+def test_agent_tap_operation():
+    """AGT-SEQ-05、AGT-TAP-01、AGT-TAP-06、AGT-TAP-09
+
+    qata-agent の口は POST /tap で、画面の位置を送り、200 が位置、400・503 が Problem。
+    """
+    op = agent_contract()["paths"]["/tap"]["post"]
+    position = "../schemas/screen-position.schema.json"
+    body = op["requestBody"]["content"]["application/json"]["schema"]
+    assert body == {"$ref": position}
+    ok = op["responses"]["200"]["content"]["application/json"]["schema"]
+    assert ok == {"$ref": position}
+    for status in ("400", "503"):
+        assert "application/problem+json" in op["responses"][status]["content"]
+
+
 @pytest.mark.parametrize(
     "body",
     [
         problem("screenshot_failed", 503, "画面がロックされている"),
         problem("input_failed", 503, "画面がロックされている"),
+        problem("position_out_of_screen", 400, "受け付ける範囲は 0 ≤ x < 1920"),
         problem("not_found", 404),
     ],
 )

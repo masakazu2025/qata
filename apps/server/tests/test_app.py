@@ -1,7 +1,8 @@
 """HTTP の口。本物の uvicorn で立て、MCP のクライアントからつなぐ。
 
 図や表は docs/design/mcp-endpoint.md（EP-SEQ・EP-ROUTE）と、Streamable HTTP を通した
-take_screenshot は docs/design/take-screenshot.md（SHOT）。
+ツールは docs/design/ の take-screenshot.md（SHOT）・press-key.md（KEY）・
+tap-screen.md（TAP）。
 """
 
 from __future__ import annotations
@@ -136,6 +137,77 @@ async def test_press_key_without_agent(
     """
     async with Client(unreachable_mcp_url) as client:
         result = await client.call_tool("press_key", arguments)
+    assert result.is_error is True
+    text = result.content[0]
+    assert isinstance(text, TextContent)
+    assert text.text.split("\n")[0] == code
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("url", "arguments", "expected"),
+    [
+        pytest.param(
+            "mcp_url", {"x": 120, "y": 45}, "位置 (120, 45) をタップした",
+            id="TAP-SEQ-01-http",
+        ),
+        pytest.param(
+            "mcp_url", {"x": 1920, "y": 0},
+            "position_out_of_screen\n受け付ける範囲は 0 ≤ x < 1920、0 ≤ y < 1080",
+            id="TAP-CAUSE-03-http",
+        ),
+        pytest.param(
+            "locked_mcp_url", {"x": 0, "y": 0},
+            "input_failed\n画面がロックされている",
+            id="TAP-CAUSE-02-http",
+        ),
+    ],
+)  # fmt: skip
+async def test_tap_screen_over_streamable_http(
+    request: pytest.FixtureRequest,
+    url: str,
+    arguments: dict[str, object],
+    expected: str,
+):
+    """TAP-SEQ-01、TAP-SEQ-02、TAP-LIST-01、AGT-TAP-09、AGT-TAP-06、EP-SEQ-01
+
+    契約のとおりに答える偽の qata-agent で、タップ・画面の外・ロック中を通す。
+    """
+    async with Client(request.getfixturevalue(url)) as client:
+        tools = (await client.list_tools()).tools
+        result = await client.call_tool("tap_screen", arguments)
+    assert {"take_screenshot", "press_key", "tap_screen"} <= {t.name for t in tools}
+    assert result.is_error is (expected != "位置 (120, 45) をタップした")
+    text = result.content[0]
+    assert isinstance(text, TextContent)
+    assert text.text == expected
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("arguments", "code"),
+    [
+        pytest.param({"y": 0}, "invalid_arguments", id="TAP-ARGS-02-http-x"),
+        pytest.param({"x": 0}, "invalid_arguments", id="TAP-ARGS-02-http-y"),
+        pytest.param({"x": -1, "y": 0}, "invalid_arguments", id="TAP-ARGS-04-http"),
+        pytest.param({"x": 1.5, "y": 0}, "invalid_arguments", id="TAP-ARGS-03-http"),
+        pytest.param({"x": "10", "y": 0}, "invalid_arguments", id="TAP-ARGS-03-text"),
+        pytest.param(
+            {"x": 0, "y": 0, "z": 1}, "invalid_arguments", id="TAP-ARGS-01-http"
+        ),
+        pytest.param({"x": 0, "y": 0}, "agent_unreachable", id="TAP-CAUSE-04-http"),
+    ],
+)
+async def test_tap_screen_without_agent(
+    unreachable_mcp_url: str, arguments: dict[str, object], code: str
+):
+    """TAP-SEQ-03、TAP-CAUSE-01、TAP-CAUSE-04、AGT-CAUSE-01
+
+    qata-agent が止まっていても、引数の誤りは invalid_arguments で断る。
+    正しい引数なら agent_unreachable（受け入れ条件の 2・3）。
+    """
+    async with Client(unreachable_mcp_url) as client:
+        result = await client.call_tool("tap_screen", arguments)
     assert result.is_error is True
     text = result.content[0]
     assert isinstance(text, TextContent)

@@ -152,9 +152,19 @@ def key_press_response(key: str) -> httpx.Response:
     return httpx.Response(200, json={"key": key})
 
 
+def tap_response(x: int, y: int) -> httpx.Response:
+    return httpx.Response(200, json={"x": x, "y": y})
+
+
+# 偽の qata-agent が、画面の外として断る位置（画面の幅と高さのつもり）
+FAKE_SCREEN = (1920, 1080)
+
+
 def agent_handler(request: httpx.Request) -> httpx.Response:
     # 偽の qata-agent。場所に locked を付けたら、ロック中のエラーを返す
     locked = "locked" in str(request.url)
+    if request.url.path.endswith("/tap"):
+        return fake_tap(json.loads(request.content), locked=locked)
     if request.url.path.endswith("/key-press"):
         if locked:
             return problem_response("input_failed", 503, "画面がロックされている")
@@ -162,6 +172,17 @@ def agent_handler(request: httpx.Request) -> httpx.Response:
     if locked:
         return problem_response("screenshot_failed", 503, "画面がロックされている")
     return png_response()
+
+
+def fake_tap(position: dict[str, int], *, locked: bool) -> httpx.Response:
+    """契約の POST /tap のとおりに答える偽物。本物の画面には何もしない。"""
+    if locked:
+        return problem_response("input_failed", 503, "画面がロックされている")
+    width, height = FAKE_SCREEN
+    if position["x"] >= width or position["y"] >= height:
+        detail = f"受け付ける範囲は 0 ≤ x < {width}、0 ≤ y < {height}"
+        return problem_response("position_out_of_screen", 400, detail)
+    return tap_response(position["x"], position["y"])
 
 
 @pytest.fixture

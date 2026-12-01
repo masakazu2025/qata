@@ -16,6 +16,7 @@ class Code(StrEnum):
     AGENT_UNREACHABLE = "agent_unreachable"
     SCREENSHOT_FAILED = "screenshot_failed"
     INPUT_FAILED = "input_failed"
+    POSITION_OUT_OF_SCREEN = "position_out_of_screen"
     INTERNAL_ERROR = "internal_error"
     # 担当が仮に足したもの（docs/adr/0002-error-codes.md）
     AGENT_TIMEOUT = "agent_timeout"

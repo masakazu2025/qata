@@ -59,6 +59,18 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 
 * 押せなかったとき：`take_screenshot` と同じく、`isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、qata-agent を呼ばずに `invalid_arguments` で断る
 
+### `tap_screen`
+
+テストする端末で、座標で指した画面の位置を一つタップする（触れて、すぐ離す）。qata-server が qata-agent の `POST /tap`（[../qata-agent/openapi.yaml](../qata-agent/openapi.yaml)）を呼んでタップする。
+
+* 説明（クライアントに見せる `description`）：「テストする端末で、座標で指した画面の位置を一つタップする」という意味のことと、座標の基準（`take_screenshot` の画像の画素で、左上が `(0, 0)`、`x` は右・`y` は下）を書く
+
+* 引数：`x`・`y`（どちらも必須）。`inputSchema` は [../schemas/screen-position.schema.json](../schemas/screen-position.schema.json) と同じで、ここには写さない（`x`・`y` は 0 以上の整数、ほかの引数は受け付けない）
+
+* タップできたとき：`isError` は `false`。`content` に文字を一つ入れる。文字は「位置 (<x>, <y>) をタップした」
+
+* タップできなかったとき：`take_screenshot` と同じく、`isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、qata-agent を呼ばずに `invalid_arguments` で断る
+
 ## エラーの code
 
 | `code` | どんなとき |
@@ -66,8 +78,9 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 | `agent_unreachable` | qata-agent につながらない（起動していない、場所の設定が違うなど） |
 | `agent_timeout` | qata-agent につながったが、待つ時間の上限までに応答がない |
 | `screenshot_failed` | qata-agent が `screenshot_failed` を返した（ロック中・ログオフ中、デスクトップのないセッションなど）。qata-agent の `detail` を説明に入れる |
-| `input_failed` | qata-agent が `input_failed` を返した（ロック中・ログオフ中など）。qata-agent の `detail` を説明に入れる |
-| `agent_error` | qata-agent が `screenshot_failed` 以外のエラーを返した、応答が PNG でない、など qata-agent の応答がおかしい。`press_key` では、qata-agent が `input_failed` 以外のエラーを返した、応答の形が契約と違う、など |
+| `input_failed` | qata-agent が `input_failed` を返した（`press_key`・`tap_screen` で、ロック中・ログオフ中など）。qata-agent の `detail` を説明に入れる |
+| `position_out_of_screen` | `tap_screen` で、qata-agent が `position_out_of_screen` を返した（位置が画面の外）。qata-agent の `detail`（受け付ける範囲。モニターのない所のときは、そのことも）を説明に入れる |
+| `agent_error` | qata-agent が `screenshot_failed` 以外のエラーを返した、応答が PNG でない、など qata-agent の応答がおかしい。`press_key` では、qata-agent が `input_failed` 以外のエラーを返した、応答の形が契約と違う、など。`tap_screen` では、qata-agent が `input_failed`・`position_out_of_screen` 以外のエラーを返した、応答の形が契約と違う、など |
 | `invalid_arguments` | 道具に、受け付けない引数を渡した |
 | `internal_error` | ほかのどれでもない、予期しないエラー。中の様子が漏れないよう、説明は付けない |
 
