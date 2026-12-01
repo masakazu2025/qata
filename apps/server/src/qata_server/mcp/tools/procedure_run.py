@@ -1,0 +1,61 @@
+"""手順を再生するツール run_procedure。図や表は docs/design/procedure-run.md。
+
+引数を確かめてから、中身（ProcedureService）に再生させ、結果の文字と撮った画像を返す。
+止まったときは QataError(procedure_step_failed) が投げられ、server.py の口が結果にする。
+"""
+
+from __future__ import annotations
+
+import base64
+from typing import Any, Protocol
+
+from mcp.types import CallToolResult, ContentBlock, ImageContent, TextContent, Tool
+
+from ...procedures.lookup import parse_name_argument
+from ...procedures.model import RunResult
+from ...procedures.schema import NAME_ONLY_SCHEMA
+from . import register
+
+RUN_PROCEDURE = "run_procedure"
+
+RUN_TOOL = Tool(
+    name=RUN_PROCEDURE,
+    description=(
+        "名前で指した手順を再生する。中の操作を先頭から順に実行し、"
+        "失敗したらそこで止める。途中で止まったときは、それまでの操作は"
+        "実行済みで、元に戻さない（procedure_step_failed になり、一行目に code、"
+        "二行目に何番目のどの操作でどの code で止まったかを書く）。"
+        "最後まで実行できたときは、先頭に文字、そのあとに手順の中の "
+        "take_screenshot で撮った画像を撮った順に返す。"
+        "ない名前は procedure_not_found になる。"
+    ),
+    input_schema=NAME_ONLY_SCHEMA,
+)
+
+
+class ProcedureRunner(Protocol):
+    async def run(self, name: str) -> RunResult: ...
+
+
+class RunBackend(Protocol):
+    @property
+    def procedures(self) -> ProcedureRunner: ...
+
+
+@register(RUN_PROCEDURE, lambda: RUN_TOOL)
+async def run_procedure(
+    backend: RunBackend, arguments: dict[str, Any] | None
+) -> CallToolResult:
+    name = parse_name_argument(RUN_PROCEDURE, arguments)
+    result = await backend.procedures.run(name)
+    text = f"手順 {result.name} を再生した（操作 {result.operation_count} 個）"
+    content: list[ContentBlock] = [TextContent(type="text", text=text)]
+    content.extend(
+        ImageContent(
+            type="image",
+            data=base64.b64encode(png).decode("ascii"),
+            mime_type="image/png",
+        )
+        for png in result.images
+    )
+    return CallToolResult(content=content)

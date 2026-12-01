@@ -64,11 +64,13 @@ root_package = "qata_server"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "中身（agent・operations・errors・log）は、口（mcp・loopback）と組み立て（app・__main__）を import しない"
+name = "中身（agent・operations・procedures・db・errors・log）は、口（mcp・loopback）と組み立て（app・__main__）を import しない"
 type = "forbidden"
 source_modules = [
     "qata_server.agent",
     "qata_server.operations",
+    "qata_server.procedures",
+    "qata_server.db",
     "qata_server.errors",
     "qata_server.log",
 ]
@@ -110,6 +112,42 @@ source_modules = ["qata_server.operations.model"]
 forbidden_modules = [
     "qata_server.agent",
     "qata_server.operations.key_names",
+    "httpx",
+    "mcp",
+    "fastapi",
+    "starlette",
+    "uvicorn",
+]
+
+[[tool.importlinter.contracts]]
+name = "手順の値と規則（procedures.model）・操作の確かめと実行（operations.execute）は、I/O（保存・agent・ファイル）と口の形を import しない"
+type = "forbidden"
+source_modules = [
+    "qata_server.procedures.model",
+    "qata_server.operations.execute",
+]
+forbidden_modules = [
+    "qata_server.agent",
+    "qata_server.db",
+    "qata_server.procedures.store",
+    "qata_server.operations.key_names",
+    "sqlalchemy",
+    "httpx",
+    "mcp",
+    "fastapi",
+    "starlette",
+    "uvicorn",
+]
+
+[[tool.importlinter.contracts]]
+name = "手順の再生と保存の振る舞い（procedures.service）は、保存の作り（store・db）と qata-agent の作りを import しない（Protocol で受ける）"
+type = "forbidden"
+source_modules = ["qata_server.procedures.service"]
+forbidden_modules = [
+    "qata_server.procedures.store",
+    "qata_server.db",
+    "qata_server.agent",
+    "sqlalchemy",
     "httpx",
     "mcp",
     "fastapi",

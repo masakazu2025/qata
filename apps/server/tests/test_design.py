@@ -9,7 +9,7 @@ SERVER = Path(__file__).resolve().parents[1]
 DESIGN = SERVER / "docs" / "design"
 TESTS = SERVER / "tests"
 
-ID = re.compile(r"\b(?:EP|SHOT|KEY|TAP|AGT|BOOT|LOG)-[A-Z]+-\d{2}\b")
+ID = re.compile(r"\b(?:EP|SHOT|KEY|TAP|AGT|BOOT|LOG|PROC|RUN|STORE)-[A-Z]+-\d{2}\b")
 
 
 def design_ids() -> set[str]:

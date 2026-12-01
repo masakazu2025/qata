@@ -10,10 +10,8 @@ from typing import Any, Protocol
 
 from mcp.types import CallToolResult, ImageContent, Tool
 
-from ...errors import Code, QataError
+from ...operations.model import TAKE_SCREENSHOT, parse_screenshot_arguments
 from . import register
-
-TAKE_SCREENSHOT = "take_screenshot"
 
 TAKE_SCREENSHOT_TOOL = Tool(
     name=TAKE_SCREENSHOT,
@@ -33,11 +31,7 @@ class ScreenshotSource(Protocol):
 async def take_screenshot(
     source: ScreenshotSource, arguments: dict[str, Any] | None
 ) -> CallToolResult:
-    if arguments:
-        raise QataError(
-            Code.INVALID_ARGUMENTS,
-            f"{TAKE_SCREENSHOT} は引数を取らない：{', '.join(sorted(arguments))}",
-        )
+    parse_screenshot_arguments(arguments)
     png = await source.get_screenshot()
     data = base64.b64encode(png).decode("ascii")
     return CallToolResult(

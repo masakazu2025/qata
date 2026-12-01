@@ -27,6 +27,8 @@
 | BOOT-COMB-11 | 誤り | 正しい | 止まる（BOOT-CAUSE-03） |
 | BOOT-COMB-12 | 誤り | 誤り | 止まる（BOOT-CAUSE-03。引数の誤りだけを知らせる） |
 
+手順の保存先（`--db-file`・`QATA_DB_FILE`）の決まり方と止まる原因は [procedure-store.md](procedure-store.md)。
+
 待ち受けのポートは `--port` だけで決まり、環境変数はない。なければ既定の `8100`。
 
 ## 設定の値（値の範囲の表）

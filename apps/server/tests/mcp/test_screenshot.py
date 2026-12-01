@@ -57,12 +57,10 @@ async def test_lists_take_screenshot():
     """
     async with Client(create_mcp_server(FakeSource(png_bytes()))) as client:
         tools = (await client.list_tools()).tools
-    assert [tool.name for tool in tools] == [
-        "press_key",
-        "take_screenshot",
-        "tap_screen",
-    ]
-    tool = tools[1]
+    names = [tool.name for tool in tools]
+    assert names == sorted(names)
+    assert {"press_key", "take_screenshot", "tap_screen"} <= set(names)
+    tool = tools[names.index("take_screenshot")]
     assert tool.description
     assert "全モニター" in tool.description
     assert tool.input_schema == {
@@ -229,3 +227,16 @@ async def test_agent_failure_is_debug_with_operation(log_lines: Lines):
         "ConnectError('refused') operation=take_screenshot"
     ) in lines
     assert not [line for line in lines if "127.0.0.1:8000" in line]
+
+
+@pytest.mark.anyio
+async def test_screenshot_argument_names_are_cut():
+    """SHOT-ARGS-03：渡した引数の名前は、40 文字・5 個までに切って説明に載せる。"""
+    arguments = {f"{i}" + "x" * 50: 1 for i in range(6)}
+    async with Client(create_mcp_server(FakeSource(png_bytes()))) as client:
+        result = await client.call_tool("take_screenshot", arguments)
+    assert result.is_error is True
+    first = result.content[0]
+    assert isinstance(first, TextContent)
+    assert "ほか 1 個" in first.text
+    assert "…" in first.text

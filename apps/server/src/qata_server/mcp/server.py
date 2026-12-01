@@ -43,8 +43,8 @@ def error_result(exc: Exception) -> CallToolResult:
     return CallToolResult(content=[TextContent(type="text", text=text)], is_error=True)
 
 
-def create_mcp_server(agent: Any) -> Server[Any]:
-    """agent はツールが使う中身（app.py の Agent）。"""
+def create_mcp_server(backend: Any) -> Server[Any]:
+    """backend はツールが使う中身（app.py の Backend。docs/adr/0015）。"""
     table = load_tools()
 
     async def list_tools(
@@ -62,7 +62,7 @@ def create_mcp_server(agent: Any) -> Server[Any]:
         with log.add_context(operation=params.name):
             logger.info("ツールが呼ばれた")
             try:
-                result = await entry.call(agent, params.arguments)
+                result = await entry.call(backend, params.arguments)
             except Exception as exc:  # 口なので、どの例外もツールの結果に変える
                 return error_result(exc)
             logger.info("ツールが結果を返した")

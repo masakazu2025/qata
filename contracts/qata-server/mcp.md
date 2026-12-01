@@ -71,6 +71,69 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 
 * タップできなかったとき：`take_screenshot` と同じく、`isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、qata-agent を呼ばずに `invalid_arguments` で断る
 
+### 手順のツール
+
+操作を並べて名前を付けた手順を、qata-server に保存して持ち、名前で再生する。手順の形は [../schemas/procedure.schema.json](../schemas/procedure.schema.json) だけを正とし、ここには写さない。中に書ける操作は `take_screenshot`・`press_key`・`tap_screen` で、操作の名前と引数は同じ名前のツールと同じ。どのツールも、失敗したときは `isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、保存も再生もせずに `invalid_arguments` で断る。手順の中の操作の誤りは、説明に何番目の操作かを入れる。
+
+#### `create_procedure`
+
+* 説明：「名前を付けた操作の並び（手順）を qata-server に保存する」という意味のことと、書ける操作の名前と引数を書く
+* 引数：`inputSchema` は `procedure.schema.json` と同じ。qata-server は `$ref` を開いて一つの形にして出す（キーの名前の `enum` も入れる）
+* 保存できたとき：`isError` は `false`。文字を一つ入れる。文字は「手順 <名前> を保存した（操作 <個数> 個）」
+* 同じ名前の手順がもうあるとき：`procedure_already_exists`。今ある手順は変えない
+
+#### `list_procedures`
+
+* 説明：「保存した手順を一覧する」
+* 引数：なし。`inputSchema` は `take_screenshot` と同じ
+* 返すもの：`isError` は `false`。文字を一つ入れる。中身は JSON の `{"procedures": [{"name": <名前>, "description": <説明。ないときは空の文字>, "operation_count": <操作の個数>}, ...]}`。並びは名前の Unicode のコードポイントの順。一つもないときは `{"procedures": []}`
+
+#### `get_procedure`
+
+* 説明：「名前で指した手順の中身を返す」
+* 引数：`name`（必須）。`inputSchema` は `{"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"], "additionalProperties": false}`
+* 返すもの：`isError` は `false`。文字を一つ入れ、中身は `procedure.schema.json` の形の JSON（保存したときの `name`・`description`・`operations`。`description` を省いて保存したものは、`description` を出さない）
+* ないとき：`procedure_not_found`
+
+#### `update_procedure`
+
+* 説明：「名前で指した手順の説明と操作の並びを、渡したもので置き換える。名前は変えない（名前は `rename_procedure` で直す）」
+* 引数：`inputSchema` は `procedure.schema.json` と同じ。`name` で直す手順を指す
+* 直せたとき：`isError` は `false`。文字は「手順 <名前> を直した（操作 <個数> 個）」。`description` を省くと、説明のない手順になる（今の説明は残さない）
+* ないとき：`procedure_not_found`
+
+#### `rename_procedure`
+
+* 説明：「名前で指した手順の名前を直す。中身は変えない」
+* 引数：`name`・`new_name`（どちらも必須）。`inputSchema` は `{"type": "object", "properties": {"name": {"type": "string"}, "new_name": <procedure.schema.json の name と同じ形>}, "required": ["name", "new_name"], "additionalProperties": false}`
+* 直せたとき：`isError` は `false`。文字は「手順 <名前> の名前を <新しい名前> に直した」。`new_name` が `name` と同じときは、何も変えずに同じ文字を返す
+* ないとき：`procedure_not_found`
+* `new_name` の手順がもうあるとき：`procedure_already_exists`。どちらの手順も変えない
+
+#### `delete_procedure`
+
+* 説明：「名前で指した手順を消す」
+* 引数：`get_procedure` と同じ
+* 消せたとき：`isError` は `false`。文字は「手順 <名前> を消した」
+* ないとき：`procedure_not_found`
+
+#### `run_procedure`
+
+* 説明：「名前で指した手順を再生する。中の操作を先頭から順に実行し、失敗したらそこで止める」という意味のことと、途中で止まったときはそれまでの操作は実行済みで元に戻さないことを書く
+* 引数：`get_procedure` と同じ
+* 再生の振る舞い：始めに手順を一度だけ読み、再生の途中で直されたり消されたりしても、読んだ中身で最後まで流す。始める前に、すべての操作の引数を今の決まりで確かめ直し、受け付けない操作があれば一つも実行せずに止める。操作は、同じ名前のツールを呼んだときと同じ振る舞いで実行する。失敗したらそこで止め、次の操作は実行しない。呼び直しもしない
+* 最後まで実行できたとき：`isError` は `false`。`content` の先頭に文字「手順 <名前> を再生した（操作 <個数> 個）」。その後ろに、手順の中の `take_screenshot` で撮った画像を、撮った順に一つずつ入れる（形は `take_screenshot` と同じ `image/png`）
+* ないとき：`procedure_not_found`
+* 途中で止まったとき：`procedure_step_failed`。`content` は文字一つだけで、画像は入れない。文字は次の形
+
+  ```
+  procedure_step_failed
+  手順 <名前> の <番号> 番目の操作（<操作の名前>）で止まった：<元の code>
+  <元の説明（あれば）>
+  ```
+
+  `<番号>` は 1 から数える。`<元の code>` は、その操作を同じ名前のツールで呼んだときに返る `code`。始める前の確かめで止まったときは `invalid_arguments` で、操作は一つも実行していない
+
 ## エラーの code
 
 | `code` | どんなとき |
@@ -81,7 +144,10 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 | `input_failed` | qata-agent が `input_failed` を返した（`press_key`・`tap_screen` で、ロック中・ログオフ中など）。qata-agent の `detail` を説明に入れる |
 | `position_out_of_screen` | `tap_screen` で、qata-agent が `position_out_of_screen` を返した（位置が画面の外）。qata-agent の `detail`（受け付ける範囲。モニターのない所のときは、そのことも）を説明に入れる |
 | `agent_error` | qata-agent が `screenshot_failed` 以外のエラーを返した、応答が PNG でない、など qata-agent の応答がおかしい。`press_key` では、qata-agent が `input_failed` 以外のエラーを返した、応答の形が契約と違う、など。`tap_screen` では、qata-agent が `input_failed`・`position_out_of_screen` 以外のエラーを返した、応答の形が契約と違う、など |
-| `invalid_arguments` | 道具に、受け付けない引数を渡した |
+| `procedure_not_found` | `get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` で、その名前の手順がない |
+| `procedure_already_exists` | `create_procedure` で、同じ名前の手順がもうある。`rename_procedure` で、`new_name` の手順がもうある |
+| `procedure_step_failed` | `run_procedure` で、中の操作が失敗して止まった。二行目に、何番目のどの操作で、どの `code` で止まったかを書く |
+| `invalid_arguments` | 道具に、受け付けない引数を渡した。手順のツールでは、`procedure.schema.json` の形に合わないとき（手順の中の操作の誤りは、何番目の操作かを説明に書く） |
 | `internal_error` | ほかのどれでもない、予期しないエラー。中の様子が漏れないよう、説明は付けない |
 
 ここにないエラーを足すときは、担当が仮に決めて PR の説明に書き、リードが契約に足す。

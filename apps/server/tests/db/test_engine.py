@@ -1,0 +1,80 @@
+"""保存先の開き方と移行。図や表は docs/design/procedure-store.md。"""
+
+from __future__ import annotations
+
+import sqlite3
+from pathlib import Path
+
+import pytest
+from alembic.autogenerate import compare_metadata
+from alembic.migration import MigrationContext
+
+from qata_server.db import Base, DatabaseError, open_database
+from qata_server.procedures.store import ProcedureRow
+
+
+def test_migrations_match_models():
+    """STORE-DATA-01：空から最新まで上げると、モデルと差がない。"""
+    assert ProcedureRow.__tablename__ in Base.metadata.tables
+    engine = open_database(None)
+    with engine.connect() as connection:
+        diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
+    assert diff == []
+
+
+def test_creates_missing_folder(tmp_path: Path):
+    """STORE-PATH-01：場所のフォルダがなければ作る。"""
+    path = tmp_path / "a" / "b" / "x.db"
+    open_database(path).dispose()
+    assert path.is_file()
+
+
+def test_open_twice_is_fine(tmp_path: Path):
+    """STORE-DATA-04：開き直しても、移行は一度だけ。"""
+    path = tmp_path / "x.db"
+    open_database(path).dispose()
+    open_database(path).dispose()
+
+
+def failure(path: Path) -> str:
+    with pytest.raises(DatabaseError) as info:
+        open_database(path)
+    return str(info.value)
+
+
+def test_directory_is_not_openable(tmp_path: Path):
+    """STORE-CAUSE-01：場所がフォルダなら開けない。"""
+    assert failure(tmp_path) == "フォルダやファイルを作れない、または書けない"
+
+
+def test_file_under_a_file_is_not_creatable(tmp_path: Path):
+    """STORE-CAUSE-01：フォルダを作れなければ開けない。"""
+    blocker = tmp_path / "file"
+    blocker.write_text("x", encoding="utf-8")
+    assert "作れない" in failure(blocker / "x.db")
+
+
+def test_not_a_sqlite_file(tmp_path: Path):
+    """STORE-CAUSE-02：SQLite のファイルでなければ開けない。"""
+    path = tmp_path / "x.db"
+    path.write_text("これは SQLite ではない" * 100, encoding="utf-8")
+    assert failure(path) == "SQLite のファイルでない、または壊れている"
+
+
+def test_foreign_tables(tmp_path: Path):
+    """STORE-CAUSE-02：qata-server のものでない表があれば開けない（上書きしない）。"""
+    path = tmp_path / "x.db"
+    with sqlite3.connect(path) as connection:
+        connection.execute("create table procedures (a text)")
+    connection.close()
+    assert failure(path) == "SQLite のファイルでない、または壊れている"
+
+
+def test_newer_database(tmp_path: Path):
+    """STORE-CAUSE-03：知らない移行の番号があれば開けない。"""
+    path = tmp_path / "x.db"
+    with sqlite3.connect(path) as connection:
+        connection.execute("create table alembic_version (version_num text)")
+        connection.execute("insert into alembic_version values ('9999')")
+    connection.close()
+    assert "新しい版" in failure(path)

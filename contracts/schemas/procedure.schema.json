@@ -1,0 +1,59 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/masakazu2025/qata/contracts/schemas/procedure.schema.json",
+  "title": "Procedure",
+  "description": "手順。名前を付けた操作の並び。ツールで手順を指すのは名前だけで、名前は rename_procedure で直せる。手順ごとの変わらない id は qata-server が中で持ち、この形には出さない。操作の名前と引数は、同じ名前の MCP のツールと同じ。後のステップで操作の名前を足すときは、oneOf に形を一つ足す。アプリ共通。",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\u0000-\\u001f\\u007f/\\s]([^\\u0000-\\u001f\\u007f/]*[^\\u0000-\\u001f\\u007f/\\s])?$"
+    },
+    "description": { "type": "string", "maxLength": 500 },
+    "operations": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 100,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "operation": { "const": "take_screenshot" },
+              "arguments": { "type": "object", "properties": {}, "additionalProperties": false }
+            },
+            "required": ["operation", "arguments"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": { "const": "press_key" },
+              "arguments": {
+                "type": "object",
+                "properties": { "key": { "$ref": "key-name.schema.json" } },
+                "required": ["key"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["operation", "arguments"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": { "const": "tap_screen" },
+              "arguments": { "$ref": "screen-position.schema.json" }
+            },
+            "required": ["operation", "arguments"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    }
+  },
+  "required": ["name", "operations"],
+  "additionalProperties": false
+}

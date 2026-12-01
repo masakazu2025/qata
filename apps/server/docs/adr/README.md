@@ -19,3 +19,5 @@
 | [0011](0011-async.md) | 口も中身も `async def` で書く | 決めた |
 | [0012](0012-key-names-from-contract.md) | キーの名前の一覧は、契約のファイルを起動のときに読む | 決めた（仮） |
 | [0013](0013-tool-registry.md) | MCP のツールは、登録の表に各ファイルが自分を登録する | 決めた |
+| [0014](0014-procedure-storage.md) | 手順は SQLite に保存し、同期の保存を別のスレッドで呼ぶ | 決めた（仮） |
+| [0015](0015-backend-for-tools.md) | ツールに渡す中身を Backend にまとめる | 決めた（仮） |
