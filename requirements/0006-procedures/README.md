@@ -27,6 +27,7 @@
   * `list_procedures`：保存した手順を一覧する
   * `get_procedure`：名前で指した手順を読む
   * `update_procedure`：名前で指した手順の中身（説明と操作の並び）を置き換える
+  * `rename_procedure`：名前で指した手順の名前を直す
   * `delete_procedure`：名前で指した手順を消す
   * `run_procedure`：名前で指した手順を再生する
 * 保存するときに、中の操作の名前と引数を、同じ名前のツールと同じ決まりで確かめる。誤りがあれば保存せず、何番目の操作がどう誤っているかを返す
@@ -44,7 +45,7 @@
 * 再生の結果を残して後から読むこと。テストの結果としてステップ 21
 * 再生で撮った画像をエビデンスとして保存すること。ステップ 23
 * 失敗したときに元に戻すこと。ステップ 28
-* 手順の名前を変えること。後のステップでほかの手順から名前で呼ぶようになる（ステップ 7）ので、名前は作ったときのまま変えない。変えたいときは、新しい名前で作って古いものを消す
+* 名前を直したときに、ほかの手順や結果から指しているところを合わせること。ほかの手順から呼ぶのはステップ 7、結果を残すのはステップ 21 で、どちらも中の id で結ぶ（下の「手順の形」の `name`）
 * 再生を途中で止める（取り消す）こと、再生の全体にかける時間の上限。[要件の候補](../candidates.md) に入れた
 * 手順の版（直す前の中身を残すこと）と、手順のファイルへの書き出し・読み込み。[要件の候補](../candidates.md) に入れた
 
@@ -64,7 +65,8 @@
 }
 ```
 
-* `name`：手順の名前。手順を指す唯一の手がかりで、作ったあとは変えない（仮）
+* `name`：手順の名前。ツールで手順を指すのは名前だけ。`rename_procedure` で直せる（人が決めた。#79）
+  * qata-server は、手順ごとに変わらない id を中で持つ。id は手順の形にもツールの引数・返すものにも出さない。名前を直しても id は変わらない。後のステップで、ほかの手順からの呼び出しや結果と手順を結ぶときは、この id で結ぶ（人が決めた。#79）
   * 1〜64 文字。前後に空白を置かない。制御文字と `/` を入れない（仮。`/` は、ステップ 9 で qata-web 向けの URL に名前を入れるときに区切りと紛れないため）
   * 比べるときは、書いたとおりの文字で比べる。大文字と小文字は区別し、Unicode の正規化はしない（仮）
 * `description`：手順の説明。省いてよい。0〜500 文字（仮）
@@ -93,7 +95,7 @@
 
 | アプリ | 受け持つこと | 機能要件 |
 | --- | --- | --- |
-| qata-server | 手順を保存して持ち、手順を扱う六つの MCP のツールを出す。再生では、中の操作を順に実行し、最初の失敗で止める | [qata-server.md](qata-server.md) |
+| qata-server | 手順を保存して持ち、手順を扱う七つの MCP のツールを出す。再生では、中の操作を順に実行し、最初の失敗で止める | [qata-server.md](qata-server.md) |
 
 qata-agent と qata-web は変えない。qata-agent は、今ある `GET /screenshot`・`POST /key-press`・`POST /tap` を、再生の中から呼ばれるだけ。
 
@@ -112,7 +114,7 @@ qata-agent と qata-web は変えない。qata-agent は、今ある `GET /scree
     * `press_key`：`arguments` は `{"key": <key-name.schema.json を $ref>}`（`required: ["key"]`、`additionalProperties: false`）
     * `tap_screen`：`arguments` は `screen-position.schema.json` を `$ref`
     * どれも `required: ["operation", "arguments"]`、`additionalProperties: false`
-* 説明（`description`）に、名前が手順を指す唯一の手がかりで、作ったあとは変えないこと、操作の名前と引数は同じ名前のツールと同じことを書く
+* 説明（`description`）に、ツールで手順を指すのは名前だけで、`rename_procedure` で直せること、操作の名前と引数は同じ名前のツールと同じことを書く
 * 後のステップで操作の名前を足すときは、`oneOf` に形を一つ足す
 
 ### `contracts/qata-server/mcp.md`（ツールとエラーの code を足す）
@@ -138,6 +140,12 @@ qata-agent と qata-web は変えない。qata-agent は、今ある `GET /scree
   * `inputSchema`：`procedure.schema.json` と同じ。`name` で直す手順を指す
   * 直せたとき：`isError` は `false`。文字「手順 <名前> を直した（操作 <個数> 個）」。`description` を省くと、説明のない手順になる（今の説明は残さない）
   * ないとき：`procedure_not_found`
+* `rename_procedure`
+  * 説明：「名前で指した手順の名前を直す。中身は変えない」
+  * `inputSchema`：`{"type": "object", "properties": {"name": {"type": "string"}, "new_name": <procedure.schema.json の name と同じ形>}, "required": ["name", "new_name"], "additionalProperties": false}`
+  * 直せたとき：`isError` は `false`。文字「手順 <名前> の名前を <新しい名前> に直した」。`new_name` が `name` と同じときは、何も変えずに同じ文字を返す
+  * ないとき：`procedure_not_found`
+  * `new_name` の手順がもうあるとき：`procedure_already_exists`。どちらの手順も変えない
 * `delete_procedure`
   * 説明：「名前で指した手順を消す」
   * `inputSchema`：`get_procedure` と同じ
@@ -161,8 +169,8 @@ qata-agent と qata-web は変えない。qata-agent は、今ある `GET /scree
 
   | `code` | どんなとき |
   | --- | --- |
-  | `procedure_not_found` | `get_procedure`・`update_procedure`・`delete_procedure`・`run_procedure` で、その名前の手順がない |
-  | `procedure_already_exists` | `create_procedure` で、同じ名前の手順がもうある |
+  | `procedure_not_found` | `get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` で、その名前の手順がない |
+  | `procedure_already_exists` | `create_procedure` で同じ名前の手順がもうある。`rename_procedure` で `new_name` の手順がもうある |
   | `procedure_step_failed` | `run_procedure` で、中の操作が失敗して止まった。二行目に、何番目のどの操作で、どの `code` で止まったかを書く |
 
 * エラーの code の表の `invalid_arguments` の行は、意味を変えずに「手順のツールで、引数が `procedure.schema.json` などの形に合わないとき。手順の中の操作の誤りは、何番目の操作かを説明に書く」と分かるようにする
@@ -173,11 +181,12 @@ qata-agent と qata-web は変えない。qata-agent は、今ある `GET /scree
 
 qata-server を起動し、Claude Code（か MCP のクライアント）からツールを呼んで確かめる。どれも、qata-agent を止めた状態で確かめられる（テスト対象の画面に働きかけない）。
 
-1. ツールの一覧（`tools/list`）に、`create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`delete_procedure`・`run_procedure` があり、`inputSchema` が契約のとおり。`take_screenshot`・`press_key`・`tap_screen` もそのままある
+1. ツールの一覧（`tools/list`）に、`create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` があり、`inputSchema` が契約のとおり。`take_screenshot`・`press_key`・`tap_screen` もそのままある
 2. 上の「手順の形」の例を `create_procedure` で保存すると、保存できた結果が返る。`list_procedures` で、その名前・説明・操作の個数 3 が返り、`get_procedure` で、保存したものと同じ中身の JSON が返る
 3. 同じ名前でもう一度 `create_procedure` を呼ぶと、`isError` で一行目が `procedure_already_exists` の結果が返り、`get_procedure` で読むと前の中身のまま
 4. `create_procedure` を、次のどれかで呼ぶと、`isError` で一行目が `invalid_arguments` の結果が返り、保存されない（`list_procedures` に出ない）。名前がない・空・65 文字・前後に空白・`/` を含む、`operations` がない・空・101 個、操作の名前が三つのどれでもない、`press_key` の `key` が一覧にない、`tap_screen` の `x` が負の数、`take_screenshot` に引数がある、操作にほかの欄がある。操作の誤りのときは、説明に何番目の操作かが入る
 5. `update_procedure` で操作の並びを変えると、直せた結果が返り、`get_procedure` で直した中身が返る。ない名前で呼ぶと `procedure_not_found` が返る
+   * `rename_procedure` で名前を直すと、直せた結果が返り、`get_procedure` で新しい名前から同じ中身が返り、古い名前では `procedure_not_found` が返る。qata-server を起動し直しても新しい名前のまま。`new_name` にもうある名前を渡すと `procedure_already_exists` が返り、どちらの手順も変わらない。`new_name` が名前の決まりに合わないと `invalid_arguments` が返る
 6. `delete_procedure` で消すと、消せた結果が返り、`list_procedures` に出なくなり、`get_procedure` で `procedure_not_found` が返る。ない名前で呼ぶと `procedure_not_found` が返る
 7. 手順を保存してから qata-server を止めて起動し直すと、`list_procedures` と `get_procedure` で前と同じものが返る
 8. `run_procedure` を、ない名前で呼ぶと `procedure_not_found` が返る
