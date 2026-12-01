@@ -97,10 +97,18 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 
 #### `update_procedure`
 
-* 説明：「名前で指した手順の説明と操作の並びを、渡したもので置き換える。名前は変えない」
+* 説明：「名前で指した手順の説明と操作の並びを、渡したもので置き換える。名前は変えない（名前は `rename_procedure` で直す）」
 * 引数：`inputSchema` は `procedure.schema.json` と同じ。`name` で直す手順を指す
 * 直せたとき：`isError` は `false`。文字は「手順 <名前> を直した（操作 <個数> 個）」。`description` を省くと、説明のない手順になる（今の説明は残さない）
 * ないとき：`procedure_not_found`
+
+#### `rename_procedure`
+
+* 説明：「名前で指した手順の名前を直す。中身は変えない」
+* 引数：`name`・`new_name`（どちらも必須）。`inputSchema` は `{"type": "object", "properties": {"name": {"type": "string"}, "new_name": <procedure.schema.json の name と同じ形>}, "required": ["name", "new_name"], "additionalProperties": false}`
+* 直せたとき：`isError` は `false`。文字は「手順 <名前> の名前を <新しい名前> に直した」。`new_name` が `name` と同じときは、何も変えずに同じ文字を返す
+* ないとき：`procedure_not_found`
+* `new_name` の手順がもうあるとき：`procedure_already_exists`。どちらの手順も変えない
 
 #### `delete_procedure`
 
@@ -136,8 +144,8 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 | `input_failed` | qata-agent が `input_failed` を返した（`press_key`・`tap_screen` で、ロック中・ログオフ中など）。qata-agent の `detail` を説明に入れる |
 | `position_out_of_screen` | `tap_screen` で、qata-agent が `position_out_of_screen` を返した（位置が画面の外）。qata-agent の `detail`（受け付ける範囲。モニターのない所のときは、そのことも）を説明に入れる |
 | `agent_error` | qata-agent が `screenshot_failed` 以外のエラーを返した、応答が PNG でない、など qata-agent の応答がおかしい。`press_key` では、qata-agent が `input_failed` 以外のエラーを返した、応答の形が契約と違う、など。`tap_screen` では、qata-agent が `input_failed`・`position_out_of_screen` 以外のエラーを返した、応答の形が契約と違う、など |
-| `procedure_not_found` | `get_procedure`・`update_procedure`・`delete_procedure`・`run_procedure` で、その名前の手順がない |
-| `procedure_already_exists` | `create_procedure` で、同じ名前の手順がもうある |
+| `procedure_not_found` | `get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` で、その名前の手順がない |
+| `procedure_already_exists` | `create_procedure` で、同じ名前の手順がもうある。`rename_procedure` で、`new_name` の手順がもうある |
 | `procedure_step_failed` | `run_procedure` で、中の操作が失敗して止まった。二行目に、何番目のどの操作で、どの `code` で止まったかを書く |
 | `invalid_arguments` | 道具に、受け付けない引数を渡した。手順のツールでは、`procedure.schema.json` の形に合わないとき（手順の中の操作の誤りは、何番目の操作かを説明に書く） |
 | `internal_error` | ほかのどれでもない、予期しないエラー。中の様子が漏れないよう、説明は付けない |
