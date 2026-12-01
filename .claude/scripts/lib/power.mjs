@@ -11,7 +11,7 @@ import { execFileSync, spawn } from "node:child_process";
 
 const WAKE_TASK = "qata-autopilot-wake";
 const ps = (script) =>
-  execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  execFileSync("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", script], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true }).trim();
 
 export function keepAwake() {
   // ES_CONTINUOUS | ES_SYSTEM_REQUIRED。この PowerShell が生きている間だけ効く。
@@ -59,7 +59,7 @@ export function personUsing(idleMinutes) {
 // powercfg の出力は言語で変わるので、最後の二つの 16 進数（AC と DC の今の値）を読む
 export function wakeTimersAllowed() {
   try {
-    const out = execFileSync("powercfg", ["/query", "SCHEME_CURRENT", "SUB_SLEEP", "RTCWAKE"], { encoding: "utf8" });
+    const out = execFileSync("powercfg", ["/query", "SCHEME_CURRENT", "SUB_SLEEP", "RTCWAKE"], { encoding: "utf8", windowsHide: true });
     const hex = [...out.matchAll(/0x([0-9a-f]{8})/gi)].map((m) => parseInt(m[1], 16));
     const ac = hex.at(-2);
     return { allowed: ac === 1, ac };

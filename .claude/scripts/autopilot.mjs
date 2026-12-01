@@ -69,7 +69,7 @@ const saveState = () => writeFileSync(STATE, JSON.stringify(state, null, 2) + "\
 const fails = {};
 const blockedThisRun = {}; // ステップの番号 → 理由
 
-const git = (...a) => execFileSync("git", ["-C", ROOT, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+const git = (...a) => execFileSync("git", ["-C", ROOT, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
 
 // main の steps.md の表を読む（本体の作業フォルダを checkout せずに、origin/main から）
 function readSteps() {
@@ -90,7 +90,7 @@ function readSteps() {
 // 開いている人の判断の issue。急ぎのものは、本文の「どこから」の節にあるステップの番号を、止めた流れとする
 function openDecisions() {
   try {
-    const list = JSON.parse(execFileSync("gh", ["issue", "list", "--label", "人の判断", "--state", "open", "--json", "number,title,labels,body"], { cwd: ROOT, encoding: "utf8" }));
+    const list = JSON.parse(execFileSync("gh", ["issue", "list", "--label", "人の判断", "--state", "open", "--json", "number,title,labels,body"], { cwd: ROOT, encoding: "utf8", windowsHide: true }));
     const urgent = list.filter((i) => i.labels.some((l) => l.name === "急ぎ"));
     for (const i of urgent) {
       const from = (i.body.split(/^##\s*どこから\s*$/m)[1] ?? "").split(/^##\s/m)[0]; // 次の節の前まで
