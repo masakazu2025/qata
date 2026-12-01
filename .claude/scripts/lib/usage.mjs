@@ -2,7 +2,7 @@
 // 担当のメッセージには、呼んだ Agent の tool_use の id が parent_tool_use_id として付く。
 // 一つのメッセージは中身の塊ごとに何行にも出るので、message.id ごとに一度だけ数える。
 // 行に付く出力の数は書き始めの値のまま増えないので、担当ごとの表には出力を出さない（出力はモデルごとの表で見る）。
-// モデルごとの合計と金額の目安は、result 行の modelUsage を足す（--resume で続けると result 行が増える）。
+// モデルごとの合計と金額の目安は、最後の result 行の modelUsage（セッションを始めてからの合計）を使う。
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -54,14 +54,17 @@ export function summarizeUsage(jsonlPath) {
         if (!prev || (u.output_tokens ?? 0) >= (prev.usage.output_tokens ?? 0)) seen.set(id, { role, model: ev.message.model, usage: u });
       }
     }
-    if (ev.type === "result") {
-      costUSD += ev.total_cost_usd ?? 0;
-      for (const [m, u] of Object.entries(ev.modelUsage ?? {})) {
-        const t = (models[m] ??= { input: 0, cacheRead: 0, output: 0, costUSD: 0 });
-        t.input += (u.inputTokens ?? 0) + (u.cacheCreationInputTokens ?? 0);
-        t.cacheRead += u.cacheReadInputTokens ?? 0;
-        t.output += u.outputTokens ?? 0;
-        t.costUSD += u.costUSD ?? 0;
+    // result 行の値は、セッションを始めてからの合計（同じ値が何行も出て、--resume でも前の分を引き継ぐ）。最後の行だけを使う
+    if (ev.type === "result" && ev.modelUsage) {
+      costUSD = ev.total_cost_usd ?? 0;
+      for (const k of Object.keys(models)) delete models[k];
+      for (const [m, u] of Object.entries(ev.modelUsage)) {
+        models[m] = {
+          input: (u.inputTokens ?? 0) + (u.cacheCreationInputTokens ?? 0),
+          cacheRead: u.cacheReadInputTokens ?? 0,
+          output: u.outputTokens ?? 0,
+          costUSD: u.costUSD ?? 0,
+        };
       }
     }
   }

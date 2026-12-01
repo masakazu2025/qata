@@ -34,10 +34,11 @@ $sig = @'
 [StructLayout(LayoutKind.Sequential)] public struct LASTINPUTINFO { public uint cbSize; public uint dwTime; }
 [DllImport("user32.dll")] public static extern bool GetLastInputInfo(ref LASTINPUTINFO plii);
 '@
-$t = Add-Type -MemberDefinition $sig -Name Idle -Namespace QataAutopilot -PassThru
+# -PassThru は構造体の型も一緒に返す（配列になる）ので、型の名前で直接呼ぶ
+Add-Type -MemberDefinition $sig -Name Idle -Namespace QataAutopilot
 $i = New-Object QataAutopilot.Idle+LASTINPUTINFO
 $i.cbSize = [System.Runtime.InteropServices.Marshal]::SizeOf($i)
-[void]$t::GetLastInputInfo([ref]$i)
+if (-not [QataAutopilot.Idle]::GetLastInputInfo([ref]$i)) { throw "GetLastInputInfo が失敗した" }
 # TickCount は約 24.9 日で負に回り、dwTime は 32 ビットで回るので、32 ビットの差で数える
 $now = [long][Environment]::TickCount -band 0xFFFFFFFFL
 $d = $now - [long]$i.dwTime

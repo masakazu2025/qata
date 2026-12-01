@@ -104,7 +104,8 @@ function runOnce(rec, prompt, resume) {
 
     const log = createWriteStream(join(SESSIONS, `${rec.name}.jsonl`), { flags: "a" });
     const [cmd, ...pre] = CLAUDE_CMD;
-    const child = spawn(cmd, [...pre, ...cliArgs], { cwd: rec.worktree, stdio: ["pipe", "pipe", "inherit"] });
+    // windowsHide：autopilot は窓なしで動くので、隠さないと claude の黒い窓が出る（閉じるとセッションが切れる）
+    const child = spawn(cmd, [...pre, ...cliArgs], { cwd: rec.worktree, stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
     writeRecord({ ...rec, pid: child.pid });
     child.stdin.end(prompt);
 
@@ -131,7 +132,8 @@ function runOnce(rec, prompt, resume) {
         if (ev.session_id) sessionId = ev.session_id;
         if (ev.type === "rate_limit_event") {
           const info = ev.rate_limit_info ?? {};
-          limitInfo = info.status && info.status !== "allowed" ? info : undefined;
+          // 上限で断られたのは rejected だけ。allowed_warning は「上限に近い」の知らせで、止められてはいない
+          limitInfo = info.status === "rejected" ? info : undefined;
         }
         if (ev.type === "result") {
           if (typeof ev.result === "string" && ev.result.trim() !== "") result = ev;
