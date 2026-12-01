@@ -5,7 +5,7 @@
 ## 機能要件
 
 * 手順（名前・説明・操作の並び）を保存して持つ。qata-server を起動し直しても消えない
-* MCP のツールを六つ足す：`create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`delete_procedure`・`run_procedure`
+* MCP のツールを七つ足す：`create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure`
 * 保存する前に、手順の形と、中の操作の名前と引数を確かめる。操作の引数は、同じ名前のツール（`take_screenshot`・`press_key`・`tap_screen`）と同じ決まりで確かめる。誤りがあれば保存せず `invalid_arguments` を返し、操作の誤りは何番目の操作かを説明に書く
 * `run_procedure` は、保存した手順を読み、すべての操作の引数を確かめ直してから、先頭から順に一つずつ実行する。操作は、同じ名前のツールを呼んだときと同じ振る舞いで実行する。失敗したらそこで止め、`procedure_step_failed` で何番目のどの操作で、どの `code` で止まったかを返す
 * 受け渡しの形は [contracts/qata-server/mcp.md](../../contracts/qata-server/mcp.md)（MCP のインターフェース）と [contracts/schemas/procedure.schema.json](../../contracts/schemas/procedure.schema.json)（手順の形）を正とする（README の「契約」を、先に入れる）。中の操作の引数は、[key-name.schema.json](../../contracts/schemas/key-name.schema.json) と [screen-position.schema.json](../../contracts/schemas/screen-position.schema.json) を正とする
@@ -16,9 +16,9 @@
 
 作業者が変えてはいけない振る舞い。
 
-* 手順の形は、README の「手順の形」のとおり（仮）。名前が手順を指す唯一の手がかりで、作ったあとは変えない（仮）。名前の決まり（1〜64 文字、前後の空白・制御文字・`/` を入れない、書いたとおりの文字で比べる）、説明の長さ（0〜500 文字）、操作の個数（1〜100 個）も README のとおり（仮）
+* 手順の形は、README の「手順の形」のとおり（仮）。ツールで手順を指すのは名前だけで、`rename_procedure` で直せる。手順ごとに変わらない id を中で持ち、ツールには出さない（人が決めた。#79）。名前の決まり（1〜64 文字、前後の空白・制御文字・`/` を入れない、書いたとおりの文字で比べる）、説明の長さ（0〜500 文字）、操作の個数（1〜100 個）も README のとおり（仮）
 * 手順に書ける操作は、`take_screenshot`・`press_key`・`tap_screen` の三つだけ。操作の名前と引数は、同じ名前のツールと同じ（仮）
-* 六つのツールの名前・引数・返すもの・エラーの `code` は、README の「契約」のとおり（仮）
+* 七つのツールの名前・引数・返すもの・エラーの `code` は、README の「契約」のとおり（仮）
 * `list_procedures` と `get_procedure` は、結果を JSON の文字で返す。MCP の `structuredContent` は使わない（仮。今あるツールが文字と画像だけで返すのにそろえる）
 * `list_procedures` の並びは、名前の Unicode のコードポイントの順（仮）
 * `update_procedure` は、説明と操作の並びを丸ごと置き換える。一部だけを直すことはしない。`description` を省くと、説明のない手順になる（仮）
