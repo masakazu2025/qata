@@ -67,6 +67,16 @@ uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を
 
 qata-agent の場所は、環境変数 `QATA_AGENT_URL` でも変えられる。両方あれば `--agent-url` が使われる。止めるときは Ctrl+C を押す。
 
+### 手順の保存先
+
+保存した手順は、SQLite のファイルに入る。既定の場所は、利用者のホームの下の `.qata/qata-server.db`（フォルダがなければ作る）。手順に画面の位置などが入るので、リポジトリの中には置かない。変えるときは、起動のときに指す。
+
+```
+uv run qata-server --db-file C:/qata/procedures.db   # 保存先を変えるとき
+```
+
+環境変数 `QATA_DB_FILE` でも変えられる。両方あれば `--db-file` が使われる。ファイルの形は、起動のときに最新にする。保存先を開けない・SQLite のファイルでない・今の qata-server より新しい版が作ったファイルのときは、理由と、どの設定から来たかを標準エラーに出して止まる（終了コード 2。場所は出さない）。
+
 ### Claude Code に登録する
 
 ```
