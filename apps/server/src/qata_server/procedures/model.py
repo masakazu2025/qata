@@ -1,12 +1,12 @@
 """手順の値と、引数を確かめる規則。I/O はしない。
 
-図や表は docs/design/procedures.md の PROC-RANGE と PROC-ARGS。
+図や表は docs/design/procedures.md の PROC-RANGE と PROC-ARGS、
+docs/design/procedure-call.md の CALL-ARGS（call_procedure）。
 形の正は contracts/schemas/procedure.schema.json。
 """
 
 from __future__ import annotations
 
-import re
 from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, cast
@@ -14,29 +14,20 @@ from typing import Any, Literal, cast
 from ..errors import Code, QataError
 from ..operations.execute import OPERATION_NAMES, Step, prepare
 from ..operations.model import names_text
+from .names import MAX_NAME_CHARS, is_valid_name
 
 NAME = "name"
 DESCRIPTION = "description"
 OPERATIONS = "operations"
 OPERATION = "operation"
 ARGUMENTS = "arguments"
+# 手順の中だけの操作。同じ名前のツールがなく、ほかの保存した手順を名前で呼ぶ
+CALL_PROCEDURE = "call_procedure"
+# 手順に書ける操作の名前。実行する操作（OPERATION_NAMES）と、手順を呼ぶ操作
+PROCEDURE_OPERATION_NAMES = (*OPERATION_NAMES, CALL_PROCEDURE)
 
-MAX_NAME_CHARS = 64
 MAX_DESCRIPTION_CHARS = 500
 MAX_OPERATIONS = 100
-
-# JSON Schema（ECMAScript）の \s と同じ空白。Python の \s とは、U+FEFF と U+0085 が違う
-_SPACE_CODES = [
-    *(0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x20, 0xA0, 0x1680),
-    *range(0x2000, 0x200B),
-    *(0x2028, 0x2029, 0x202F, 0x205F, 0x3000, 0xFEFF),
-]
-_SPACE = re.escape("".join(chr(code) for code in _SPACE_CODES))
-_NAME = re.compile(
-    rf"[^\u0000-\u001f\u007f/{_SPACE}]"
-    rf"([^\u0000-\u001f\u007f/]*[^\u0000-\u001f\u007f/{_SPACE}])?"
-)
-
 
 # 名前を直した結果（store.py が返し、service.py が code にする）
 RenameResult = Literal["renamed", "missing", "exists"]
@@ -49,6 +40,13 @@ class Procedure:
     name: str
     description: str | None
     operations: tuple[dict[str, Any], ...]
+
+
+@dataclass(frozen=True)
+class Call:
+    """確かめ終えた call_procedure。name は、呼ぶ手順の名前。"""
+
+    name: str
 
 
 @dataclass(frozen=True)
@@ -69,8 +67,19 @@ class RunResult:
     images: tuple[bytes, ...]
 
 
-def is_valid_name(name: str) -> bool:
-    return 1 <= len(name) <= MAX_NAME_CHARS and _NAME.fullmatch(name) is not None
+def call_name(operation: object) -> str | None:
+    """保存した操作が call_procedure なら、呼ぶ手順の名前。そうでなければ None。
+
+    保存先の中身が決まりから外れていても落ちない（確かめ直しで断る）。
+    """
+    if not isinstance(operation, dict):
+        return None
+    fields = cast("dict[str, Any]", operation)
+    arguments = fields.get(ARGUMENTS)
+    if fields.get(OPERATION) != CALL_PROCEDURE or not isinstance(arguments, dict):
+        return None
+    name = cast("dict[str, Any]", arguments).get(NAME)
+    return name if isinstance(name, str) else None
 
 
 def invalid(message: str) -> QataError:
@@ -139,10 +148,11 @@ def _parse_operations(
 
 def check_operation(
     item: object, key_names: Collection[str]
-) -> tuple[Step, dict[str, Any]]:
-    """手順の中の操作を一つ確かめる（PROC-ARGS-09〜14）。
+) -> tuple[Step | Call, dict[str, Any]]:
+    """手順の中の操作を一つ確かめる（PROC-ARGS-09〜14、CALL-ARGS）。
 
-    確かめ済みの操作と、保存する形（operation・arguments の順）を返す。
+    確かめ済みの操作（実行する操作は Step、手順を呼ぶ操作は Call）と、
+    保存する形（operation・arguments の順）を返す。
     誤っていれば、番号を付けない説明の invalid_arguments。
     """
     if not isinstance(item, dict):
@@ -155,11 +165,28 @@ def check_operation(
     if missing:
         raise invalid(f"欄 {', '.join(missing)} が要る")
     name = fields[OPERATION]
-    if not isinstance(name, str) or name not in OPERATION_NAMES:
-        raise invalid(f"{OPERATION} は、{'・'.join(OPERATION_NAMES)} のどれかにする")
+    if not isinstance(name, str) or name not in PROCEDURE_OPERATION_NAMES:
+        raise invalid(
+            f"{OPERATION} は、{'・'.join(PROCEDURE_OPERATION_NAMES)} のどれかにする"
+        )
     arguments = fields[ARGUMENTS]
     if not isinstance(arguments, dict):
         raise invalid(f"{ARGUMENTS} は、オブジェクトで渡す")
     args = cast("dict[str, Any]", arguments)
+    if name == CALL_PROCEDURE:
+        return Call(parse_call_arguments(args)), {OPERATION: name, ARGUMENTS: args}
     step = prepare(name, args, key_names)
     return step, {OPERATION: name, ARGUMENTS: args}
+
+
+def parse_call_arguments(arguments: Mapping[str, Any]) -> str:
+    """call_procedure の引数から、呼ぶ手順の名前を取り出す（CALL-ARGS-01〜04）。
+
+    上の行から順に見る。誤っていれば invalid_arguments。渡した値は、説明に載せない。
+    """
+    others = sorted(key for key in arguments if key != NAME)
+    if others:
+        raise invalid(f"{CALL_PROCEDURE} が取らない引数：{names_text(others)}")
+    if NAME not in arguments:
+        raise invalid(f"{CALL_PROCEDURE} には引数 {NAME} が要る")
+    return parse_name(arguments[NAME])

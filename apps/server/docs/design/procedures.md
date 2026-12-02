@@ -35,7 +35,7 @@ MCP のツール `create_procedure`・`list_procedures`・`get_procedure`・`upd
 | PROC-STATE-05 | ない | `update_procedure` | `procedure_not_found`。作らない | ない |
 | PROC-STATE-06 | ある | `update_procedure` | 説明と操作の並びを丸ごと置き換え、「手順 〈名前〉 を直した（操作 〈個数〉 個）」。`description` を省くと説明なしになる | ある（新しい中身） |
 | PROC-STATE-07 | ない | `delete_procedure` | `procedure_not_found` | ない |
-| PROC-STATE-08 | ある | `delete_procedure` | 消して、「手順 〈名前〉 を消した」 | ない |
+| PROC-STATE-08 | ある | `delete_procedure` | 消して、「手順 〈名前〉 を消した」。ほかの手順から呼ばれているときは消さずに `procedure_in_use`（CALL-DEL-01） | ない（呼ばれているときは、ある） |
 | PROC-STATE-09 | 一つもない | `list_procedures` | `{"procedures": []}` | 変わらない |
 | PROC-STATE-10 | いくつかある | `list_procedures` | 名前、説明（ないときは空の文字）、操作の個数を、名前のコードポイントの順に | 変わらない |
 | PROC-STATE-12 | ない | `rename_procedure`（今の名前がない） | `procedure_not_found`。作らない | ない |
@@ -112,9 +112,9 @@ MCP の SDK は引数を `inputSchema` で確かめないので、ツールの�
 | PROC-ARGS-09 | 並びの中に、オブジェクトでないものがある | 「operations の 〈番号〉 番目の操作：operation と arguments を持つオブジェクトで渡す」 |
 | PROC-ARGS-10 | 操作に、`operation`・`arguments` のほかの欄がある | 「operations の 〈番号〉 番目の操作：取らない欄：」に名前を並べたもの |
 | PROC-ARGS-11 | 操作に、`operation`・`arguments` のどちらかがない | 「operations の 〈番号〉 番目の操作：欄 〈名前〉 が要る」 |
-| PROC-ARGS-12 | `operation` が文字でない、または四つの名前のどれでもない | 「operations の 〈番号〉 番目の操作：operation は、take_screenshot・press_key・tap_screen・wait のどれかにする」 |
+| PROC-ARGS-12 | `operation` が文字でない、または五つの名前のどれでもない | 「operations の 〈番号〉 番目の操作：operation は、take_screenshot・press_key・tap_screen・wait・call_procedure のどれかにする」 |
 | PROC-ARGS-13 | `arguments` がオブジェクトでない | 「operations の 〈番号〉 番目の操作：arguments は、オブジェクトで渡す」 |
-| PROC-ARGS-14 | `arguments` が、同じ名前のツールの引数の決まりに合わない（取らない引数・ない・型・範囲・キーの名前が一覧にない・`take_screenshot` に引数がある）。`wait` は [wait.md](wait.md) の WAIT-ARGS | 「operations の 〈番号〉 番目の操作：」に、同じ名前のツールが返す説明（[press-key.md](press-key.md) の KEY-ARGS・[tap-screen.md](tap-screen.md) の TAP-ARGS）。`take_screenshot` は「take_screenshot は引数を取らない：〈名前〉」 |
+| PROC-ARGS-14 | `arguments` が、同じ名前のツールの引数の決まりに合わない（取らない引数・ない・型・範囲・キーの名前が一覧にない・`take_screenshot` に引数がある）。`wait` は [wait.md](wait.md) の WAIT-ARGS、`call_procedure` は [procedure-call.md](procedure-call.md) の CALL-ARGS | 「operations の 〈番号〉 番目の操作：」に、同じ名前のツールが返す説明（[press-key.md](press-key.md) の KEY-ARGS・[tap-screen.md](tap-screen.md) の TAP-ARGS）。`take_screenshot` は「take_screenshot は引数を取らない：〈名前〉」 |
 | PROC-ARGS-15 | すべて正しい | 保存する（PROC-STATE-01・06）。`1.0` のように小数の部分が 0 の座標は整数として受ける（TAP-ARGS-05 と同じ） |
 
 操作がいくつも誤っているときは、番号の小さい操作を先に言う。一つの操作の中では、PROC-ARGS-09〜14 の順。
@@ -168,7 +168,7 @@ MCP の SDK は引数を `inputSchema` で確かめないので、ツールの�
 | PROC-CAUSE-05 | 保存した中身が読めない（保存先の中身が手で直されたなど） | `get_procedure`・`list_procedures` | `internal_error`（説明なし）。様子はログに出す | なし |
 | PROC-CAUSE-06 | ほかのどれでもない例外 | どこでも | `internal_error` | なし |
 
-PROC-CAUSE-04・05 は、要件にも契約にもなく、保存先に SQLite を選んだことで生まれた原因。ログ：ツールが呼ばれたこと・返した `code` は [logging.md](logging.md) の LOG-EVENT-01〜04。保存・直す・消すは LOG-EVENT-09〜11・18。
+PROC-CAUSE-04・05 は、要件にも契約にもなく、保存先に SQLite を選んだことで生まれた原因。ログ：ツールが呼ばれたこと・返した `code` は [logging.md](logging.md) の LOG-EVENT-01〜04。保存・直す・消すは LOG-EVENT-09〜11・18。呼び出しの確かめと消すときの断りは [procedure-call.md](procedure-call.md) の CALL-CAUSE。
 
 ## 要件の段への提案
 

@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/masakazu2025/qata/contracts/schemas/procedure.schema.json",
   "title": "Procedure",
-  "description": "手順。名前を付けた操作の並び。ツールで手順を指すのは名前だけで、名前は rename_procedure で直せる。手順ごとの変わらない id は qata-server が中で持ち、この形には出さない。操作の名前と引数は、同じ名前の MCP のツールと同じ。ただし wait は、同じ名前のツールのない、手順の中だけの操作で、決めた時間（ミリ秒）だけ待つ。後のステップで操作の名前を足すときは、oneOf に形を一つ足す。アプリ共通。",
+  "description": "手順。名前を付けた操作の並び。ツールで手順を指すのは名前だけで、名前は rename_procedure で直せる。手順ごとの変わらない id は qata-server が中で持ち、この形には出さない。操作の名前と引数は、同じ名前の MCP のツールと同じ。ただし wait は、同じ名前のツールのない、手順の中だけの操作で、決めた時間（ミリ秒）だけ待つ。call_procedure も同じ名前のツールのない、手順の中だけの操作で、保存したほかの手順を名前で呼ぶ（保存の中では手順の id で結び、呼ばれる手順の名前を直しても切れない）。後のステップで操作の名前を足すときは、oneOf に形を一つ足す。アプリ共通。",
   "type": "object",
   "properties": {
     "name": {
@@ -58,6 +58,20 @@
                 "type": "object",
                 "properties": { "milliseconds": { "type": "integer", "minimum": 1, "maximum": 60000 } },
                 "required": ["milliseconds"],
+                "additionalProperties": false
+              }
+            },
+            "required": ["operation", "arguments"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "operation": { "const": "call_procedure" },
+              "arguments": {
+                "type": "object",
+                "properties": { "name": { "$ref": "#/properties/name" } },
+                "required": ["name"],
                 "additionalProperties": false
               }
             },

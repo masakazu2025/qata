@@ -22,6 +22,9 @@ class Code(StrEnum):
     PROCEDURE_ALREADY_EXISTS = "procedure_already_exists"
     PROCEDURE_STEP_FAILED = "procedure_step_failed"
     PROCEDURE_RUNNING = "procedure_running"
+    PROCEDURE_CALL_CYCLE = "procedure_call_cycle"
+    PROCEDURE_TOO_LARGE = "procedure_too_large"
+    PROCEDURE_IN_USE = "procedure_in_use"
     # 担当が仮に足したもの（docs/adr/0002-error-codes.md）
     AGENT_TIMEOUT = "agent_timeout"
     AGENT_ERROR = "agent_error"

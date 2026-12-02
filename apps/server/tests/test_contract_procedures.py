@@ -43,7 +43,15 @@ def opened(schema: Any) -> Any:
         return schema
     node = cast("dict[str, Any]", schema)
     if "$ref" in node:
-        return opened(load(node["$ref"]))
+        ref: str = node["$ref"]
+        if ref.startswith(
+            "#/"
+        ):  # procedure.schema.json の中の参照（call_procedure の name）
+            target: Any = load("procedure.schema.json")
+            for part in ref[2:].split("/"):
+                target = target[part]
+            return opened(target)
+        return opened(load(ref))
     result: dict[str, Any] = {}
     for key, value in node.items():
         if key in NOTES:
