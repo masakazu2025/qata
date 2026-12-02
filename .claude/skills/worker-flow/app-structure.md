@@ -51,6 +51,7 @@ src/qata_server/
   problem.py                    REST のエラーの応答の形（契約の problem）
   mcp/                          MCP のインターフェース
     server.py                   ツールの登録
+    cancel.py                   呼ぶ側が切れた・取り消したときに、再生を止める
     tools/<機能>.py             ツールの組ごとに一つ（screenshot・operations・procedures・testcases・evidence・settings・agents）
   rest/                         qata-web 向けの REST（ステップ 9 から）
     <機能>.py                   APIRouter を機能ごとに一つ
@@ -91,7 +92,7 @@ src/
   routes/                       TanStack Router のファイル。procedures/・results/ など画面ごと
   features/<機能>/              画面の部品と、TanStack Query の呼び出し（procedures・results・evidence）
   components/ui/                shadcn/ui の部品
-tests/ は features/ と同じ分け方、e2e/ は画面の流れごと
+tests/ は features/ と同じ分け方（ほかに、型の突き合わせの api/、画面の土台の app/、テストの共通の部分の support/）、e2e/ は画面の流れごと
 ```
 
 ## 移すとき

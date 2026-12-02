@@ -26,7 +26,7 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run test
-      # 利用する人がする `npm run build` が壊れていないか
+      # 利用する人がする `npm run build` が壊れていないか。e2e の中でもビルドするが、失敗した場所が分かるように分けて実行する
       - run: npm run build
       # 画面の通しの確かめ（Playwright）。qata-server は要らない（/api/ はモックする）
       - run: npx playwright install --with-deps chromium
