@@ -52,7 +52,7 @@
 作業者が仮に決めて進め、PR の説明の「要件の段への提案」に書くこと。
 
 * 画面の部品・並べ方・見た目・文面（上で決めた中身を出す範囲で）。shadcn/ui の `init` と、使う部品
-* `api/`・`routes/`・`features/` の分け方（アプリの構造の目指す形の「移すとき」の 9）と、TanStack Query の使い方（一覧と中身を読み直すとき、再生を mutation にするか）。ADR に残す
+* `api/`・`routes/`・`features/` の分け方（アプリの構造の目指す形の「移すとき」の 9）と、TanStack Query の使い方（再生を mutation にするかなど）。ADR に残す
 * 開発のときの画面の出し方（Vite の開発サーバーから qata-server へ中継するなど）と、Playwright の設定。qata-server の確かめ（`Origin` など）を緩めずに済む形で（中継するなら、中継が `Origin` を付け替えるなど）。利用する人の起動のしかたには入れない
 * テストで qata-server をどう置き換えるか（モックの応答を契約の形で作るなど）
 
