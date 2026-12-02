@@ -175,11 +175,13 @@ qata-server のテストが突き合わせる手順の形（`parameters`・参�
   * `tap_screen` の `arguments`：`{"type": "object", "properties": {"x": {"oneOf": [{"$ref": "screen-position.schema.json#/properties/x"}, {"$ref": "#/$defs/parameterReference"}]}, "y": {"oneOf": [{"$ref": "screen-position.schema.json#/properties/y"}, {"$ref": "#/$defs/parameterReference"}]}}, "required": ["x", "y"], "additionalProperties": false}`
   * `wait` の `milliseconds`：`{"oneOf": [{"type": "integer", "minimum": 1, "maximum": 60000}, {"$ref": "#/$defs/parameterReference"}]}`
   * `call_procedure` の `arguments` の `properties` に `"values": {"$ref": "#/$defs/values"}` を足す（`required` は `["name"]` のまま）
+* 説明（`description`）の今の文「操作の名前と引数は、同じ名前の MCP のツールと同じ」を、「参照を書けるところを除いて、同じ名前の MCP のツールと同じ」の意味に直す
 * 説明（`description`）に足す：手順は `parameters` で受け取る値を決められる。`press_key` の `key`・`tap_screen` の `x`・`y`・`wait` の `milliseconds`・`call_procedure` の `values` の値には、値の代わりに `{"parameter": <名前>}` を書け、再生のときに渡した値に置き換わる
 * 形では書けないこと（パラメータの名前が二つない、参照する先があり種類が合う、`values` がパラメータと合う）は、スキーマには入れない（`mcp.md` に書く）
 
 ### `contracts/qata-server/mcp.md`
 
+* 「手順のツール」の節の初めの段落の今の文「操作の名前と引数は、同じ名前のツールがあるものはそのツールと同じ」を、「参照を書けるところを除いて」の意味に直す（`create_procedure` の説明の「書ける操作の名前と引数（同じ名前のツールと同じ）」も同じ）
 * 「手順のツール」の節に、上の「パラメータと参照の書き方」（パラメータ・参照・渡す値と、合っていることの決まり）と、「保存のときの確かめ」に足すもの（確かめる順を含む）を書く。呼ばれる手順のパラメータを直しても、呼んでいる手順があることでは断らないことも書く
 * `get_procedure` の節に、`parameters` と参照を、保存したとおりに返すこと（`parameters` を省いた手順は出さない）を足す
 * `run_procedure` の節
@@ -203,12 +205,12 @@ qata-server を起動し、Claude Code（か MCP のクライアント）から�
 1. ツールの一覧（`tools/list`）で、`create_procedure`・`update_procedure` の `inputSchema` に `parameters` と、参照の形（`press_key` の `key`・`tap_screen` の `x`・`y`・`wait` の `milliseconds`・`call_procedure` の `values`）が入っている。`run_procedure` の `inputSchema` に `values` がある。`take_screenshot`・`press_key`・`tap_screen`・`list_procedures`・`get_procedure`・`rename_procedure`・`delete_procedure` の `inputSchema` は変わらない
 2. 手順 W（パラメータ `ms`（`integer`）、操作は `wait` の `milliseconds` に `ms` の参照）を `create_procedure` で保存すると「手順 W を保存した（操作 1 個）」が返り、`get_procedure` W で、保存したとおりの `parameters` と参照が返る。`list_procedures` の W は今の形（`name`・`description`・`operation_count`）のまま。qata-server を起動し直しても、`get_procedure` W で同じ中身が返る
 3. `run_procedure` W を `values` `{"ms": 1000}` で呼ぶと、1 秒より後に「手順 W を再生した（操作 1 個）」が返る。`{"ms": 3000}` で呼ぶと、3 秒より後に返る
-4. `run_procedure` W を、次の `values` で呼ぶと、どれも `isError` で一行目が `procedure_values_mismatch` の結果がすぐ返る。説明に `ms` が入る
-   * `values` を省く（足りない）
-   * `{"ms": "1000"}`（種類が違う）
-   * `{"ms": 1000, "other": 1}`（余る。説明には `other` が入る）
+4. `run_procedure` W を、次の `values` で呼ぶと、どれも `isError` で一行目が `procedure_values_mismatch` の結果がすぐ返る。説明に入る、合わないパラメータの名前は行ごとに次のとおり
+   * `values` を省く（足りない）：説明に `ms` が入る
+   * `{"ms": "1000"}`（種類が違う）：説明に `ms` が入る
+   * `{"ms": 1000, "other": 1}`（余る）：説明に `other` が入る
 5. `run_procedure` W を `{"ms": 0}` で呼ぶと、`procedure_step_failed` で、二行目が「手順 W の 1 番目の操作（wait）で止まった：invalid_arguments」
-6. 手順 K（パラメータ `key`（`string`）、操作は `press_key` の `key` に `key` の参照）を保存し、`run_procedure` K を `{"key": "KeyA"}` で呼ぶと、二行目が「手順 K の 1 番目の操作（press_key）で止まった：agent_unreachable」（置き換えた値が確かめを通り、qata-agent を呼びに行った）。`{"key": "NoSuchKey"}` で呼ぶと、二行目の元の `code` が `invalid_arguments` で、結果の文字のどこにも `NoSuchKey` が入らない
+6. 手順 K（パラメータ `key`（`string`）、操作は `press_key` の `key` に `key` の参照）を保存し、`run_procedure` K を `{"key": "KeyA"}` で呼ぶと、二行目が「手順 K の 1 番目の操作（press_key）で止まった：agent_unreachable」（置き換えた値が確かめを通り、qata-agent を呼びに行った）。`{"key": "NoSuchKey"}` で呼ぶと、二行目の元の `code` が `invalid_arguments` で、結果の文字のどこにも `NoSuchKey` が入らない。同じく、手順 T（パラメータ `x`・`y`（どちらも `integer`）、操作は `tap_screen` の `x`・`y` にそれぞれの参照）を保存し、`run_procedure` T を `{"x": 10, "y": 20}` で呼ぶと、二行目が「手順 T の 1 番目の操作（tap_screen）で止まった：agent_unreachable」。`{"x": -1, "y": 20}` で呼ぶと、元の `code` が `invalid_arguments`
 7. `create_procedure` を、次の手順で呼ぶと、どれも `isError` で一行目が `invalid_arguments` の結果が返り、保存されない
    * `parameters` にないパラメータを参照する（説明に、何番目の操作かと、参照した名前が入る）
    * `string` のパラメータを `wait` の `milliseconds` で参照する
@@ -216,14 +218,16 @@ qata-server を起動し、Claude Code（か MCP のクライアント）から�
    * パラメータの名前が `Key`・`1a`・33 文字・空
    * パラメータの種類が `string`・`integer` のどちらでもない、`parameters` が空の並び・21 個
    * `call_procedure` の `name` に参照を書く、`take_screenshot` の引数に参照を書く、参照に `parameter` のほかの欄がある
-8. 0008 の手順（パラメータのないもの）は、`run_procedure` を `values` なしで呼ぶと、今のとおり再生される。`values` `{}` でも同じ。`{"a": 1}` で呼ぶと `procedure_values_mismatch`
+8. `parameters` を省いて保存した手順 N（`wait` 1000 だけ）は、`get_procedure` N の結果に `parameters` が出ない。`run_procedure` N を `values` なしで呼ぶと、今のとおり再生される。`values` `{}` でも同じ。`{"a": 1}` で呼ぶと `procedure_values_mismatch`
 9. 呼び出しと値
    * 手順 C1（パラメータなし、操作は `call_procedure` W、`values` `{"ms": 1000}`）を保存して `run_procedure` C1 を呼ぶと、1 秒より後に「手順 C1 を再生した（操作 1 個）」が返る
    * 手順 C2（パラメータ `t`（`integer`）、操作は `call_procedure` W、`values` `{"ms": {"parameter": "t"}}`）を保存して `run_procedure` C2 を `{"t": 2000}` で呼ぶと、2 秒より後に「手順 C2 を再生した（操作 1 個）」が返る
    * 手順 C3（`call_procedure` W を、`values` `{"ms": 1000}` で一回、`{"ms": 2000}` で一回）を再生すると、3 秒より後に返る（呼び出しごとに渡した値で置き換わる）
-10. `create_procedure` で、W を呼ぶ `call_procedure` の `values` を次にすると、どれも `procedure_values_mismatch` が返り、保存されない。説明に、何番目の操作か・`W`・`ms` が入る
-    * `values` を省く、`{"ms": "a"}`、`{"ms": 1000, "x": 1}`
-    * 呼ぶ側の `string` のパラメータの参照を `ms` に渡す
+10. `create_procedure` で、W を呼ぶ `call_procedure` の `values` を次にすると、どれも `procedure_values_mismatch` が返り、保存されない。説明に、何番目の操作か・`W` と、合わないパラメータの名前（行ごとに次のとおり）が入る
+    * `values` を省く（足りない）：`ms`
+    * `{"ms": "a"}`（種類が違う）：`ms`
+    * 呼ぶ側の `string` のパラメータの参照を `ms` に渡す（種類が違う）：`ms`
+    * `{"ms": 1000, "x": 1}`（余る）：`x`
 11. 呼ばれる手順を直したとき：W を `update_procedure` で、パラメータを `delay`（`integer`）に変え、`wait` の参照も `delay` に直すと、断られずに直る。続けて `run_procedure` C1 を呼ぶと、`procedure_step_failed` で、二行目が「手順 C1 の 1 番目の操作（call_procedure）で止まった：procedure_values_mismatch」。C1 を `values` `{"delay": 1000}` に直すと、また再生できる
 12. 手順 L（`wait` 20000）を再生している間に、もう一つのクライアントから `run_procedure` W を値の合わない `values` で呼ぶと、`procedure_running` が返る（再生中かどうかを、値の確かめより先に見る）
 13. qata-server のテストで、次を確かめている（作業者の PR の説明に、どのテストかを書く）
