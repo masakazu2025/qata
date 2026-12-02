@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 
+from .. import log
 from ..errors import Code, QataError
 from .response import (
     MAX_PROBLEM_BYTES,
@@ -32,8 +33,8 @@ def check_key_press(reply: Reply, key: str, place: str) -> None:
         raise out_of_contract(place)
     if pressed != key:
         # 相手の値は長さも中身も決まっていないので、載せない
-        logger.debug("qata-agent が、送ったキー %s と違うキーを返した", key)
+        logger.debug("qata-agent が、送ったキー %s と違うキーを返した", log.shown(key))
         raise QataError(
             Code.AGENT_ERROR,
-            f"{place}が、送ったキー（{key}）と違うキーを押したと返した",
+            f"{place}が、送ったキー（{log.shown(key)}）と違うキーを押したと返した",
         )

@@ -10,7 +10,10 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, cast
 
+from ..errors import QataError
 from .model import ARGUMENTS, CALL_PROCEDURE, NAME, OPERATION, Procedure, call_name
+from .parameters import Parameter, parse_parameters
+from .references import VALUES
 
 PROCEDURE_ID = "procedure_id"
 
@@ -40,9 +43,8 @@ def to_stored(
         if callee is None:
             stored.append(operation)
         elif callee in id_of:
-            stored.append(
-                {OPERATION: CALL_PROCEDURE, ARGUMENTS: {PROCEDURE_ID: id_of[callee]}}
-            )
+            arguments = {PROCEDURE_ID: id_of[callee]}
+            stored.append(_call(arguments, operation[ARGUMENTS]))
         else:
             raise ValueError("呼ぶ手順が保存先にない")
     return stored
@@ -63,5 +65,39 @@ def from_stored(
         stored_id = cast("dict[str, Any]", arguments).get(PROCEDURE_ID)
         if not isinstance(stored_id, str) or stored_id not in name_of:
             raise ValueError("保存した呼び出しの先が読めない")
-        shown.append({OPERATION: CALL_PROCEDURE, ARGUMENTS: {NAME: name_of[stored_id]}})
+        named = {NAME: name_of[stored_id]}
+        shown.append(_call(named, cast("dict[str, Any]", arguments)))
     return tuple(shown)
+
+
+def _call(target: dict[str, Any], source: Mapping[str, Any]) -> dict[str, Any]:
+    """呼び出しの操作。渡す値（values）は、書いてあるときだけ、そのまま移す。"""
+    if VALUES in source:
+        target[VALUES] = source[VALUES]
+    return {OPERATION: CALL_PROCEDURE, ARGUMENTS: target}
+
+
+def build_procedure(
+    name: str,
+    description: str | None,
+    operations: object,
+    parameters: object,
+    name_of: Mapping[str, str],
+) -> Procedure:
+    """保存先から読んだ中身を手順にする。形が違えば ValueError（PROC-CAUSE-05）。"""
+    if not isinstance(operations, list):
+        raise ValueError("保存した操作の並びの形が違う")
+    items = cast("list[object]", operations)
+    if not all(isinstance(item, dict) for item in items):
+        raise ValueError("保存した操作の並びの形が違う")
+    shown = from_stored(cast("list[dict[str, Any]]", items), name_of)
+    return Procedure(name, description, shown, _parameters(parameters))
+
+
+def _parameters(stored: object) -> tuple[Parameter, ...]:
+    if stored is None:
+        return ()
+    try:
+        return parse_parameters(stored)
+    except QataError as exc:
+        raise ValueError("保存した parameters の形が違う") from exc

@@ -124,6 +124,10 @@ name = "手順の値と規則（procedures.model）・操作の確かめと実�
 type = "forbidden"
 source_modules = [
     "qata_server.procedures.model",
+    "qata_server.procedures.definition",
+    "qata_server.procedures.parameters",
+    "qata_server.procedures.references",
+    "qata_server.procedures.values",
     "qata_server.operations.execute",
 ]
 forbidden_modules = [

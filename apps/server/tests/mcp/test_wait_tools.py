@@ -51,9 +51,11 @@ async def test_tools_list_has_wait_only_inside_procedures():
     for name in ("create_procedure", "update_procedure"):
         assert tools[name].input_schema == expected
     wait_shape = expected["properties"]["operations"]["items"]["oneOf"][3]
-    assert wait_shape["properties"]["arguments"]["properties"] == {
-        "milliseconds": {"type": "integer", "minimum": 1, "maximum": 60000}
-    }
+    # 値の形が先で、パラメータの参照が後（要件 0009）
+    literal = wait_shape["properties"]["arguments"]["properties"]["milliseconds"][
+        "oneOf"
+    ][0]
+    assert literal == {"type": "integer", "minimum": 1, "maximum": 60000}
     for name in ("take_screenshot", "press_key", "tap_screen", "run_procedure"):
         assert "wait" not in json.dumps(tools[name].input_schema)
 

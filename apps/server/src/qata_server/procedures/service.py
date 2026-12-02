@@ -2,14 +2,15 @@
 
 MCP の口が同じ関数を呼ぶ（将来 REST からも）。保存は同期なので、スレッドで呼ぶ
 （docs/adr/0014-procedure-storage.md）。再生は docs/design/procedure-run.md、
-呼び出しの確かめと消すときの断りは docs/design/procedure-call.md。
+呼び出しの確かめと消すときの断りは docs/design/procedure-call.md、
+渡す値は docs/design/procedure-values.md。
 """
 
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Collection
-from typing import Protocol
+from collections.abc import Callable, Collection, Mapping
+from typing import Any, Protocol
 
 import anyio
 import anyio.to_thread
@@ -19,17 +20,13 @@ from ..errors import Code, QataError
 from ..operations.execute import OperationAgent
 from ..operations.wait import Clock, MonotonicClock
 from .calls import check_calls, direct_callers
-from .model import (
-    Procedure,
-    RenameResult,
-    RunResult,
-    Summary,
-    is_valid_name,
-)
+from .failures import already_exists, in_use, not_found
+from .model import Procedure, RenameResult, RunResult, Summary, is_valid_name
 from .plan import build_plan
 from .playback import Playback
 from .run import play
 from .stored_calls import Snapshot
+from .values import mismatch, mismatch_message, value_types
 
 logger = logging.getLogger(__name__)
 
@@ -50,31 +47,14 @@ class ProcedureStore(Protocol):
     def remove(self, name: str) -> bool: ...
 
 
-def not_found(name: str) -> QataError:
-    """名前は、決まりに合うものだけ載せる（PROC-RANGE-07）。"""
-    if is_valid_name(name):
-        return QataError(Code.PROCEDURE_NOT_FOUND, f"手順 {name} がない")
-    return QataError(
-        Code.PROCEDURE_NOT_FOUND, "その名前の手順はない（名前の決まりに合わない）"
-    )
-
-
-def already_exists(name: str) -> QataError:
-    return QataError(Code.PROCEDURE_ALREADY_EXISTS, f"手順 {name} がもうある")
-
-
-MAX_SHOWN_CALLERS = 20
-
-
-def in_use(name: str, callers: list[str]) -> QataError:
-    """呼んでいる手順の名前を、コードポイントの順に並べる（多いときは切る。CALL-DEL-02）。"""
-    shown = "、".join(f"「{one}」" for one in callers[:MAX_SHOWN_CALLERS])
-    if len(callers) > MAX_SHOWN_CALLERS:
-        shown += f" ほか {len(callers) - MAX_SHOWN_CALLERS} 個"
-    return QataError(
-        Code.PROCEDURE_IN_USE,
-        f"手順 {name} は、ほかの手順から呼ばれている（呼んでいる手順：{shown}）",
-    )
+def _warned(snapshot: Snapshot) -> Snapshot:
+    """読めない手順があれば、警告を出して、そのまま返す。"""
+    for name in sorted(snapshot.unreadable):
+        # 倒して続けたこと。名前は、決まりに合うものだけ載せる（CALL-LOG-03）
+        shown = name if is_valid_name(name) else None
+        with log.add_context(**({"procedure": shown} if shown else {})):
+            logger.warning("保存先に読めない手順がある")
+    return snapshot
 
 
 class ProcedureService:
@@ -97,13 +77,14 @@ class ProcedureService:
 
     async def read_graph(self) -> Snapshot:
         """すべての手順を、名前をキーにして一度に読む（読めない手順は名前だけ）。"""
-        snapshot = await anyio.to_thread.run_sync(self._store.snapshot)
-        for name in sorted(snapshot.unreadable):
-            # 倒して続けたこと。名前は、決まりに合うものだけ載せる（CALL-LOG-03）
-            shown = name if is_valid_name(name) else None
-            with log.add_context(**({"procedure": shown} if shown else {})):
-                logger.warning("保存先に読めない手順がある")
-        return snapshot
+        return _warned(await anyio.to_thread.run_sync(self._store.snapshot))
+
+    def read_graph_now(self) -> Snapshot:
+        """read_graph と同じものを、間にほかの呼び出しを入れずに読む。
+
+        再生の前に使う（ADR 0019）。
+        """
+        return _warned(self._store.snapshot())
 
     async def create(self, procedure: Procedure) -> None:
         async with self._writes:
@@ -175,20 +156,40 @@ class ProcedureService:
         with log.add_context(procedure=name):
             logger.info("手順を消した")
 
-    async def run(self, name: str) -> RunResult:
-        """手順を先頭から順に実行する。止まったら procedure_step_failed を投げる。"""
+    async def run(
+        self, name: str, values: Mapping[str, Any] | None = None
+    ) -> RunResult:
+        """手順を先頭から順に実行する。止まったら procedure_step_failed を投げる。
+
+        values は、パラメータに渡す値（形は確かめ済み）。
+        """
         # 再生中なら、手順を読む前に procedure_running で断る（PLAY-STATE-07）
+        self.playback.ensure_idle()
+        # ここから begin までは await を置かない。見てから再生中にするまでの間に
+        # ほかの呼び出しを入れず、断るときは再生中を作らない（ADR 0019）
+        # 呼び出しをたどって届く手順も含め、始めに一度だけ読む（RUN-RULE-01）
+        graph = self.read_graph_now()
+        given = dict(values or {})
+        count = len(self._runnable(name, graph, given).operations)
         with self.playback.begin(name):
-            # 呼び出しをたどって届く手順も含め、始めに一度だけ読む（RUN-RULE-01）
-            graph = await self.read_graph()
-            if name in graph.unreadable:
-                raise ValueError(
-                    "保存した手順が読めない"
-                )  # internal_error（RUN-CAUSE-08）
-            if name not in graph.procedures:
-                raise not_found(name)
             plan = build_plan(
-                name, graph.procedures, self._key_names(), graph.unreadable
+                name, graph.procedures, self._key_names(), graph.unreadable, given
             )
-            count = len(graph.procedures[name].operations)
             return await play(name, count, plan, self._agent, self._clock)
+
+    def _runnable(
+        self, name: str, graph: Snapshot, values: Mapping[str, Any]
+    ) -> Procedure:
+        """再生する手順。ない・読めない・values が合わないなら投げる。"""
+        if name in graph.unreadable:
+            raise ValueError("保存した手順が読めない")  # internal_error（RUN-CAUSE-08）
+        if name not in graph.procedures:
+            raise not_found(name)
+        procedure = graph.procedures[name]
+        detail = mismatch(procedure.parameters, value_types(values))
+        if detail:
+            code = Code.PROCEDURE_VALUES_MISMATCH
+            with log.add_context(procedure=name, code=code):
+                logger.info("値が合わないので再生を断った（%s）", detail)
+            raise QataError(code, mismatch_message(name, detail))
+        return procedure

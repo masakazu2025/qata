@@ -25,6 +25,7 @@ class Code(StrEnum):
     PROCEDURE_CALL_CYCLE = "procedure_call_cycle"
     PROCEDURE_TOO_LARGE = "procedure_too_large"
     PROCEDURE_IN_USE = "procedure_in_use"
+    PROCEDURE_VALUES_MISMATCH = "procedure_values_mismatch"
     # 担当が仮に足したもの（docs/adr/0002-error-codes.md）
     AGENT_TIMEOUT = "agent_timeout"
     AGENT_ERROR = "agent_error"

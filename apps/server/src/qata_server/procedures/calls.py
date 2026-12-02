@@ -1,8 +1,9 @@
-"""保存のときの、呼び出しの確かめ（呼ぶ手順がある・循環しない・大きすぎない）。
+"""保存のときの、呼び出しの確かめ（呼ぶ手順がある・循環しない・大きすぎない・値が合う）。
 
 I/O はしない。
 
-図や表は docs/design/procedure-call.md の CALL-CHECK と CALL-SIZE。
+図や表は docs/design/procedure-call.md の CALL-CHECK と CALL-SIZE、
+docs/design/procedure-values.md の VAL-SAVE。
 手順の全体（名前をキーにした表。呼び出しは名前）を受け、当たれば QataError を投げる。
 """
 
@@ -11,7 +12,10 @@ from __future__ import annotations
 from collections.abc import Mapping
 
 from ..errors import Code, QataError
-from .model import Procedure, call_name
+from .model import ARGUMENTS, Procedure, call_name
+from .parameters import types_of
+from .references import VALUES
+from .values import mismatch, mismatch_message, value_types
 
 MAX_DEPTH = 5
 MAX_EXPANDED_OPERATIONS = 1000
@@ -48,13 +52,15 @@ def check_calls(
 ) -> None:
     """保存する手順 root を、今ある手順 graph の上で確かめる（CALL-CHECK）。
 
-    順に、呼ぶ手順がある・循環しない・大きすぎない。最初に当たったものだけを投げる。
+    順に、呼ぶ手順がある・循環しない・大きすぎない・値が合う。
+    最初に当たったものだけを投げる。
     """
     whole = {**graph, root.name: root}  # 保存する自分の名前も、あるものとして見る
     # 直す手順の名前は、読めなくても置き換えるので、読めない手順から除く
     _check_exists(root, whole, unreadable - {root.name})
     _check_cycle(root, whole)
     _check_size(root, whole)
+    _check_values(root, whole)
 
 
 def _check_exists(root: Procedure, graph: Graph, unreadable: frozenset[str]) -> None:
@@ -95,6 +101,23 @@ def _way_to(
         if way is not None:
             return [current, *way]
     return None
+
+
+def _check_values(root: Procedure, graph: Graph) -> None:
+    """call_procedure の values が、呼ぶ手順のパラメータと合うか（番号の小さい順）。
+
+    root を呼んでいる手順の values は見ない（直しを断らない。VAL-SAVE-03）。
+    """
+    own = types_of(root.parameters)
+    for number, callee in calls_of(root):
+        values = root.operations[number - 1][ARGUMENTS].get(VALUES, {})
+        detail = mismatch(graph[callee].parameters, value_types(values, own))
+        if detail:
+            raise QataError(
+                Code.PROCEDURE_VALUES_MISMATCH,
+                f"operations の {number} 番目の操作："
+                f"{mismatch_message(callee, detail)}",
+            )
 
 
 def _check_size(root: Procedure, graph: Graph) -> None:

@@ -28,7 +28,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ..db.base import Base
 from .model import Procedure, RenameResult, Summary
-from .stored_calls import Snapshot, from_stored, to_stored
+from .stored_calls import Snapshot, build_procedure, to_stored
 
 
 class ProcedureRow(Base):
@@ -39,6 +39,10 @@ class ProcedureRow(Base):
     name: Mapped[str] = mapped_column(unique=True)
     description: Mapped[str | None]
     operations: Mapped[list[dict[str, Any]]] = mapped_column(JSON)
+    # パラメータのない手順は NULL（JSON の null にしない）
+    parameters: Mapped[list[dict[str, str]] | None] = mapped_column(
+        JSON(none_as_null=True)
+    )
 
 
 def _locked[S: SqlProcedureStore, **P, R](
@@ -69,6 +73,7 @@ class SqlProcedureStore:
                         name=procedure.name,
                         description=procedure.description,
                         operations=to_stored(procedure.operations, _ids(session)),
+                        parameters=_stored_parameters(procedure),
                     )
                 )
         except IntegrityError:
@@ -93,14 +98,25 @@ class SqlProcedureStore:
         unreadable: set[str] = set()
         with Session(self._engine) as session:
             names = _names(session)
-            # 操作の並びは文字のまま読み、行ごとに JSON として読む
-            body = type_coerce(ProcedureRow.operations, String)
+            # 操作の並びとパラメータは文字のまま読み、行ごとに JSON として読む
             rows = session.execute(
-                select(ProcedureRow.name, ProcedureRow.description, body)
+                select(
+                    ProcedureRow.name,
+                    ProcedureRow.description,
+                    type_coerce(ProcedureRow.operations, String),
+                    type_coerce(ProcedureRow.parameters, String),
+                )
             )
-            for name, description, text in rows:
+            for name, description, body, column in rows:
+                declared = cast("str | None", column)  # パラメータがなければ NULL
                 try:
-                    found[name] = _build(name, description, json.loads(text), names)
+                    found[name] = build_procedure(
+                        name,
+                        description,
+                        json.loads(body),
+                        None if declared is None else json.loads(declared),
+                        names,
+                    )
                 except ValueError:  # JSON として読めない・形が違う・呼び出しの先がない
                     unreadable.add(name)
         return Snapshot(found, frozenset(unreadable))
@@ -125,6 +141,7 @@ class SqlProcedureStore:
                 .values(
                     description=procedure.description,
                     operations=to_stored(procedure.operations, _ids(session)),
+                    parameters=_stored_parameters(procedure),
                 )
             )
             return cast("CursorResult[Any]", result).rowcount > 0
@@ -168,18 +185,10 @@ def _ids(session: Session) -> dict[str, str]:
 
 def _to_procedure(row: ProcedureRow, names: dict[str, str]) -> Procedure:
     """読んだ行を手順にする。形が違えば ValueError（PROC-CAUSE-05）。"""
-    return _build(row.name, row.description, row.operations, names)
-
-
-def _build(
-    name: str, description: str | None, stored: object, names: dict[str, str]
-) -> Procedure:
-    operations = stored
-    if not isinstance(operations, list):
-        raise ValueError("保存した操作の並びの形が違う")
-    items = cast("list[object]", operations)
-    if not all(isinstance(item, dict) for item in items):
-        raise ValueError("保存した操作の並びの形が違う")
-    return Procedure(
-        name, description, from_stored(cast("list[dict[str, Any]]", items), names)
+    return build_procedure(
+        row.name, row.description, row.operations, row.parameters, names
     )
+
+
+def _stored_parameters(procedure: Procedure) -> list[dict[str, str]] | None:
+    return [one.as_dict() for one in procedure.parameters] or None

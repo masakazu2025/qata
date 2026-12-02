@@ -8,6 +8,8 @@ qata-agent の `GET /screenshot` を呼び、撮れた PNG を返すか、`POST 
 コード：`src/qata_server/agent/`（`client.py` の `AgentClient`、応答の見分けは `response.py`、キーを押した応答の見分けは `key_press.py`、タップした応答の見分けは `tap.py`）
 テスト：`tests/agent/test_client.py`、`tests/agent/test_response.py`、`tests/agent/test_key_press.py`、`tests/agent/test_tap.py`
 
+手順の中で渡した値に置き換えた操作では、下の表で送ったキー・位置を載せるところは「（渡した値）」になる（[procedure-values.md](procedure-values.md) の VAL-HIDE-03・04）。
+
 ## やり取り（シーケンス図）
 
 番号：`AGT-SEQ-01`（撮れる）、`AGT-SEQ-02`（qata-agent がエラーを返す）、`AGT-SEQ-03`（つながらない・切れる・遅い）、`AGT-SEQ-04`（キーを押せる。下の「キーを押す応答の見分け」）、`AGT-SEQ-05`（タップできる。下の「タップする応答の見分け」）

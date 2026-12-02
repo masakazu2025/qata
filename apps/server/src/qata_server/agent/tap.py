@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 
+from .. import log
 from ..errors import Code, QataError
 from .response import (
     MAX_PROBLEM_BYTES,
@@ -41,8 +42,9 @@ def check_tap(reply: Reply, x: int, y: int, place: str) -> None:
         raise out_of_contract(place)
     if tapped != (x, y):
         # 相手の値は載せない（AGT-PRESS-04 と同じ決め方）
-        logger.debug("qata-agent が、送った位置 (%s, %s) と違う位置を返した", x, y)
+        sent = f"({log.shown(x)}, {log.shown(y)})"
+        logger.debug("qata-agent が、送った位置 %s と違う位置を返した", sent)
         raise QataError(
             Code.AGENT_ERROR,
-            f"{place}が、送った位置（({x}, {y})）と違う位置をタップしたと返した",
+            f"{place}が、送った位置（{sent}）と違う位置をタップしたと返した",
         )

@@ -107,7 +107,7 @@ async def test_check_before_start_reaches_called_operations():
 
 
 def graph_of(*procedures: Procedure) -> Callable[[], Any]:
-    async def read() -> Snapshot:
+    def read() -> Snapshot:
         return Snapshot({one.name: one for one in procedures})
 
     return read
@@ -148,7 +148,7 @@ async def test_check_before_start_finds_call_problems(
     """CALL-RUN-05、CALL-RUN-06、CALL-PATH-03、CALL-CAUSE-05：実行しない。"""
     agent = FakeAgent()
     service = make_service(agent)
-    service.read_graph = graph_of(*graph)  # type: ignore[method-assign]
+    service.read_graph_now = graph_of(*graph)  # type: ignore[method-assign]
     got = await stopped(service, graph[0].name)
     first = got.message.splitlines()[0]
     assert first.endswith(last)
@@ -187,7 +187,10 @@ async def test_dangling_call_is_internal_error():
     body = '[{"operation": "call_procedure", "arguments": {"procedure_id": "zzz"}}]'
     with engine.begin() as connection:
         connection.execute(
-            text("insert into procedures values ('id1', 'A', null, :body)"),
+            text(
+                "insert into procedures (id, name, description, operations)"
+                " values ('id1', 'A', null, :body)"
+            ),
             {"body": body},
         )
     agent = FakeAgent()
@@ -335,14 +338,14 @@ async def test_one_thousand_operations_run_and_the_next_one_stops():
     agent = FakeAgent()
     service = make_service(agent)
     query = proc("Q", *[KEY] * 100)
-    service.read_graph = graph_of(  # type: ignore[method-assign]
+    service.read_graph_now = graph_of(  # type: ignore[method-assign]
         proc("A", *[call("Q")] * 10), query
     )
     await service.run("A")
     assert len(agent.calls) == 1000
     agent = FakeAgent()
     service = make_service(agent)
-    service.read_graph = graph_of(  # type: ignore[method-assign]
+    service.read_graph_now = graph_of(  # type: ignore[method-assign]
         proc("A", *[call("Q")] * 10, KEY), query
     )
     got = await stopped(service)

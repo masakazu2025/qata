@@ -15,8 +15,8 @@
 | 番号 | 状態 | 出来事 | 結果 | 次の状態 |
 | --- | --- | --- | --- | --- |
 | PLAY-STATE-01 | 待機中 | 三つのツール（引数が正しい） | 今のとおり、qata-agent を呼ぶ | 待機中 |
-| PLAY-STATE-02 | 待機中 | `run_procedure`（引数が正しい） | その場で再生中にして、手順を読み、再生を始める | 再生中 |
-| PLAY-STATE-03 | 待機中 | `run_procedure`（引数が誤り） | `invalid_arguments`。再生中を作らない | 待機中 |
+| PLAY-STATE-02 | 待機中 | `run_procedure`（引数が正しく、手順があって `values` が合う） | 手順を読み、確かめて、その場で（間にほかの呼び出しを入れずに）再生中にし、再生を始める | 再生中 |
+| PLAY-STATE-03 | 待機中 | `run_procedure`（引数が誤り・ない名前・`values` が合わない・読めない手順） | `invalid_arguments`・`procedure_not_found`・`procedure_values_mismatch`・`internal_error`。再生中を作らない | 待機中 |
 | PLAY-STATE-04 | 待機中 | 手順を保存するツール六つ | 今のとおり | 待機中 |
 | PLAY-STATE-05 | 再生中 | 三つのツール（引数が正しい） | `procedure_running`。qata-agent を呼ばず、待たずにすぐ返す。何もしない | 再生中 |
 | PLAY-STATE-06 | 再生中 | 三つのツール（引数が誤り） | `invalid_arguments`（再生中かどうかより先に確かめる） | 再生中 |
@@ -24,7 +24,7 @@
 | PLAY-STATE-08 | 再生中 | `run_procedure`（引数が誤り） | `invalid_arguments` | 再生中 |
 | PLAY-STATE-09 | 再生中 | 手順を保存するツール六つ | 再生中でないときと同じ結果。断らない。再生は始めに読んだ中身で最後まで流す（RUN-RULE-01） | 再生中 |
 | PLAY-STATE-10 | 再生中 | 最後まで実行できた | 結果を返す | 待機中 |
-| PLAY-STATE-11 | 再生中 | `procedure_step_failed` で止まった・手順がない・始める前の確かめで止まった・保存先から読めない（RUN-CAUSE-01〜05・07・08） | そのエラーを返す | 待機中 |
+| PLAY-STATE-11 | 再生中 | `procedure_step_failed` で止まった・始める前の確かめで止まった・呼ぶ手順が読めない（RUN-CAUSE-01〜05・08） | そのエラーを返す | 待機中 |
 | PLAY-STATE-12 | 再生中 | 予期しないエラーで終わった | `internal_error`（RUN-CAUSE-06 は `procedure_step_failed`） | 待機中 |
 | PLAY-STATE-13 | 再生中 | 呼ぶ側が切れた・取り消した（PLAY-STOP） | 止める。結果は返さない | 待機中 |
 | PLAY-STATE-14 | 待機中 | 取り消しの通知が来た（再生中でない・ほかの呼び出しの番号） | 何もしない | 待機中 |
@@ -42,7 +42,7 @@ sequenceDiagram
     participant G as AgentClient
 
     A->>S: run_procedure（引数を確かめた後）
-    S->>P: begin(名前)（見て、すぐ再生中にする。間にほかの呼び出しは入らない）
+    S->>P: ensure_idle、手順を読んで確かめ、begin(名前)（間にほかの呼び出しは入らない）
     P-->>S: 再生中にした
     par PLAY-SEQ-01 再生中にほかが呼ぶ
         B->>P: take_screenshot（引数を確かめた後）ensure_idle
@@ -80,7 +80,7 @@ sequenceDiagram
 | --- | --- | --- |
 | PLAY-FORM-01 | 再生中に断るとき | `isError` が `true`、`content` は文字一つ。一行目が `procedure_running`、二行目が「手順 〈再生中の手順の名前〉 を再生している。再生が終わってから呼び直す」 |
 | PLAY-FORM-02 | 再生を始めたあとに、その手順が `rename_procedure` で名前を直された | 二行目の名前は、再生を始めたときの名前 |
-| PLAY-FORM-03 | 再生中の名前が、名前の決まりに合わない（そんな名前の手順はないので、再生は `procedure_not_found` で終わる）間に断るとき | 名前は載せず、「手順 （名前の決まりに合わない名前） を再生している。…」（説明の形を崩さないため。[procedures.md](procedures.md) の PROC-RANGE-07 と同じ考え方） |
+| PLAY-FORM-03 | 再生中の名前が、名前の決まりに合わない（保存先が手で直されたときだけ起きる）間に断るとき | 名前は載せず、「手順 （名前の決まりに合わない名前） を再生している。…」（説明の形を崩さないため。[procedures.md](procedures.md) の PROC-RANGE-07 と同じ考え方） |
 
 ## 取り消し（条件の組み合わせの表）
 
@@ -95,7 +95,7 @@ sequenceDiagram
 | PLAY-STOP-05 | `run_procedure` を送った接続が、返りを待たずに切れた | PLAY-STOP-01〜04 のとおり止める |
 | PLAY-STOP-06 | 取り消しの通知の `requestId` が、再生中の `run_procedure` の番号と同じ | PLAY-STOP-01〜04 のとおり止める |
 | PLAY-STOP-07 | 取り消しの通知の `requestId` が、再生中のどの `run_procedure` の番号にも当たらない | 何もしない（再生を続ける） |
-| PLAY-STOP-09 | 再生を始める前（手順を読む間）に取り消された | 一つ目の操作に進まず、qata-agent を呼ばずに止める。ログは「0 番目の操作の後」 |
+| PLAY-STOP-09 | 一つ目の操作を始める前に取り消されていた | 一つ目の操作に進まず、qata-agent を呼ばずに止める。ログは「0 番目の操作の後」 |
 | PLAY-STOP-10 | 取り消した `run_procedure` の POST に、まだ何も返していない（取り消しの通知のとき。接続が開いている） | JSON-RPC のエラー `-32800`（`Request cancelled`）を HTTP 200 で返す（SDK が取り消した呼び出しに返すものと同じ） |
 | PLAY-STOP-11 | 本文を読み終える前に、接続が切れた POST | 何もせずに終わる。再生は始まらない |
 | PLAY-STOP-12 | 取り消されたあとに、守られた qata-agent の呼び出しが失敗した | 取り消しとして止める（LOG-EVENT-21 を出す。`procedure_step_failed` にはしない。結果は届かないため） |
@@ -117,8 +117,7 @@ PLAY-CAUSE-03 は、要件にも契約にもなく、作り方を選んだこと
 ## 要件の段への提案
 
 * 取り消しの通知（PLAY-STOP-06・PLAY-CAUSE-03）：qata-server は、セッションを持たない形で MCP を置くので、通知は別の POST で届き、どの接続の再生を指すかが番号だけでしか分からない。ほかのクライアントが、たまたま同じ番号の取り消しを送ると止まる。同じ端末の少数のクライアントで使う前提なので、仮にこのままにした。セッションを持つ形に変えるか、クライアントごとの印を付けるかは、何台かの端末とクライアントを足すとき（ステップ 36・37）に決め直す
-* PLAY-FORM-03：再生中の名前が、名前の決まりに合わない（ない名前の再生を始めたあと、読むまでの間）ときの載せ方を、仮に決めた。要件は、ない名前でも `procedure_not_found` の前に再生中を見ると決めており、その短い間（手順を読むだけ）にも再生中になる
-* 再生中は、引数の確かめが正しい `run_procedure` が、ない名前でも、手順を読み終わる（`procedure_not_found`）までの短い間、再生中になる。その間に来た呼び出しは `procedure_running` で断られる（要件の「見た後その場で再生中にする」のとおり）
+* PLAY-FORM-03：再生中の名前が、名前の決まりに合わないときは、名前を載せないと仮に決めた
 
 ## 未決
 

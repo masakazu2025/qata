@@ -1,6 +1,6 @@
 # 手順の中から、ほかの手順を呼ぶ（call_procedure）
 
-手順の中の操作 `call_procedure`（引数は `name`）。保存した別の手順を名前で呼び、その手順の操作を先頭から順に実行してから、次の操作に進む。同じ名前のツールはなく、手順の中だけの操作。保存のときに、呼ぶ手順があること・循環しないこと・大きすぎないことを確かめ、ほかの手順から呼ばれている手順は消さない。再生では、呼び出しをたどって届く手順を始めに一度だけ読み、すべてを確かめてから流し、止まったら呼び出しの道筋を返す。
+手順の中の操作 `call_procedure`（引数は `name` と、省ける `values`。値は [procedure-values.md](procedure-values.md)）。保存した別の手順を名前で呼び、その手順の操作を先頭から順に実行してから、次の操作に進む。同じ名前のツールはなく、手順の中だけの操作。保存のときに、呼ぶ手順があること・循環しないこと・大きすぎないことを確かめ、ほかの手順から呼ばれている手順は消さない。再生では、呼び出しをたどって届く手順を始めに一度だけ読み、すべてを確かめてから流し、止まったら呼び出しの道筋を返す。
 
 関わる要件：0008（requirements/0008-call-procedure/qata-server.md）。0006・0007 の振る舞い（[procedures.md](procedures.md)・[procedure-run.md](procedure-run.md)・[playback.md](playback.md)・[wait.md](wait.md)）の上に足す
 関わる契約：contracts/qata-server/mcp.md（手順のツール・エラーの code）、contracts/schemas/procedure.schema.json（`call_procedure` の形）
@@ -23,11 +23,11 @@
 
 | 番号 | 条件 | 結果（二行目） |
 | --- | --- | --- |
-| CALL-ARGS-01 | `name` のほかの引数がある | 「call_procedure が取らない引数：…」 |
+| CALL-ARGS-01 | `name`・`values` のほかの引数がある | 「call_procedure が取らない引数：…」 |
 | CALL-ARGS-02 | `name` がない（`arguments` が `{}`） | 「call_procedure には引数 name が要る」 |
 | CALL-ARGS-03 | `name` が文字でない | 「name は、文字で渡す」 |
 | CALL-ARGS-04 | `name` が名前の決まりに合わない（空・65 文字・`/` を含む・前後に空白など。PROC-RANGE-01・02） | 「name は、1〜64 文字で、…」 |
-| CALL-ARGS-05 | すべて正しい | 受け付ける（呼ぶ手順があるかは、CALL-CHECK で見る） |
+| CALL-ARGS-05 | すべて正しい | `values` の形（VAL-ARGS・VAL-REF-05）を確かめて、受け付ける（呼ぶ手順があるか・値が合うかは、保存の確かめで見る） |
 
 ## 保存のときの確かめ（条件の組み合わせの表）
 
@@ -42,7 +42,7 @@ CALL-CHECK-06：`create_procedure` で同じ名前がもうあるときは、呼
 | CALL-CHECK-03 | 入れ子の深さが 5 段を超える手順ができる | `procedure_too_large`「手順 〈名前〉 を展開すると、入れ子の深さが 〈段数〉 段になる（5 段まで）」。操作の番号は言わない |
 | CALL-CHECK-04 | 実行する操作が 1000 個を超える手順ができる | `procedure_too_large`「手順 〈名前〉 を展開すると、実行する操作が 〈個数〉 個になる（1000 個まで）」 |
 | CALL-CHECK-05 | `update_procedure` で、直す手順を呼んでいる手順（呼び出しをたどって届くものすべて）が、直した後の中身で CALL-CHECK-03・04 に当たる | 同じ `procedure_too_large`。名前は、超えた手順のうち、名前のコードポイントの順で先のもの。深さを先に見る。直す手順は保存しない |
-| CALL-CHECK-07 | どれにも当たらない | 保存する。呼ぶ手順は、保存の中で手順の id で結ぶ |
+| CALL-CHECK-07 | どれにも当たらない | `values` が合うかを見て（VAL-SAVE-01・02）、合えば保存する。呼ぶ手順は、保存の中で手順の id で結ぶ |
 
 | 番号 | 振る舞い |
 | --- | --- |

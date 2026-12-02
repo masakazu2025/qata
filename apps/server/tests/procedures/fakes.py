@@ -9,6 +9,7 @@ import anyio.lowlevel
 
 from qata_server.app import Backend
 from qata_server.db import open_database
+from qata_server.operations.execute import OperationAgent
 from qata_server.operations.key_names import key_names
 from qata_server.operations.wait import Clock
 from qata_server.procedures.model import Procedure
@@ -94,7 +95,7 @@ def make_store() -> SqlProcedureStore:
 
 
 def make_service(
-    agent: FakeAgent | None = None,
+    agent: OperationAgent | None = None,
     store: Any = None,
     names: Any = key_names,
     clock: Clock | None = None,

@@ -85,12 +85,16 @@ async def _run_step(
     ):
         logger.info("操作を実行する")
         try:
-            image = await _do(item.step, agent, clock)
+            with log.hide_values(hide=item.is_substituted):
+                image = await _do(item.step, agent, clock)
         except Exception as exc:  # どの失敗も、止まった操作の結果にする
             code, message = to_code(exc)
             with log.add_context(code=code):
                 if isinstance(exc, QataError):
                     logger.error("手順の再生が途中で止まった")
+                elif item.is_substituted:
+                    # 例外の文に、渡した値が入りうる（VAL-HIDE-05）
+                    logger.error("操作で予期しないエラー（%s）", type(exc).__name__)
                 else:
                     logger.error("操作で予期しないエラー", exc_info=exc)
             raise step_failed(item.frames, code, message) from exc
@@ -100,7 +104,7 @@ async def _run_step(
 
 async def _do(step: Step, agent: OperationAgent, clock: Clock) -> bytes | None:
     if step.name == WAIT and step.milliseconds is not None:
-        logger.info("待つ（%d ミリ秒）", step.milliseconds)
+        logger.info("待つ（%s ミリ秒）", log.shown(step.milliseconds))
         await wait_at_least(step.milliseconds, clock)  # 取り消されたら、やめる
         return None
     # qata-agent を呼ぶ途中は、取り消されても切らず、終わるのを待つ（PLAY-STOP-02）

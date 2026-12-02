@@ -2,7 +2,23 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/masakazu2025/qata/contracts/schemas/procedure.schema.json",
   "title": "Procedure",
-  "description": "手順。名前を付けた操作の並び。ツールで手順を指すのは名前だけで、名前は rename_procedure で直せる。手順ごとの変わらない id は qata-server が中で持ち、この形には出さない。操作の名前と引数は、同じ名前の MCP のツールと同じ。ただし wait は、同じ名前のツールのない、手順の中だけの操作で、決めた時間（ミリ秒）だけ待つ。call_procedure も同じ名前のツールのない、手順の中だけの操作で、保存したほかの手順を名前で呼ぶ（保存の中では手順の id で結び、呼ばれる手順の名前を直しても切れない）。後のステップで操作の名前を足すときは、oneOf に形を一つ足す。アプリ共通。",
+  "description": "手順。名前を付けた操作の並び。ツールで手順を指すのは名前だけで、名前は rename_procedure で直せる。手順ごとの変わらない id は qata-server が中で持ち、この形には出さない。操作の名前と引数は、参照を書けるところを除いて、同じ名前の MCP のツールと同じ。ただし wait は、同じ名前のツールのない、手順の中だけの操作で、決めた時間（ミリ秒）だけ待つ。call_procedure も同じ名前のツールのない、手順の中だけの操作で、保存したほかの手順を名前で呼ぶ（保存の中では手順の id で結び、呼ばれる手順の名前を直しても切れない）。手順は parameters で受け取る値を決められる。press_key の key・tap_screen の x と y・wait の milliseconds・call_procedure の values の値には、値の代わりに {\"parameter\": <名前>} を書け、再生のときに渡した値に置き換わる。後のステップで操作の名前を足すときは、oneOf に形を一つ足す。アプリ共通。",
+  "$defs": {
+    "parameterName": { "type": "string", "pattern": "^[a-z][a-z0-9_]{0,31}$" },
+    "parameterReference": {
+      "type": "object",
+      "properties": { "parameter": { "$ref": "#/$defs/parameterName" } },
+      "required": ["parameter"],
+      "additionalProperties": false
+    },
+    "values": {
+      "type": "object",
+      "propertyNames": { "$ref": "#/$defs/parameterName" },
+      "additionalProperties": {
+        "oneOf": [{ "type": "string", "maxLength": 500 }, { "type": "integer" }, { "$ref": "#/$defs/parameterReference" }]
+      }
+    }
+  },
   "type": "object",
   "properties": {
     "name": {
@@ -12,6 +28,21 @@
       "pattern": "^[^\\u0000-\\u001f\\u007f/\\s]([^\\u0000-\\u001f\\u007f/]*[^\\u0000-\\u001f\\u007f/\\s])?$"
     },
     "description": { "type": "string", "maxLength": 500 },
+    "parameters": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 20,
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": { "$ref": "#/$defs/parameterName" },
+          "type": { "enum": ["string", "integer"] },
+          "description": { "type": "string", "maxLength": 200 }
+        },
+        "required": ["name", "type"],
+        "additionalProperties": false
+      }
+    },
     "operations": {
       "type": "array",
       "minItems": 1,
@@ -33,7 +64,7 @@
               "operation": { "const": "press_key" },
               "arguments": {
                 "type": "object",
-                "properties": { "key": { "$ref": "key-name.schema.json" } },
+                "properties": { "key": { "oneOf": [{ "$ref": "key-name.schema.json" }, { "$ref": "#/$defs/parameterReference" }] } },
                 "required": ["key"],
                 "additionalProperties": false
               }
@@ -45,7 +76,15 @@
             "type": "object",
             "properties": {
               "operation": { "const": "tap_screen" },
-              "arguments": { "$ref": "screen-position.schema.json" }
+              "arguments": {
+                "type": "object",
+                "properties": {
+                  "x": { "oneOf": [{ "$ref": "screen-position.schema.json#/properties/x" }, { "$ref": "#/$defs/parameterReference" }] },
+                  "y": { "oneOf": [{ "$ref": "screen-position.schema.json#/properties/y" }, { "$ref": "#/$defs/parameterReference" }] }
+                },
+                "required": ["x", "y"],
+                "additionalProperties": false
+              }
             },
             "required": ["operation", "arguments"],
             "additionalProperties": false
@@ -56,7 +95,11 @@
               "operation": { "const": "wait" },
               "arguments": {
                 "type": "object",
-                "properties": { "milliseconds": { "type": "integer", "minimum": 1, "maximum": 60000 } },
+                "properties": {
+                  "milliseconds": {
+                    "oneOf": [{ "type": "integer", "minimum": 1, "maximum": 60000 }, { "$ref": "#/$defs/parameterReference" }]
+                  }
+                },
                 "required": ["milliseconds"],
                 "additionalProperties": false
               }
@@ -70,7 +113,7 @@
               "operation": { "const": "call_procedure" },
               "arguments": {
                 "type": "object",
-                "properties": { "name": { "$ref": "#/properties/name" } },
+                "properties": { "name": { "$ref": "#/properties/name" }, "values": { "$ref": "#/$defs/values" } },
                 "required": ["name"],
                 "additionalProperties": false
               }
