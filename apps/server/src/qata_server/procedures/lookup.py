@@ -7,7 +7,7 @@ docs/design/procedure-values.md の VAL-ARGS。
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any
+from typing import Any, cast
 
 from ..operations.model import names_text
 from .model import NAME, invalid, parse_name
@@ -29,6 +29,19 @@ def parse_run_arguments(
     args = arguments or {}
     name = _name_among(tool, args, (NAME, VALUES))
     return name, parse_values(args.get(VALUES, {}))
+
+
+def parse_run_body(body: object) -> dict[str, Any]:
+    """REST の再生の本文から、渡す値を取り出す（docs/design/rest-api.md の REST-BODY）。
+
+    本文の中身は、説明に載せない。
+    """
+    if not isinstance(body, dict):
+        raise invalid("本文は、JSON のオブジェクトにする")
+    fields = cast("dict[str, Any]", body)
+    if any(key != VALUES for key in fields):
+        raise invalid(f"本文の欄は、{VALUES} だけにする")
+    return parse_values(fields.get(VALUES, {}))
 
 
 def _name_among(tool: str, args: Mapping[str, Any], known: tuple[str, ...]) -> str:

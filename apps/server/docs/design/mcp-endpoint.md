@@ -1,6 +1,6 @@
 # MCP の口
 
-`http://127.0.0.1:<ポート>/mcp` で MCP の Streamable HTTP を待ち受ける。同じ端末からだけ受け、ツールの呼び出しを、ツールの登録の表（[ADR 0013](../adr/0013-tool-registry.md)）から引いたツール（[take-screenshot.md](take-screenshot.md)・[press-key.md](press-key.md)）に渡す。
+`http://127.0.0.1:<ポート>/mcp` で MCP の Streamable HTTP を待ち受ける。同じ端末からだけ受け（`/mcp` の外の `Host`・`Origin` などの確かめは [browser-guard.md](browser-guard.md)）、ツールの呼び出しを、ツールの登録の表（[ADR 0013](../adr/0013-tool-registry.md)）から引いたツール（[take-screenshot.md](take-screenshot.md)・[press-key.md](press-key.md)）に渡す。
 
 関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）、0003（requirements/0003-fixes-from-design/qata-server.md）
 関わる契約：contracts/qata-server/mcp.md（つなぎ方）、contracts/schemas/problem.schema.json、contracts/README.md（アプリ共通の code）
@@ -84,9 +84,9 @@ sequenceDiagram
 | EP-ROUTE-03 | `/mcp` | `GET` | `200 text/event-stream` で流れを開いたままにする（MCP の SDK の振る舞いのまま。0003 で決めた） |
 | EP-ROUTE-04 | `/mcp` | `DELETE` | `405`。本文は JSON-RPC のエラー（`-32600`。セッションがないため） |
 | EP-ROUTE-05 | `/mcp` | `PUT` など、ほかのメソッド | `405`。本文は JSON-RPC のエラー（`-32600`）。MCP の口の中なので Problem にしない（0003 で決めた） |
-| EP-ROUTE-06 | `/docs`・`/redoc`・`/openapi.json` | どれでも | 置かない。ない道として EP-ROUTE-08 と同じ `404` の `not_found`（0003 で決めた。HTTP の口を足すときに決め直す） |
-| EP-ROUTE-07 | `/mcp` のほかの、ある道 | 受け付けないメソッド | `405`、`code` は `method_not_allowed`、`title` は `Method Not Allowed`。`Allow` を付ける。いまは `/mcp` のほかに道がないので起きず、道を足したときに当たる |
-| EP-ROUTE-08 | ない道 | どれでも（`HEAD` は本文なし） | `404`、`code` は `not_found`、`title` は `Not Found` |
+| EP-ROUTE-06 | `/docs`・`/redoc`・`/openapi.json` | どれでも | 置かない。ない道として EP-ROUTE-08 と同じ `404` の `not_found`（0003 で決め、0010 でもそのまま。REST の形は契約を正にする） |
+| EP-ROUTE-07 | `/mcp` のほかの、ある道 | 受け付けないメソッド | `405`、`code` は `method_not_allowed`、`title` は `Method Not Allowed`。`Allow` を付ける（[rest-api.md](rest-api.md)・[web-files.md](web-files.md) のパス） |
+| EP-ROUTE-08 | ない道（画面のファイルにも `/api/` にもない） | どれでも（`HEAD` は本文なし） | `404`、`code` は `not_found`、`title` は `Not Found` |
 | EP-ROUTE-09 | `/mcp/`（末尾に `/`） | どれでも | 転送（`307`）せず、ない道として EP-ROUTE-08 と同じ `404` の `not_found` |
 
 ## 待ち受け（値の範囲の表）
@@ -116,7 +116,7 @@ sequenceDiagram
 
 EP-CAUSE-03〜06 は、要件にも契約にもなく、作り方（MCP の SDK の Streamable HTTP の口を使う）を選んだことで生まれた原因。
 
-404・405 のほかの、フレームワークが出す HTTP のエラー（`/mcp` のほかで起きるもの）は、FastAPI の既定の形のまま。いまは `/mcp` のほかに道がないので起きない。
+404・405 のほかの、フレームワークが出す HTTP のエラー（`/mcp` のほかで起きるもの）は、FastAPI の既定の形のまま。REST のエラーは [rest-api.md](rest-api.md) で自分で Problem にする。
 
 ## 要件の段への提案
 
@@ -124,4 +124,4 @@ EP-CAUSE-03〜06 は、要件にも契約にもなく、作り方（MCP の SDK 
 
 ## 未決
 
-* 404・405 のほかの、フレームワークが出す HTTP のエラーの `code`（`/mcp` のほかの道）。いまは道がないので起きない。HTTP の口に引数が増えるときに決める（0003 の「やらないこと」）
+なし

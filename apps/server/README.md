@@ -27,7 +27,7 @@ qata-agent を同じ端末で起動しておき（`apps/agent/README.md`）、qa
 
 ```
 uv sync
-uv run qata-server                                     # http://127.0.0.1:8100/mcp で待ち受ける
+uv run qata-server                                     # http://127.0.0.1:8100/ で待ち受ける（MCP は /mcp）
 uv run qata-server --port 8123                         # ポートを変える
 uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を変える
 uv run qata-server --db-file C:/qata/procedures.db     # 手順の保存先を変える
@@ -44,6 +44,15 @@ uv run qata-server --db-file C:/qata/procedures.db     # 手順の保存先を�
 * `--port` は半角の数字だけを受け付ける
 
 * 受け付けるキーの名前の一覧は、起動のときに契約の `contracts/schemas/key-name.schema.json` から読む。リポジトリを checkout した中（`apps/server/`）から起動する。読めなければ起動しない（[ADR 0012](docs/adr/0012-key-names-from-contract.md)）。一覧を直したら起動し直す
+
+### ブラウザで使う（qata-web）
+
+一度だけ（と、qata-web を更新したとき）、`apps/web` で `npm ci` と `npm run build` を実行して、画面のファイル（`apps/web/dist`）を作る。qata-server を起動して、ブラウザで `http://127.0.0.1:8100/`（ポートを変えたときは、そのポート）を開く。
+
+* qata-server は、チェックアウトした `apps/web/dist` にあるファイルを、`/` から配る。なくても起動して MCP は使え、`/` は `404` になり、起動のログに `npm run build` することが出る（[web-files.md](docs/design/web-files.md)）
+* qata-web は、同じオリジンの REST のインターフェース（`/api/procedures`・`/api/procedures/{name}`・`/api/procedures/{name}/runs`。形は `contracts/qata-server/openapi.yaml`）を呼ぶ。中身は `list_procedures`・`get_procedure`・`run_procedure` と同じで、再生中も MCP と一つ（[rest-api.md](docs/design/rest-api.md)）
+* `/mcp` の外は、`Host` が `127.0.0.1`・`localhost`・`[::1]` と待ち受けのポートでなければ `421`。`/api/` は、qata-server が配った画面でないページからの呼び出し（`Origin`・`Sec-Fetch-Site`）を `403` で断る。CORS の許可は返さない（[browser-guard.md](docs/design/browser-guard.md)）。ポート 80 で起動すると、画面は使えない
+* 再生の `POST` を呼んだ接続が切れると、次の操作に進まずに止まる
 
 ### Claude Code に登録する
 
@@ -114,6 +123,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 * ツールの結果で返すエラー：[take-screenshot.md の「失敗の原因」](docs/design/take-screenshot.md#失敗の原因)、[press-key.md の「失敗の原因」](docs/design/press-key.md#失敗の原因)、[tap-screen.md の「失敗の原因」](docs/design/tap-screen.md#失敗の原因)、[agent-client.md の「応答の見分け」](docs/design/agent-client.md#応答の見分け)・[「キーを押す応答の見分け」](docs/design/agent-client.md#キーを押す応答の見分け)・[「タップする応答の見分け」](docs/design/agent-client.md#タップする応答の見分け)と[「つなぐ・読むときの失敗」](docs/design/agent-client.md#つなぐ読むときの失敗)
 * 手順のツールで返すエラー：[procedures.md の「失敗の原因」](docs/design/procedures.md#失敗の原因)、[procedure-run.md の「失敗の原因」](docs/design/procedure-run.md#失敗の原因)、[playback.md の「失敗の原因」](docs/design/playback.md#失敗の原因)、[wait.md の「失敗の原因」](docs/design/wait.md#失敗の原因)、[procedure-call.md の「失敗の原因」](docs/design/procedure-call.md#失敗の原因)、[procedure-values.md の「失敗の原因」](docs/design/procedure-values.md#失敗の原因)
 * HTTP の口で返すエラー（ほかの端末から呼んだとき、`/mcp` のほかの道を呼んだときなど）：[mcp-endpoint.md の「HTTP の口の失敗」](docs/design/mcp-endpoint.md#http-の口の失敗)
+* REST のインターフェースと画面のファイルで返すエラー：[rest-api.md の「失敗の原因」](docs/design/rest-api.md#失敗の原因)、[browser-guard.md の「失敗の原因」](docs/design/browser-guard.md#失敗の原因)、[web-files.md の「失敗の原因」](docs/design/web-files.md#失敗の原因)
 * 起動のときに止まる原因：[procedure-store.md の「起動の失敗」](docs/design/procedure-store.md#起動の失敗)と、[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)と、[press-key.md の KEY-CAUSE-05](docs/design/press-key.md#失敗の原因)
 
 `code` を決めた理由は [ADR 0002](docs/adr/0002-error-codes.md)。
@@ -127,6 +137,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 受け渡しの形は、リポジトリのルートの [contracts/](../../contracts/) を正とする。写さずに直接読む。
 
 * [contracts/qata-server/mcp.md](../../contracts/qata-server/mcp.md)：MCP の口と道具
+* [contracts/qata-server/openapi.yaml](../../contracts/qata-server/openapi.yaml)：qata-web 向けの REST のインターフェース
 * [contracts/schemas/procedure.schema.json](../../contracts/schemas/procedure.schema.json)：手順の形
 * [contracts/qata-agent/openapi.yaml](../../contracts/qata-agent/openapi.yaml)：qata-agent を呼ぶ口
 

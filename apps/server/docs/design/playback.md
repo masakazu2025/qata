@@ -1,12 +1,12 @@
 # 再生中の断りと取り消し（procedure_running）
 
-手順を再生している間（`run_procedure` が再生を始めてから終わるまで）を「再生中」として持ち、再生中は、テストする端末を操作するツールと、ほかの再生を、qata-agent を呼ばずにすぐ断る。呼ぶ側が切れたり取り消したりしたら、再生を止めて再生中を解く。再生そのものは [procedure-run.md](procedure-run.md)、手順の中の `wait` は [wait.md](wait.md)。
+手順を再生している間（`run_procedure` か REST の再生が、再生を始めてから終わるまで）を「再生中」として持ち、再生中は、テストする端末を操作するツールと、ほかの再生を、qata-agent を呼ばずにすぐ断る。呼ぶ側が切れたり取り消したりしたら、再生を止めて再生中を解く。再生そのものは [procedure-run.md](procedure-run.md)、手順の中の `wait` は [wait.md](wait.md)。
 
-関わる要件：0007（requirements/0007-wait-and-busy/qata-server.md）
-関わる契約：contracts/qata-server/mcp.md（`procedure_running`、`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` の再生中の断り）
+関わる要件：0007（requirements/0007-wait-and-busy/qata-server.md）、0010（requirements/0010-web-view-run/qata-server.md。REST の再生）
+関わる契約：contracts/qata-server/openapi.yaml（再生中を分け合う・切断）、contracts/qata-server/mcp.md（`procedure_running`、`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` の再生中の断り）
 
-コード：`src/qata_server/procedures/playback.py`（再生中かどうか）、`src/qata_server/app.py`（`Backend`。三つのツールの断り）、`src/qata_server/procedures/service.py`（`run`。始めと終わり）、`src/qata_server/procedures/run.py`（操作を順に実行する・取り消し）、`src/qata_server/mcp/cancel.py`（呼ぶ側が切れた・取り消した、を知る）
-テスト：`tests/procedures/test_playback.py`、`tests/mcp/test_busy.py`、`tests/test_cancel.py`
+コード：`src/qata_server/procedures/playback.py`（再生中かどうか）、`src/qata_server/app.py`（`Backend`。三つのツールの断り）、`src/qata_server/procedures/service.py`（`run`。始めと終わり）、`src/qata_server/procedures/run.py`（操作を順に実行する・取り消し）、`src/qata_server/mcp/cancel.py`（MCP で呼ぶ側が切れた・取り消した、を知る）、`src/qata_server/rest/disconnect.py`（REST で呼んだ側の接続が切れた、を知る）
+テスト：`tests/procedures/test_playback.py`、`tests/mcp/test_busy.py`、`tests/test_cancel.py`、`tests/rest/test_shared.py`
 
 ## 状態と出来事（状態遷移表）
 
@@ -28,6 +28,17 @@
 | PLAY-STATE-12 | 再生中 | 予期しないエラーで終わった | `internal_error`（RUN-CAUSE-06 は `procedure_step_failed`） | 待機中 |
 | PLAY-STATE-13 | 再生中 | 呼ぶ側が切れた・取り消した（PLAY-STOP） | 止める。結果は返さない | 待機中 |
 | PLAY-STATE-14 | 待機中 | 取り消しの通知が来た（再生中でない・ほかの呼び出しの番号） | 何もしない | 待機中 |
+
+## REST と MCP で再生中を分け合う（状態遷移表）
+
+再生中は、どちらのインターフェースから始めても同じ一つ。上の表の「三つのツール」と `run_procedure` の行は、REST で始めた再生中でも同じ。
+
+| 番号 | 状態 | 出来事 | 結果 | 次の状態 |
+| --- | --- | --- | --- | --- |
+| PLAY-STATE-15 | REST で再生中 | MCP の `take_screenshot`・`press_key`・`tap_screen`・`run_procedure` | `procedure_running`。二行目は、REST で再生している手順の名前 | 再生中 |
+| PLAY-STATE-16 | REST で再生中 | REST の再生 | `409` `procedure_running` | 再生中 |
+| PLAY-STATE-17 | MCP で再生中 | REST の再生 | `409` `procedure_running`。`detail` は MCP で再生している手順の名前 | 再生中 |
+| PLAY-STATE-18 | REST で再生中 | 最後まで実行できた・途中で止まった・予期しないエラー | REST の結果を返す | 待機中 |
 
 ## やり取り（シーケンス図）
 
@@ -100,6 +111,11 @@ sequenceDiagram
 | PLAY-STOP-11 | 本文を読み終える前に、接続が切れた POST | 何もせずに終わる。再生は始まらない |
 | PLAY-STOP-12 | 取り消されたあとに、守られた qata-agent の呼び出しが失敗した | 取り消しとして止める（LOG-EVENT-21 を出す。`procedure_step_failed` にはしない。結果は届かないため） |
 | PLAY-STOP-08 | `run_procedure` でないツールの呼び出しの接続が切れた・取り消された（`procedure_running` で断られたものも含む） | 再生は止めない（そのツールの扱いは今のまま） |
+| PLAY-STOP-13 | REST の再生を呼んだ接続が、返りを待たずに切れた | PLAY-STOP-01〜04 のとおり止めて、再生中を解く（`wait` の途中ならやめ、qata-agent を呼んでいる途中なら、その呼び出しが終わってから） |
+| PLAY-STOP-14 | REST の再生でない呼び出し（読む REST、`409` で断られた REST の再生）の接続が切れた | 再生は止めない |
+| PLAY-STOP-15 | REST の再生の本文を読み終える前に、接続が切れた | 何も実行しない。再生中を作らない |
+
+REST の切断は、再生している間だけ接続の知らせ（`http.disconnect`）を待って見る（[ADR 0020](../adr/0020-rest-interface.md)）。
 
 ## 失敗の原因
 

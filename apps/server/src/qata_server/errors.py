@@ -34,6 +34,10 @@ class Code(StrEnum):
     NOT_FOUND = "not_found"
     METHOD_NOT_ALLOWED = "method_not_allowed"
     CLIENT_NOT_ALLOWED = "client_not_allowed"
+    # REST と画面のファイルで返すもの（contracts/qata-server/openapi.yaml）
+    HOST_NOT_ALLOWED = "host_not_allowed"
+    ORIGIN_NOT_ALLOWED = "origin_not_allowed"
+    UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
 
 
 class QataError(Exception):
@@ -68,3 +72,21 @@ CLIENT_NOT_ALLOWED = (
     Code.CLIENT_NOT_ALLOWED,
     "Client not allowed",
 )
+# REST のエンドポイントと browser_guard.py が Problem で返すもの。
+# ここにない code は internal_error にする（rest/answers.py）
+HTTP_PROBLEMS: dict[Code, tuple[HTTPStatus, str]] = {
+    Code.INVALID_ARGUMENTS: (HTTPStatus.BAD_REQUEST, "Invalid arguments"),
+    Code.ORIGIN_NOT_ALLOWED: (HTTPStatus.FORBIDDEN, "Origin not allowed"),
+    Code.PROCEDURE_NOT_FOUND: (HTTPStatus.NOT_FOUND, "Procedure not found"),
+    Code.PROCEDURE_RUNNING: (HTTPStatus.CONFLICT, "Procedure running"),
+    Code.UNSUPPORTED_MEDIA_TYPE: (
+        HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
+        "Unsupported media type",
+    ),
+    Code.HOST_NOT_ALLOWED: (HTTPStatus.MISDIRECTED_REQUEST, "Host not allowed"),
+    Code.PROCEDURE_VALUES_MISMATCH: (
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        "Procedure values mismatch",
+    ),
+    Code.INTERNAL_ERROR: (HTTPStatus.INTERNAL_SERVER_ERROR, "Internal Server Error"),
+}
