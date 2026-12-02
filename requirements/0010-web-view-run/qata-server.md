@@ -34,10 +34,10 @@
   * 画面のファイルがなくても起動し、MCP は使える。そのときの `/` は `404` の `not_found`。起動のときのログ（`warning`）に、画面のファイルがないことと、`apps/web` で `npm run build` することを出す（場所の絶対パスは出さない）
   * 起動の引数は足さない。`/docs`・`/redoc`・`/openapi.json` は今のとおり置かない
 * ブラウザからの呼び出しを守る（仮）
-  * 確かめる順：接続元がループバック（今のまま、`403` `client_not_allowed`）→ `Host`（`/mcp` の外。`127.0.0.1:<ポート>`・`localhost:<ポート>`・`[::1]:<ポート>` のどれか。ポートは待ち受けるもの。ほかは `421` `host_not_allowed`）→（`/api/` の下）`Origin`（あるなら qata-server のオリジン `http://127.0.0.1:<ポート>`・`http://localhost:<ポート>`・`http://[::1]:<ポート>` のどれか。ほかは `null` も含めて `403` `origin_not_allowed`）と `Sec-Fetch-Site`（あるなら `same-origin` か `none`。ほかは `403` `origin_not_allowed`）→ パスとメソッド → `Content-Type`（`POST`）→ 本文。最初に当たったものだけを返す
+  * 確かめる順：接続元がループバック（今のまま、`403` `client_not_allowed`）→ `Host`（`/mcp` の外。`127.0.0.1:<ポート>`・`localhost:<ポート>`・`[::1]:<ポート>` のどれか。ポートは待ち受けるもの。ほかは `421` `host_not_allowed`）→（`/api/` の下。パスはパーセントデコードした後のもので、ルーティングと同じに見る）`Origin`（あるなら qata-server のオリジン `http://127.0.0.1:<ポート>`・`http://localhost:<ポート>`・`http://[::1]:<ポート>` のどれか。ほかは `null` も含めて `403` `origin_not_allowed`）と `Sec-Fetch-Site`（あるなら `same-origin` か `none`。ほかは `403` `origin_not_allowed`）→ パスとメソッド → `Content-Type`（`POST`。メディアタイプが `application/json` か。大文字と小文字は区別せず、`charset` などのパラメータは見ない）→ 本文。最初に当たったものだけを返す
   * `Origin` も `Sec-Fetch-Site` もない呼び出しは、ほかの確かめを通れば受ける
   * どの応答にも、CORS の許可（`Access-Control-Allow-` で始まるヘッダー）を付けない
-  * 画面のファイルの応答に、`Content-Security-Policy` の `frame-ancestors 'none'` と `X-Frame-Options: DENY` を付ける
+  * 画面のファイルの応答のうち、HTML を返すものはみな（`/` と `/index.html` を含む）、`Content-Security-Policy` の `frame-ancestors 'none'` と `X-Frame-Options: DENY` を付ける
   * `/mcp` の振る舞い（MCP の SDK の `Host`・`Origin`・`Content-Type` の確かめ、`OPTIONS` の `405`）は変えない
   * ログには、断ったこと（`code` とパス。`Origin`・`Host` の値はそのまま出さない）を出す
 * ログ（仮）
@@ -50,7 +50,7 @@
 * `rest/` のファイルの分け方と、`procedures/service.py` を MCP と REST から呼ぶ形（アプリの構造の目指す形の「移すとき」の 9）。ADR に残す
 * 接続が切れたことを知るしかた（今の MCP の取り消しのしくみを広げるか、REST の側で別に見るか）。切れたら止めること・再生中を解くことを守る範囲で
 * `Host`・`Origin`・`Sec-Fetch-Site`・`Content-Type` を確かめる場所（ASGI のミドルウェアか、FastAPI の依存か）と、今の `LoopbackOnly` との並べ方。決まった順を守る範囲で
-* 画面のファイルを配るしかた（Starlette の `StaticFiles` など）、`Content-Type`・キャッシュのヘッダー、`HEAD` の扱い、`/` のほかの画面のファイルの応答にも埋め込ませないヘッダーを付けるか
+* 画面のファイルを配るしかた（Starlette の `StaticFiles` など）、`Content-Type`・キャッシュのヘッダー、`HEAD` の扱い、HTML でない画面のファイルの応答にも埋め込ませないヘッダーを付けるか
 * 画面のファイルの場所の見つけ方（契約を見つけるのと同じしかたなど）。テストでは場所を差し替えられるようにしてよい（起動の引数には出さない）
 * Problem の `title` と `detail` の文面（`detail` に入れる中身は「決まったこと」のとおり）
 * ログの出来事の番号とレベル（画面のファイルがないことは `warning`）

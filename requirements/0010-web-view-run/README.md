@@ -23,6 +23,7 @@
 | --- | --- |
 | REST のインターフェース | qata-server が、qata-web のために出す HTTP のインターフェース。パスは `/api/` で始まる。形は `contracts/qata-server/openapi.yaml`（このステップで新しく足す） |
 | 画面のファイル | qata-web をビルドしてできるファイル（HTML・JavaScript・CSS など）。`apps/web` で `npm run build` すると `apps/web/dist` にできる |
+| 画面（qata-web の） | この要件で「画面」とだけ書くときは、qata-web のページのこと。テストする端末の画面は「テストする端末の画面」と書く |
 | 画面の入口 | 利用する人がブラウザで開く URL。`http://127.0.0.1:<qata-server のポート>/` |
 | オリジン | Web の言葉で、URL の方式・ホスト・ポートの組（`http://127.0.0.1:8100` など）。ブラウザは、ページのオリジンを、リクエストのヘッダー `Origin` で送る |
 | qata-server のオリジン | qata-server が待ち受けるポートでの、`http://127.0.0.1:<ポート>`・`http://localhost:<ポート>`・`http://[::1]:<ポート>` の三つ |
@@ -55,6 +56,8 @@
 * 一つずつの操作（`take_screenshot`・`press_key`・`tap_screen`）を画面から呼ぶこと
 * 名前が `.` か `..` の手順を、画面と REST で扱うこと。ブラウザと HTTP のクライアントが、URL のパスの `.`・`..` を、`%2E` と書いても読み替えてしまうため。一覧には出るが、中身は開けない。[要件の候補](../candidates.md) に入れた
 * qata-server の起動の引数を足すこと（画面のファイルの場所を変える引数など）
+* qata-server をポート 80 で起動して画面を使うこと。ブラウザが `Host` と `Origin` にポートを付けないので、画面からの呼び出しは `421`・`403` で断られる（ポートを省いた形は受けない）
+* ブラウザが応答を待つ時間の上限（ブラウザによる。Firefox の既定は応答のヘッダーまで 300 秒）を超える長い再生を、画面から最後まで流すこと。上限を過ぎるとブラウザが接続を切り、再生はそこで止まる。長い再生は MCP から呼ぶ
 * qata-web を qata-server と別のオリジンで配ること・ほかの端末のブラウザから開くこと・認証。ステップ 35
 * MCP のツールの名前・引数・結果の形・意味を変えること（変えない）
 * 画面の英語の表示・言葉を切り替えること。画面は日本語で書く
@@ -91,7 +94,7 @@
 
 ### 手順の再生
 
-* `POST /api/procedures/{name}/runs`：本文は JSON の `{"values": {...}}`（`values` は省いてよい。形と意味は `run_procedure` の `values` と同じ）。名前で指した手順を、`run_procedure` と同じ振る舞いで再生し、終わってから応答を返す（再生している間、応答は返らない）
+* `POST /api/procedures/{name}/runs`：本文は JSON の `{"values": {...}}`（`values` は省いてよい。形と意味は `run_procedure` の `values` と同じ）。名前で指した手順を、`run_procedure` と同じ振る舞いで再生し、終わってから応答を返す（再生している間、応答は返らない。ブラウザが応答を待つ時間の上限を超える長い再生は、ブラウザが接続を切るので、下の「再生中を分け合う」のとおり止まる）
 * 確かめる順は `run_procedure` と同じにし、その前に本文の受け取り方を見る：`Content-Type` が `application/json` か（`415`、`unsupported_media_type`）→ 本文の形（JSON として読めない、object でない、`values` のほかの欄がある、`values` の形が違う：`400`、`invalid_arguments`）→ 再生中か（`409`、`procedure_running`）→ 手順があるか（`404`、`procedure_not_found`）→ `values` が手順のパラメータと合うか（`422`、`procedure_values_mismatch`）→ 始める前の確かめ → 再生
   * `procedure_running` の説明（`detail`）は、MCP の二行目と同じく、再生中の手順の名前を書く
   * `procedure_values_mismatch` の説明は、MCP と同じく、合わないパラメータの名前と、足りない・余る・種類が違うのどれか。渡した値は書かない
@@ -126,20 +129,21 @@ qata-server は今のとおり、ループバックのアドレスで待ち受�
 | 確かめること | 当たったとき | 守るもの |
 | --- | --- | --- |
 | ヘッダー `Host` が、`127.0.0.1:<ポート>`・`localhost:<ポート>`・`[::1]:<ポート>`（ポートは qata-server が待ち受けるもの）のどれか | ほかなら `421`、`code` は `host_not_allowed` | DNS リバインディング |
-| （`/api/` の下だけ）ヘッダー `Origin` があるなら、qata-server のオリジンのどれかと同じ | ほかなら（`null` も、同じホストの別のポートも）`403`、`code` は `origin_not_allowed` | クロスサイトの呼び出し |
+| （`/api/` の下だけ。パスはパーセントデコードした後のもので見る）ヘッダー `Origin` があるなら、qata-server のオリジンのどれかと同じ | ほかなら（`null` も、同じホストの別のポートも）`403`、`code` は `origin_not_allowed` | クロスサイトの呼び出し |
 | （`/api/` の下だけ）ヘッダー `Sec-Fetch-Site` があるなら、`same-origin` か `none` | ほか（`cross-site`・`same-site`）なら `403`、`code` は `origin_not_allowed` | `Origin` を送らないブラウザの呼び出し |
-| （`POST` だけ）`Content-Type` が `application/json` | ほかなら `415`、`code` は `unsupported_media_type` | フォームの送信など、ブラウザが事前の確かめ（プリフライト）なしで送れる呼び出し |
+| （`POST` だけ）`Content-Type` のメディアタイプが `application/json`（大文字と小文字は区別しない。`; charset=utf-8` などのパラメータは見ない） | ほかなら `415`、`code` は `unsupported_media_type` | フォームの送信など、ブラウザが事前の確かめ（プリフライト）なしで送れる呼び出し |
 
 * 確かめる順は、接続元（`client_not_allowed`）→ `Host` → （`/api/` の下）`Origin` と `Sec-Fetch-Site` → パスとメソッド（`404`・`405`）→ `Content-Type` → 本文、の順。最初に当たったものだけを返す
 * CORS の許可は、どの応答にも付けない（`Access-Control-Allow-Origin` などのヘッダーを返さない）。`OPTIONS`（プリフライト）は、`/api/` のパスでは `405`（`method_not_allowed`）で返す（ほかの確かめに先に当たれば、その応答）
 * `Origin` も `Sec-Fetch-Site` もない呼び出し（curl など、ブラウザでないクライアント）は、ほかの確かめを通れば受ける（接続元がループバックであることで守る。今の `/mcp` と同じ）
-* 画面のファイルの応答には、ほかのサイトのページに埋め込ませないヘッダー（`Content-Security-Policy: frame-ancestors 'none'` と `X-Frame-Options: DENY`）を付ける。ほかのサイトが画面を見えないように埋め込み、利用する人に再生を押させること（クリックジャッキング）を防ぐ
+* 画面のファイルの応答のうち、HTML を返すものはみな（`/` と `/index.html` を含む）、ほかのサイトのページに埋め込ませないヘッダー（`Content-Security-Policy: frame-ancestors 'none'` と `X-Frame-Options: DENY`）を付ける。ほかのサイトが画面を見えないように埋め込み、利用する人に再生を押させること（クリックジャッキング）を防ぐ
 * 画面は、qata-server から配るファイルだけで動き、ほかのオリジンからスクリプト・スタイル・フォント・画像を読み込まない
 
 ### `/mcp`（変えない）
 
 今の `/mcp` は、MCP の SDK が、次でクロスサイトの呼び出しと DNS リバインディングを断っていることを確かめた。振る舞いは変えず、契約（`mcp.md` の「つなぎ方」）に、今の振る舞いとして書き足すだけにする。
 
+* 確かめる順は、`POST` の `Content-Type` → `Host` → `Origin`（MCP の SDK の順）
 * `Host` が `127.0.0.1`・`localhost`・`[::1]`（ポートは問わない）でなければ `421`（本文は `Invalid Host header`）
 * `Origin` があり、`http://127.0.0.1`・`http://localhost`・`http://[::1]`（ポートは問わない）のどれでもなければ `403`（本文は `Invalid Origin header`）
 * `POST` の `Content-Type` が `application/json` でなければ `400`（本文は `Invalid Content-Type header`）。ツールは呼ばない
@@ -265,7 +269,11 @@ RunResult:
   oneOf:
     - $ref: "#/components/schemas/RunCompleted"
     - $ref: "#/components/schemas/RunStopped"
-  discriminator: { propertyName: outcome }
+  discriminator:
+    propertyName: outcome
+    mapping:
+      completed: "#/components/schemas/RunCompleted"
+      stopped: "#/components/schemas/RunStopped"
 RunCompleted:
   type: object
   required: [outcome, procedure_name, operation_count, images]
@@ -354,7 +362,7 @@ qata-agent を止めた状態で、qata-server を起動し、curl・MCP のク�
 REST のインターフェース（curl。`/api/` を呼ぶときは `Origin` を付けない）：
 
 1. `GET /api/procedures` が `200` で、MCP の `list_procedures` の結果と同じ中身（名前の順・説明・操作の個数）の JSON を返す
-2. `GET /api/procedures/W` が `200` で、MCP の `get_procedure` W と同じ中身（`parameters` と参照も）を返す。N も、名前をパーセントエンコードした `GET /api/procedures/%E3%83%A1...%201%20%3F50%25` で中身が返る。ない名前は `404`、`application/problem+json` で `code` が `procedure_not_found`
+2. `GET /api/procedures/W` が `200` で、MCP の `get_procedure` W と同じ中身（`parameters` と参照も）を返す。N も、名前をパーセントエンコードした `GET /api/procedures/%E3%83%A1%E3%83%A2%E5%B8%B3%20%231%20%3F50%25` で中身が返る。ない名前は `404`、`application/problem+json` で `code` が `procedure_not_found`
 3. `POST /api/procedures/W/runs` を、`Content-Type: application/json`・本文 `{"values": {"ms": 1000}}` で呼ぶと、1 秒より後に `200` で `{"outcome": "completed", "procedure_name": "W", "operation_count": 1, "images": []}` が返る
 4. `POST /api/procedures/A/runs`（本文 `{}`）が `200` で、`outcome` が `stopped`、`stopped_at` が `[{"procedure_name": "A", "operation_number": 1, "operation": "tap_screen"}]`、`code` が `agent_unreachable`、`detail` がある
 5. `POST /api/procedures/C/runs`（本文 `{}`）が、1 秒より後に `200` で、`stopped_at` が `[{"procedure_name": "C", "operation_number": 2, "operation": "call_procedure"}, {"procedure_name": "A", "operation_number": 1, "operation": "tap_screen"}]`、`code` が `agent_unreachable`
@@ -378,12 +386,13 @@ REST のインターフェース（curl。`/api/` を呼ぶときは `Origin` �
     * `Origin: http://evil.example`・`Origin: http://localhost:3000`（同じホストの別のポート）・`Origin: null`・`Origin: https://127.0.0.1:8100`（方式が違う）
     * `Origin` なしで `Sec-Fetch-Site: cross-site`・`Sec-Fetch-Site: same-site`
     * `GET /api/procedures` に `Origin: http://evil.example` を付けても `403` の `origin_not_allowed`
+    * パスの一部をパーセントエンコードした `POST /%61pi/procedures/L/runs` に `Origin: http://evil.example` を付けても `403` の `origin_not_allowed`
 13. `Origin: http://127.0.0.1:8100`・`Origin: http://localhost:8100`・`Sec-Fetch-Site: same-origin`（`Origin` なし）を付けて `POST /api/procedures/W/runs`（`{"values": {"ms": 1000}}`）を呼ぶと、どれも `200` の `completed`
 14. `Host: evil.example:8100` を付けて `GET /api/procedures` と `GET /` を呼ぶと、どちらも `421` で `code` が `host_not_allowed`。`Host: localhost:8100` なら `200`。`Host: 127.0.0.1:9999`（ポートが違う）なら `421`
 15. `OPTIONS /api/procedures/L/runs` を、`Origin: http://evil.example` と `Access-Control-Request-Method: POST` と `Access-Control-Request-Headers: content-type` を付けて呼ぶと、応答に `Access-Control-Allow-Origin` も、ほかの `Access-Control-Allow-` で始まるヘッダーもない。1〜14 のどの応答にも `Access-Control-Allow-Origin` がない
-16. `GET /` の応答のヘッダーに、`Content-Security-Policy` の `frame-ancestors 'none'` と、`X-Frame-Options: DENY` がある
-17. `/mcp` が今のとおり：`Origin: http://evil.example` を付けた `POST /mcp`（`tools/list`）は `403`、`Content-Type: text/plain` の `POST /mcp`（`tools/call` で `run_procedure` L）は `400` で、直後の `take_screenshot` は `agent_unreachable`（再生していない）。`OPTIONS /mcp` は `405` で `Access-Control-Allow-Origin` がない。`tools/list` のツールの名前と `inputSchema` は、この要件の前と同じ
-18. ヘッドレスのブラウザで、qata-server と別のオリジン（`http://127.0.0.1:8765` などに、確かめのための HTML を置いて配る）のページを開く。そのページが、(1) `fetch` で `application/json` の `POST /api/procedures/L/runs`、(2) `fetch` で `application/json` の `POST /mcp`（`tools/call` で `run_procedure` L）、(3) フォームの送信（`text/plain`）で `POST /api/procedures/L/runs`、(4) `iframe` で `http://127.0.0.1:8100/` の埋め込み、を行う。(1)(2) はブラウザがエラーにし、(3) は `403`（`origin_not_allowed`）が返り、(4) は画面が表示されない。そのあと MCP で `take_screenshot` を呼んで `agent_unreachable`（どれも再生を始めていない）。qata-server のログに、L の再生を始めたことが出ない
+16. `GET /` と `GET /index.html` の応答のヘッダーに、`Content-Security-Policy` の `frame-ancestors 'none'` と、`X-Frame-Options: DENY` がある
+17. `/mcp` が今のとおり：`Content-Type: application/json` と `Origin: http://evil.example` を付けた `POST /mcp`（`tools/list`）は `403`、`Content-Type: text/plain` の `POST /mcp`（`tools/call` で `run_procedure` L）は `400` で、直後の `take_screenshot` は `agent_unreachable`（再生していない）。`OPTIONS /mcp` は `405` で `Access-Control-Allow-Origin` がない。`tools/list` のツールの名前と `inputSchema` は、この要件の前と同じ
+18. ヘッドレスのブラウザで、qata-server と別のオリジン（`http://127.0.0.1:8765` などに、確かめのための HTML を置いて配る）のページを開く。そのページが、(1) `fetch` で `application/json` の `POST /api/procedures/L/runs`、(2) `fetch` で `application/json` の `POST /mcp`（`tools/call` で `run_procedure` L）、(3) フォームの送信（`text/plain`）で `POST /api/procedures/L/runs`、(4) `iframe` で `http://127.0.0.1:8100/` と `http://127.0.0.1:8100/index.html#<W の中身の画面の # の後ろ>` の埋め込み、を行う。(1)(2) はブラウザがエラーにし、(3) は `403`（`origin_not_allowed`）が返り、(4) は画面が表示されない。そのあと MCP で `take_screenshot` を呼んで `agent_unreachable`（どれも再生を始めていない）。qata-server のログに、L の再生を始めたことが出ない
 
 画面（ヘッドレスのブラウザ）：
 
@@ -393,7 +402,7 @@ REST のインターフェース（curl。`/api/` を呼ぶときは `Origin` �
 22. W の `ms` に `abc`・空・`1.5` を入れて押すと、その欄に整数でないことが出て、確かめの表示も再生も始まらない。`0` を入れて再生すると、止まったことと、`wait` の 1 番目で `invalid_arguments` で止まったことが出る
 23. A を再生すると、止まったこと、止まった場所「手順 A の 1 番目の操作（tap_screen）」、`agent_unreachable`、説明、それまでの操作は元に戻していないことが出る。C を再生すると、止まった場所が二段（C の 2 番目の `call_procedure`、A の 1 番目の `tap_screen`）で出る
 24. MCP で `run_procedure` L を呼んで返りを待つ間に、画面で W を再生すると、断られたことと `procedure_running` と、再生中の手順 L の名前が出る
-25. 撮った画像の出し方：qata-agent の代わりに、`GET /screenshot` に決まった PNG を返すスタブ（`local/` に置き、テストする端末を操作しない）を立て、qata-server を `--agent-url` でそれに向けて起動し直す。S を画面で再生すると、S を再生した（操作 2 個）ことと、画像が 2 枚、1・2 の番号を付けて、画面の幅に収まって出る。同じことを curl で `POST /api/procedures/S/runs` を呼ぶと、`images` に 2 つの `image/png` が入る
+25. 撮った画像の出し方：qata-agent の代わりに、`GET /screenshot` に決まった PNG を返すスタブ（`local/` に置き、テストする端末を操作しない）を立て、qata-server を `--agent-url` でそれに向けて起動し直す。S を画面で再生すると、S を再生した（操作 2 個）ことと、画像が 2 枚、1・2 の番号を付けて、ページの幅に収まって出る。同じことを curl で `POST /api/procedures/S/runs` を呼ぶと、`images` に 2 つの `image/png` が入る
 26. `apps/web/dist` がない状態で qata-server を起動すると、起動して MCP の `list_procedures` が使え、`GET /` は `404` の `not_found`、起動のときのログに、画面のファイルがないことと `npm run build` が出る
 27. qata-server の作業者の PR に、次を確かめるテストと、どのテストかが書いてある
     * REST の三つのエンドポイントが、MCP と同じ中身を呼ぶ（一覧・中身の中身が `list_procedures`・`get_procedure` と同じ、再生の結果が `run_procedure` と同じ中身）
