@@ -1,6 +1,6 @@
 // 人がいない間に、steps.md のステップを一つずつ、仕事のセッションで回し続ける。
 // 人が始める合図：node .claude/scripts/autopilot.mjs --background [--sleep-when-done] [--max-runs 3] [--last-step N] [--bundle 2] [--idea ideas/0001-legacy-app-testing]
-//   --background：自分を切り離して起動し直し、すぐ返る（窓口の Bash の道具の時間切れで切られないため）
+//   --background：自分を切り離して起動し直し、すぐ返る（窓口の Bash のツールの時間切れで切られないため）
 // 試すとき：--dry-run（セッションを立てずに、次に回すステップと止まり方を出す）。claude の代わりは QATA_CLAUDE_CMD（lib/claude-session.mjs）
 //
 // * Claude のセッションではなく、この node のスクリプトが回す。利用の上限でも止まらずに待てるため

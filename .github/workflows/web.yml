@@ -26,4 +26,8 @@ jobs:
       - run: npm run lint
       - run: npm run format:check
       - run: npm run test
-      # Playwright（e2e）は、テストができてから回す
+      # 利用する人がする `npm run build` が壊れていないか
+      - run: npm run build
+      # 画面の通しの確かめ（Playwright）。qata-server は要らない（/api/ はモックする）
+      - run: npx playwright install --with-deps chromium
+      - run: npm run e2e

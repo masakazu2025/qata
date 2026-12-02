@@ -1,6 +1,6 @@
 # take_screenshot（見本）
 
-MCP の道具 `take_screenshot` が呼ばれたら、qata-agent にスクリーンショットを撮らせ、MCP の画像かエラーを返す。
+MCP のツール `take_screenshot` が呼ばれたら、qata-agent にスクリーンショットを撮らせ、MCP の画像かエラーを返す。
 
 関わる要件：0002（requirements/0002-mcp-screenshot/qata-server.md）
 関わる契約：contracts/qata-server/mcp.md、contracts/qata-agent/openapi.yaml
@@ -45,7 +45,7 @@ sequenceDiagram
 | SHOT-CAUSE-07 | 応答が大きさの上限を超えた | 応答を読むとき | `agent_error` | 上限の大きさ |
 | SHOT-CAUSE-08 | 応答が HTTP として読めない | 応答を読むとき | `agent_error` | 例外の種類 |
 | SHOT-CAUSE-09 | qata-agent の場所の URL が、呼ぶときに使えない | つなぐとき | `agent_error` | 例外の種類 |
-| SHOT-CAUSE-10 | 道具に引数を渡した | 呼ばれたとき | `invalid_arguments` | 引数は取らないこと |
+| SHOT-CAUSE-10 | ツールに引数を渡した | 呼ばれたとき | `invalid_arguments` | 引数は取らないこと |
 | SHOT-CAUSE-11 | ほかのどれでもない | どこでも | `internal_error` | なし（中の様子を漏らさない） |
 
 SHOT-CAUSE-03・07・08・09 は、要件にも契約にもなく、作り方（httpx で呼ぶ、待つ時間と大きさに上限を置く）を選んだことで生まれた原因。
