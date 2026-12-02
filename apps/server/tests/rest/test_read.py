@@ -169,3 +169,17 @@ async def test_unknown_path(method: str, path: str):
     assert response.status_code == 404
     assert response.json()["code"] == "not_found"
     assert "location" not in response.headers
+
+
+@pytest.mark.anyio
+async def test_encoded_slash_reaches_another_endpoint():
+    """REST-ROUTE-07：デコードした後のパスが、ほかのエンドポイントに当たる。"""
+    agent = FakeAgent()
+    app = build(agent)
+    await save(app, "a", SHOT)
+    async with client(app) as http:
+        got = await http.get("/api/procedures/a%2Fruns")
+        ran = await http.post("/api/procedures/a%2Fruns", json={})
+    assert (got.status_code, got.headers["allow"]) == (405, "POST")
+    assert (ran.status_code, ran.json()["procedure_name"]) == (200, "a")
+    assert agent.calls == [("screenshot",)]

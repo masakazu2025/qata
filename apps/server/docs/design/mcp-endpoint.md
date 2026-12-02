@@ -85,7 +85,7 @@ sequenceDiagram
 | EP-ROUTE-04 | `/mcp` | `DELETE` | `405`。本文は JSON-RPC のエラー（`-32600`。セッションがないため） |
 | EP-ROUTE-05 | `/mcp` | `PUT` など、ほかのメソッド | `405`。本文は JSON-RPC のエラー（`-32600`）。MCP の口の中なので Problem にしない（0003 で決めた） |
 | EP-ROUTE-06 | `/docs`・`/redoc`・`/openapi.json` | どれでも | 置かない。ないパスとして EP-ROUTE-08 と同じ `404` の `not_found`（0003 で決め、0010 でもそのまま。REST の形は契約を正にする） |
-| EP-ROUTE-07 | `/mcp` のほかの、ある道 | 受け付けないメソッド | `405`、`code` は `method_not_allowed`、`title` は `Method Not Allowed`。`Allow` を付ける（[rest-api.md](rest-api.md)・[web-files.md](web-files.md) のパス） |
+| EP-ROUTE-07 | `/mcp` のほかの、あるパス | 受け付けないメソッド | `405`、`code` は `method_not_allowed`、`title` は `Method Not Allowed`。`Allow` を付ける（[rest-api.md](rest-api.md)・[web-files.md](web-files.md) のパス） |
 | EP-ROUTE-08 | ないパス（画面のファイルにも `/api/` にもない） | どれでも（`HEAD` は本文なし） | `404`、`code` は `not_found`、`title` は `Not Found` |
 | EP-ROUTE-09 | `/mcp/`（末尾に `/`） | どれでも | 転送（`307`）せず、ない道として EP-ROUTE-08 と同じ `404` の `not_found` |
 

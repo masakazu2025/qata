@@ -53,7 +53,7 @@ sequenceDiagram
 | REST-ROUTE-04 | 上の三つ | ほかのメソッド（`OPTIONS`・`HEAD` も） | `405` `method_not_allowed`。`Allow` にそのパスのメソッド |
 | REST-ROUTE-05 | `/api/` の下のほかのパス | どれでも | `404` `not_found` |
 | REST-ROUTE-06 | `/api/procedures/`（末尾に `/`） | どれでも | 転送せず `404` `not_found` |
-| REST-ROUTE-07 | 名前の中に `%2F` がある | どれでも | パスはパーセントデコードした後で見るので、`/` で区切られたパスになる。`GET /api/procedures/a%2Fb` は `404` `not_found` |
+| REST-ROUTE-07 | 名前の中に `%2F` がある | どれでも | パスはパーセントデコードした後で見るので、`/` で区切られたパスになる。ほかのエンドポイントに当たれば、そのエンドポイントとして扱う（`POST /api/procedures/a%2Fruns` は手順 `a` の再生、`GET` なら `405`）。当たらなければ `404` `not_found`（`GET /api/procedures/a%2Fb`） |
 
 ## 手順を読む（条件の組み合わせの表）
 
@@ -159,7 +159,7 @@ sequenceDiagram
 
 ## 要件の段への提案
 
-* REST-ROUTE-07：名前に `%2F` を含むパスは、デコードした後で `/` の区切りになるので、`procedure_not_found` ではなく `not_found` にした（`/` は手順の名前に使えないので、指す手順はない）
+* REST-ROUTE-07：名前に `%2F` を含むパスは、デコードした後で `/` の区切りになるので、名前の形に合わない名前（`procedure_not_found`）としては扱わない。ほかのエンドポイントに当たればそのエンドポイントとして扱い（`a%2Fruns` は手順 `a` の `runs`）、当たらなければ `not_found` にした
 * REST-ROUTE-04：`GET` のエンドポイントへの `HEAD` は `405` にした
 * REST-BODY-05：`values` のほかの欄があるとき、欄の名前は `detail` に載せない（欄の名前に値が入っていても出さないため）
 
