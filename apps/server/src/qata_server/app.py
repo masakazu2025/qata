@@ -1,4 +1,4 @@
-"""qata-server の HTTP の口。いまは MCP の口（/mcp）だけを置く。
+"""qata-server の組み立て。MCP（/mcp）・REST（/api/）・画面のファイル（/）を差し込む。
 
 /mcp の中は MCP の決まりに従う。/mcp のほかの 404・405 は、アプリ共通の code
 （contracts/README.md）を Problem Details で返す（docs/design/mcp-endpoint.md）。
@@ -6,18 +6,20 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Mapping
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Protocol
 
 from fastapi import FastAPI, Request
 from fastapi.exception_handlers import http_exception_handler
 from sqlalchemy import Engine
 from starlette.exceptions import HTTPException
-from starlette.responses import JSONResponse, Response
+from starlette.responses import Response
 
 from . import __version__
 from .agent import AgentClient
+from .browser_guard import BrowserGuard
 from .db import open_database
 from .errors import ROUTING_PROBLEMS
 from .loopback import LoopbackOnly
@@ -26,8 +28,11 @@ from .mcp.cancel import StopRunOnCancel
 from .mcp.tools.operations import KeyPresser, ScreenTapper
 from .mcp.tools.screenshot import ScreenshotSource
 from .operations.key_names import key_names
+from .problem import problem_response
 from .procedures.service import ProcedureService
 from .procedures.store import SqlProcedureStore
+from .rest import procedures as rest_procedures
+from .web_files import WebFilesRoute, warn_if_not_built
 
 MCP_PATH = "/mcp"
 
@@ -61,18 +66,6 @@ class Backend:
         await self._agent.tap(x, y)
 
 
-def problem_response(
-    status: int, code: str, title: str, headers: Mapping[str, str] | None = None
-) -> JSONResponse:
-    # 呼ばれた道に秘密が入りうるので、detail は付けない
-    return JSONResponse(
-        {"type": "about:blank", "title": title, "status": status, "code": code},
-        status_code=status,
-        media_type="application/problem+json",
-        headers=headers,
-    )
-
-
 async def common_http_problem(request: Request, exc: Exception) -> Response:
     """FastAPI の 404・405 を、アプリ共通の code の Problem に置き換える。"""
     if not isinstance(exc, HTTPException):
@@ -82,11 +75,32 @@ async def common_http_problem(request: Request, exc: Exception) -> Response:
         # ほかの HTTP のエラーは、まだ決めていないので FastAPI の既定のまま
         return await http_exception_handler(request, exc)
     code, title = ROUTING_PROBLEMS[exc.status_code]
-    return problem_response(exc.status_code, code, title, exc.headers)
+    # 呼ばれたパスに秘密が入りうるので、detail は付けない
+    return problem_response(exc.status_code, code, title, headers=exc.headers)
 
 
-def create_app(agent: Agent | None = None, engine: Engine | None = None) -> FastAPI:
-    """agent は qata-agent を呼ぶ部品、engine は手順の保存先（なければメモリ）。"""
+def _add_web_interfaces(
+    app: FastAPI, procedures: ProcedureService, web_dir: Path | None
+) -> None:
+    """qata-web 向けの REST と画面のファイルを足す。"""
+    # REST は、MCP と同じ procedures を呼ぶ（再生中も一つ。docs/adr/0020）
+    app.state.procedures = procedures
+    app.include_router(rest_procedures.router)
+    if web_dir is not None:
+        warn_if_not_built(web_dir)
+        # 画面のファイルは最後に置き、ほかのパスを先に当てる
+        app.router.routes.append(WebFilesRoute(web_dir))
+
+
+def create_app(
+    agent: Agent | None = None,
+    engine: Engine | None = None,
+    web_dir: Path | None = None,
+) -> FastAPI:
+    """agent は qata-agent を呼ぶ部品、engine は手順の保存先（なければメモリ）。
+
+    web_dir は画面のファイルの場所（なければ配らない）。
+    """
     agent = agent if agent is not None else AgentClient()
     engine = engine if engine is not None else open_database(None)
     procedures = ProcedureService(
@@ -112,7 +126,7 @@ def create_app(agent: Agent | None = None, engine: Engine | None = None) -> Fast
         version=__version__,
         description="テストケースの検証・登録、実行の指揮、結果の保存。",
         lifespan=lifespan,
-        # 説明の画面は置かない。HTTP の口（web とのやり取り）を足すときに決め直す
+        # 説明の画面と openapi.json は置かない（REST の形は契約を正にする）
         docs_url=None,
         redoc_url=None,
         openapi_url=None,
@@ -121,6 +135,9 @@ def create_app(agent: Agent | None = None, engine: Engine | None = None) -> Fast
         exception_handlers={HTTPException: common_http_problem},
     )
     app.router.routes.extend(mcp_app.routes)
+    _add_web_interfaces(app, procedures, web_dir)
+    # 後に足したものほど外側。接続元 → ブラウザの確かめ → MCP の取り消し → パス
     app.add_middleware(StopRunOnCancel, path=MCP_PATH)
+    app.add_middleware(BrowserGuard, mcp_path=MCP_PATH)
     app.add_middleware(LoopbackOnly)
     return app

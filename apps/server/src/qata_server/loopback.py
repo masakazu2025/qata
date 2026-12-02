@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import ipaddress
 
-from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from .errors import CLIENT_NOT_ALLOWED
+from .problem import problem_response
 
 
 def is_loopback(host: str | None) -> bool:
@@ -40,15 +40,7 @@ class LoopbackOnly:
             await send({"type": "websocket.close", "code": 1008})
         else:
             status, code, title = CLIENT_NOT_ALLOWED
-            response = JSONResponse(
-                {
-                    "type": "about:blank",
-                    "title": title,
-                    "status": int(status),
-                    "detail": "同じ端末（127.0.0.1）からだけ受ける",
-                    "code": str(code),
-                },
-                status_code=status,
-                media_type="application/problem+json",
+            response = problem_response(
+                status, code, title, detail="同じ端末（127.0.0.1）からだけ受ける"
             )
             await response(scope, receive, send)

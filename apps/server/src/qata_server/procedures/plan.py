@@ -54,11 +54,34 @@ def path_text(frames: tuple[Frame, ...]) -> str:
     )
 
 
-def step_failed(frames: tuple[Frame, ...], code: Code, message: str) -> QataError:
-    text = f"{path_text(frames)}で止まった：{code}"
-    if message:
-        text += f"\n{message}"
-    return QataError(Code.PROCEDURE_STEP_FAILED, text)
+class StepFailedError(QataError):
+    """途中で止まった（procedure_step_failed）。
+
+    frames は止まった操作までの道筋、reason は元の code、
+    detail は元の説明（なければ空）。
+    MCP は文（message）を使い、REST は欄を使う（docs/adr/0020）。
+    """
+
+    def __init__(self, frames: tuple[Frame, ...], reason: Code, detail: str) -> None:
+        text = f"{path_text(frames)}で止まった：{reason}"
+        if detail:
+            text += f"\n{detail}"
+        super().__init__(Code.PROCEDURE_STEP_FAILED, text)
+        self.frames = frames
+        self.reason = reason
+        self.detail = detail
+
+
+class RunStoppedError(StepFailedError):
+    """再生を始めた後の止まり。再生した手順に書いた操作の個数も持つ。"""
+
+    def __init__(self, failed: StepFailedError, operation_count: int) -> None:
+        super().__init__(failed.frames, failed.reason, failed.detail)
+        self.operation_count = operation_count
+
+
+def step_failed(frames: tuple[Frame, ...], code: Code, message: str) -> StepFailedError:
+    return StepFailedError(frames, code, message)
 
 
 def shown(operation: object) -> str:

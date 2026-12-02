@@ -344,7 +344,7 @@ async def test_wrong_method_elsewhere_is_method_not_allowed(problem_validator: A
 
     transport = httpx.ASGITransport(app=app, client=("127.0.0.1", 1234))
     async with httpx.AsyncClient(
-        transport=transport, base_url="http://127.0.0.1"
+        transport=transport, base_url="http://127.0.0.1:8100"
     ) as client:
         response = await client.post("/only-get")
     body = assert_problem(response, 405, "method_not_allowed", problem_validator)

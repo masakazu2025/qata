@@ -45,6 +45,16 @@ class Procedure:
     operations: tuple[dict[str, Any], ...]
     parameters: tuple[Parameter, ...] = ()
 
+    def as_document(self) -> dict[str, Any]:
+        """get_procedure と REST が返す形。省いて保存した欄は出さない。"""
+        body: dict[str, Any] = {"name": self.name}
+        if self.description is not None:
+            body["description"] = self.description
+        if self.parameters:
+            body["parameters"] = [one.as_dict() for one in self.parameters]
+        body["operations"] = list(self.operations)
+        return body
+
 
 @dataclass(frozen=True)
 class Call:
@@ -64,6 +74,20 @@ class Summary:
     name: str
     description: str
     operation_count: int
+
+
+def list_document(found: list[Summary]) -> dict[str, Any]:
+    """list_procedures と REST の一覧が返す形。"""
+    return {
+        "procedures": [
+            {
+                "name": one.name,
+                "description": one.description,
+                "operation_count": one.operation_count,
+            }
+            for one in found
+        ]
+    }
 
 
 @dataclass(frozen=True)

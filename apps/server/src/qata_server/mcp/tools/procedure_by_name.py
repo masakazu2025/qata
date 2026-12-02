@@ -43,13 +43,7 @@ async def get_procedure(
 ) -> CallToolResult:
     name = parse_name_argument(GET_PROCEDURE, arguments)
     procedure = await backend.procedures.get(name)
-    body: dict[str, Any] = {"name": procedure.name}
-    if procedure.description is not None:
-        body["description"] = procedure.description
-    if procedure.parameters:
-        body["parameters"] = [one.as_dict() for one in procedure.parameters]
-    body["operations"] = list(procedure.operations)
-    return text_result(json_text(body))
+    return text_result(json_text(procedure.as_document()))
 
 
 RENAME_TOOL = Tool(

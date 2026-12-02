@@ -22,7 +22,7 @@ from ..operations.wait import Clock, MonotonicClock
 from .calls import check_calls, direct_callers
 from .failures import already_exists, in_use, not_found
 from .model import Procedure, RenameResult, RunResult, Summary, is_valid_name
-from .plan import build_plan
+from .plan import RunStoppedError, StepFailedError, build_plan
 from .playback import Playback
 from .run import play
 from .stored_calls import Snapshot
@@ -159,7 +159,9 @@ class ProcedureService:
     async def run(
         self, name: str, values: Mapping[str, Any] | None = None
     ) -> RunResult:
-        """手順を先頭から順に実行する。止まったら procedure_step_failed を投げる。
+        """手順を先頭から順に実行する。
+
+        止まったら RunStoppedError（procedure_step_failed）を投げる。
 
         values は、パラメータに渡す値（形は確かめ済み）。
         """
@@ -172,10 +174,13 @@ class ProcedureService:
         given = dict(values or {})
         count = len(self._runnable(name, graph, given).operations)
         with self.playback.begin(name):
-            plan = build_plan(
-                name, graph.procedures, self._key_names(), graph.unreadable, given
-            )
-            return await play(name, count, plan, self._agent, self._clock)
+            try:
+                plan = build_plan(
+                    name, graph.procedures, self._key_names(), graph.unreadable, given
+                )
+                return await play(name, count, plan, self._agent, self._clock)
+            except StepFailedError as failed:
+                raise RunStoppedError(failed, count) from failed.__cause__
 
     def _runnable(
         self, name: str, graph: Snapshot, values: Mapping[str, Any]

@@ -18,6 +18,7 @@ from .agent import DEFAULT_AGENT_URL, AgentClient, normalize_agent_url
 from .app import create_app
 from .db import DatabaseError, open_database
 from .operations.key_names import KEY_NAME_SCHEMA_NAME, KeyNamesError, key_names
+from .web_files import WEB_DIR
 
 # 同じ端末からだけ受ける。ほかの端末から呼べる形は、認証と一緒に別の要件にする。
 HOST = "127.0.0.1"
@@ -127,7 +128,7 @@ def main(argv: list[str] | None = None) -> None:
     log.setup()
     # ログは log.setup() の形で出す。uvicorn の既定の形に付け直させない（LOG-FORM-08）
     uvicorn.run(
-        create_app(AgentClient(args.agent_url), engine),
+        create_app(AgentClient(args.agent_url), engine, web_dir=WEB_DIR),
         host=HOST,
         port=args.port,
         log_config=None,
