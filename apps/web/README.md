@@ -81,7 +81,7 @@ node .github/scripts/check-pr-diff.mjs                       # PR の差分の�
 node .github/scripts/check-design-ids.mjs web                # 設計の番号とテストの対応
 ```
 
-CI（GitHub Actions）は ubuntu-latest で `npm run check` と同じものを回す。Playwright（`npm run e2e`）は、まだ CI に入っていない。
+CI（GitHub Actions の [web.yml](../../.github/workflows/web.yml)）は ubuntu-latest で、`npm run check` と同じものに続けて、`npm run build` と `npm run e2e`（先に Chromium を入れる）を回す。
 
 画面の定義を作るプラグイン（TanStack Router）は、テストのときは動かさない。画面の定義（`src/routeTree.gen.ts`）は `dev` と `build` のときに作られる。画面を足したら、作り直されたものもコミットする。
 
