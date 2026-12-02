@@ -6,11 +6,15 @@ import sqlite3
 from pathlib import Path
 
 import pytest
+from alembic import command
 from alembic.autogenerate import compare_metadata
+from alembic.config import Config
 from alembic.migration import MigrationContext
+from sqlalchemy import create_engine
 
 from qata_server.db import Base, DatabaseError, open_database
-from qata_server.procedures.store import ProcedureRow
+from qata_server.db.engine import MIGRATIONS
+from qata_server.procedures.store import ProcedureRow, SqlProcedureStore
 
 
 def test_migrations_match_models():
@@ -78,3 +82,25 @@ def test_newer_database(tmp_path: Path):
         connection.execute("insert into alembic_version values ('9999')")
     connection.close()
     assert "新しい版" in failure(path)
+
+
+def test_upgrade_keeps_procedures_without_parameters(tmp_path: Path):
+    """STORE-DATA-09：前の形の保存先は欄を足し、今ある手順はパラメータなしで使える。"""
+    path = tmp_path / "old.db"
+    old = create_engine(f"sqlite:///{path.as_posix()}")
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS))
+    with old.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0001")
+        connection.exec_driver_sql(
+            "insert into procedures values ('id1', 'a', null,"
+            ' \'[{"operation": "take_screenshot", "arguments": {}}]\')'
+        )
+    old.dispose()
+    engine = open_database(path)
+    found = SqlProcedureStore(engine).get("a")
+    engine.dispose()
+    assert found is not None
+    assert found.parameters == ()
+    assert len(found.operations) == 1

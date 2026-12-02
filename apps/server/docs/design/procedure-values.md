@@ -5,8 +5,8 @@
 関わる要件：0009（requirements/0009-procedure-values/qata-server.md）。0006〜0008 の振る舞いの上に足す
 関わる契約：contracts/qata-server/mcp.md（パラメータと渡す値・`run_procedure`・`procedure_values_mismatch`）、contracts/schemas/procedure.schema.json（`parameters`・参照・`values` の形）
 
-コード：`src/qata_server/procedures/parameters.py`（パラメータの形）、`references.py`（参照の確かめと置き換え）、`values.py`（渡す値の形と、合っているか）、`definition.py`（保存する手順を引数から作る）、`calls.py`（保存のときの確かめ）、`plan.py`（置き換えてから、始める前の確かめ）、`service.py`・`run.py`（再生）
-テスト：`tests/procedures/test_parameters.py`、`tests/procedures/test_values_save.py`、`tests/procedures/test_values_run.py`、`tests/mcp/test_values_tools.py`、`tests/db/test_engine.py`
+コード：`src/qata_server/procedures/parameters.py`（パラメータの形）、`references.py`（参照の確かめと置き換え）、`values.py`（渡す値の形と、合っているか）、`value_schema.py`（`inputSchema`）、`definition.py`（保存する手順を引数から作る）、`calls.py`（保存のときの確かめ）、`plan.py`（置き換えてから、始める前の確かめ）、`service.py`・`run.py`（再生）
+テスト：`tests/procedures/test_parameters.py`、`tests/procedures/test_values_save.py`、`tests/procedures/test_values_run.py`、`tests/mcp/test_values_tools.py`、`tests/test_contract_values.py`、`tests/db/test_engine.py`
 
 ## 値の範囲の表
 

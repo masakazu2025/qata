@@ -67,6 +67,8 @@ def literal_arguments(
     """
     allowed = REFERABLE.get(operation, {})
     placeholders: dict[str, Any] = {KEY: next(iter(key_names), "")}
+    # call_procedure の values は、values.py が見る
+    skipped = VALUES if operation == "call_procedure" else None
     result: dict[str, Any] = {}
     for field, value in arguments.items():
         result[field] = value
@@ -77,7 +79,7 @@ def literal_arguments(
                     f"{field} には {allowed[field]} のパラメータを参照する", name
                 )
             result[field] = placeholders.get(field, 1)
-        elif field != VALUES and isinstance(value, dict) and PARAMETER in value:
+        elif field != skipped and isinstance(value, dict) and PARAMETER in value:
             raise _invalid(
                 f"{names_text([field])} には、パラメータの参照を書けない",
                 cast("dict[str, Any]", value)[PARAMETER],
