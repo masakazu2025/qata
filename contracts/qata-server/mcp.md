@@ -186,7 +186,7 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 | `procedure_values_mismatch` | `create_procedure`・`update_procedure` で、`call_procedure` の `values` が呼ぶ手順のパラメータと合わない（説明に、何番目の操作か・呼ぶ手順の名前・合わないパラメータの名前と、足りない・余る・種類が違うのどれか）。`run_procedure` で、`values` が再生する手順のパラメータと合わない（説明に、合わないパラメータの名前と、どれか）。渡した値は書かない |
 | `procedure_running` | 手順の再生中に、`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` を呼んだ。何もせずに断る。二行目に、再生中の手順の名前を書く（文字は `procedure_running` の次の行に「手順 <名前> を再生している。再生が終わってから呼び直す」） |
 | `procedure_step_failed` | `run_procedure` で、中の操作が失敗して止まった。二行目に、何番目のどの操作で、どの `code` で止まったかを書く |
-| `invalid_arguments` | 道具に、受け付けない引数を渡した。手順のツールでは、`procedure.schema.json` の形に合わないとき（手順の中の操作の誤りは、何番目の操作かを説明に書く）。パラメータの形の誤り（何番目のパラメータか）と、参照の誤り（何番目の操作か）も含む |
+| `invalid_arguments` | ツールに、受け付けない引数を渡した。手順のツールでは、`procedure.schema.json` の形に合わないとき（手順の中の操作の誤りは、何番目の操作かを説明に書く）。パラメータの形の誤り（何番目のパラメータか）と、参照の誤り（何番目の操作か）も含む |
 | `internal_error` | ほかのどれでもない、予期しないエラー。中の様子が漏れないよう、説明は付けない |
 
 ここにないエラーを足すときは、担当が仮に決めて PR の説明に書き、リードが契約に足す。
