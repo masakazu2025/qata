@@ -1,6 +1,6 @@
 // 画面の場所と、データの読み方（docs/design/app-shell.md）
 import { focusManager, onlineManager } from "@tanstack/react-query";
-import { screen, waitFor } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, expect, it } from "vitest";
 
 import { type Call, json, mockServer, problem } from "../support/mockServer";
@@ -59,7 +59,8 @@ it.each(NAMES)(
   async (name) => {
     const calls = serve();
     const first = renderAtHash("#/");
-    const links = await screen.findAllByRole("link");
+    const list = await screen.findByRole("list", { name: "手順" });
+    const links = within(list).getAllByRole("link");
 
     await first.user.click(links[NAMES.indexOf(name)] as HTMLElement);
 
@@ -138,6 +139,36 @@ it.each([".", "..", "%2E", "%2E%2E"])(
     });
 
     expect(calls).toHaveLength(0);
+  },
+);
+
+it("APP-URL-08 #/new は作る画面で、new という名前の中身とは別", async () => {
+  const calls = serve();
+  const first = renderAtHash("#/new");
+
+  expect(await heading("手順を作る")).toBeInTheDocument();
+  expect(calls).toHaveLength(0);
+
+  first.unmount();
+  renderAtHash("#/procedures/new");
+  await screen.findByRole("alert");
+  expect(calls.at(-1)?.url.pathname).toBe("/api/procedures/new");
+});
+
+it.each(NAMES)(
+  "APP-URL-09 「%s」の直す画面の URL を開くと、その手順を読んで出す",
+  async (name) => {
+    const calls = serve();
+    renderAtHash(`#${detailPath(name)}/edit`);
+
+    const editor = await screen.findByRole<HTMLTextAreaElement>("textbox", {
+      name: "手順の JSON",
+    });
+
+    expect(JSON.parse(editor.value)).toMatchObject({ name });
+    expect(calls.at(-1)?.url.pathname).toBe(
+      `/api/procedures/${encodeURIComponent(name)}`,
+    );
   },
 );
 

@@ -187,7 +187,7 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "404":
           description: >-
-            procedure_not_found。パスの名前の手順がない（名前の形に合わないものも）。
+            procedure_not_found。パスの名前の手順がない（形に合わないパスの名前は、本文の name と同じになれないので 400）。
           content:
             application/problem+json:
               schema:

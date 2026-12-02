@@ -1,3 +1,7 @@
+import { Link } from "@tanstack/react-router";
+
+import { Button } from "@/components/ui/button";
+
 import { LoadFailure } from "./LoadFailure";
 import { ProcedureLink } from "./ProcedureLink";
 import { useProcedureList } from "./queries";
@@ -8,10 +12,7 @@ function Summaries({ procedures }: { procedures: ProcedureSummary[] }) {
     return (
       <div className="space-y-2">
         <p>保存した手順がありません。</p>
-        <p>
-          今は、手順は Claude Code（MCP のツール <code>create_procedure</code>
-          ）で作ります。
-        </p>
+        <p>「手順を作る」から作れます。</p>
       </div>
     );
   }
@@ -56,6 +57,9 @@ export function ProcedureListScreen() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-semibold">手順の一覧</h1>
+      <Button asChild variant="outline">
+        <Link to="/new">手順を作る</Link>
+      </Button>
       <ListBody />
     </div>
   );

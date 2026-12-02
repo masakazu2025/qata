@@ -44,11 +44,8 @@ function failureOfError(error: unknown, status: number): Failure {
   return { kind: "unreadable", status };
 }
 
-/** 呼んで、成功なら本文を返す。ほかは ApiFailure を投げる */
-export async function callApi<T>(
-  request: () => Promise<RawResult>,
-  isExpected: (body: unknown) => body is T,
-): Promise<T> {
+/** 呼んで、2xx の応答を返す。ほかは ApiFailure を投げる */
+async function receive(request: () => Promise<RawResult>): Promise<RawResult> {
   let result: RawResult;
   try {
     result = await request();
@@ -56,13 +53,49 @@ export async function callApi<T>(
     // つながらない・途中で切れた・転送が返った（APP-RES-04）
     throw new ApiFailure({ kind: "unreachable" });
   }
-  const { data, error, response } = result;
+  const { error, response } = result;
   if (!response.ok) {
     throw new ApiFailure(failureOfError(error, response.status));
   }
+  return result;
+}
+
+function readBody<T>(
+  { data, response }: RawResult,
+  isExpected: (body: unknown) => body is T,
+): T {
   const body = parseJson(data);
   if (!isExpected(body)) {
     throw new ApiFailure({ kind: "unreadable", status: response.status });
   }
   return body;
+}
+
+/** 呼んで、成功なら本文を返す。ほかは ApiFailure を投げる */
+export async function callApi<T>(
+  request: () => Promise<RawResult>,
+  isExpected: (body: unknown) => body is T,
+): Promise<T> {
+  return readBody(await receive(request), isExpected);
+}
+
+/** 本文の形を確かめて、値に直す前の文字を返す */
+export async function callApiForText(
+  request: () => Promise<RawResult>,
+  isExpected: (body: unknown) => body is unknown,
+): Promise<string> {
+  const result = await receive(request);
+  readBody(result, isExpected);
+  return String(result.data);
+}
+
+/** 本文のない成功（204 だけ）を待つ */
+export async function callApiForNoContent(
+  request: () => Promise<RawResult>,
+): Promise<null> {
+  const { response } = await receive(request);
+  if (response.status !== 204) {
+    throw new ApiFailure({ kind: "unreadable", status: response.status });
+  }
+  return null;
 }
