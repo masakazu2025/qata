@@ -85,6 +85,25 @@ const namingConvention = [
   },
 ];
 
+// import の向き（app-structure.md の「import の向き」）。src の下の folder を指す import を禁じる形
+const forbid = (folder, message) => ({
+  regex: `^(@/|\\.\\.?/(\\.\\./)*)${folder}(/|$)`,
+  message: `${message}（app-structure.md の「import の向き」）`,
+});
+const noRoutes = forbid(
+  "routes",
+  "src/routes は口なので、ほかから import しない",
+);
+const noApi = forbid("api", "src/api を使うのは src/features だけ");
+const noFeatures = forbid("features", "ここから src/features は import しない");
+const noComponents = forbid(
+  "components",
+  "src/api は画面の部品を import しない",
+);
+const restrict = (...patterns) => ({
+  "no-restricted-imports": ["error", { patterns }],
+});
+
 export default defineConfig([
   globalIgnores([
     "dist",
@@ -135,24 +154,30 @@ export default defineConfig([
     rules: { "qata/component-file-name": "error" },
   },
   {
-    // import の向き（app-structure.md）。中身は口（src/routes）を import しない。
-    // まだないフォルダ（api・features・components/ui）の決まりは、作る PR で足す
+    // shadcn/ui の道具が作る部品は、名前（asChild など）をその道具に合わせる
+    files: ["src/components/ui/**/*.tsx"],
+    rules: { "@typescript-eslint/naming-convention": "off" },
+  },
+  // import の向き。同じ規則は後の組で上書きされるので、一つのファイルには一つの組だけを当てる
+  {
     files: ["src/**/*.{ts,tsx}"],
-    ignores: ["src/routes/**"],
-    rules: {
-      "no-restricted-imports": [
-        "error",
-        {
-          patterns: [
-            {
-              regex: "^(@/|\\.\\.?/(\\.\\./)*)routes(/|$)",
-              message:
-                "src/routes は口なので、ほかから import しない（app-structure.md の「import の向き」）",
-            },
-          ],
-        },
-      ],
-    },
+    ignores: [
+      "src/api/**",
+      "src/features/**",
+      "src/components/**",
+      "src/routes/**",
+    ],
+    rules: restrict(noRoutes, noApi),
+  },
+  { files: ["src/routes/**/*.{ts,tsx}"], rules: restrict(noApi) },
+  { files: ["src/features/**/*.{ts,tsx}"], rules: restrict(noRoutes) },
+  {
+    files: ["src/components/**/*.{ts,tsx}"],
+    rules: restrict(noRoutes, noApi, noFeatures),
+  },
+  {
+    files: ["src/api/**/*.ts"],
+    rules: restrict(noRoutes, noFeatures, noComponents),
   },
   {
     files: ["**/*.js"],
