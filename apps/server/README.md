@@ -67,15 +67,32 @@ claude mcp add --transport http qata-server http://127.0.0.1:8100/mcp
 
 | ツール | 引数 | 返すもの |
 | --- | --- | --- |
-| `create_procedure` | `name`・`operations`（必須）、`description` | 保存して「手順 〈名前〉 を保存した（操作 〈個数〉 個）」。同じ名前があれば `procedure_already_exists` |
+| `create_procedure` | `name`・`operations`（必須）、`description`・`parameters` | 保存して「手順 〈名前〉 を保存した（操作 〈個数〉 個）」。同じ名前があれば `procedure_already_exists` |
 | `list_procedures` | なし | `{"procedures": [{"name", "description", "operation_count"}, ...]}` の JSON の文字（名前のコードポイントの順） |
 | `get_procedure` | `name` | 保存した中身の JSON の文字。ないとき `procedure_not_found` |
 | `update_procedure` | `create_procedure` と同じ | 説明と操作の並びを丸ごと置き換える。名前は変えない。ないとき `procedure_not_found` |
 | `rename_procedure` | `name`・`new_name`（どちらも必須） | 名前だけを直して「手順 〈名前〉 の名前を 〈新しい名前〉 に直した」。中身と、中で持つ手順ごとの id（ツールには出さない）は変えない。同じ名前なら何も変えずに同じ文字。ないとき `procedure_not_found`、新しい名前の手順がもうあるとき `procedure_already_exists` |
 | `delete_procedure` | `name` | 消して「手順 〈名前〉 を消した」。ないとき `procedure_not_found`、ほかの手順から呼ばれているとき `procedure_in_use`（説明に、直接呼んでいる手順の名前） |
-| `run_procedure` | `name` | 手順の再生中は `procedure_running`。先頭から順に実行し、「手順 〈名前〉 を再生した（操作 〈個数〉 個）」のあとに、撮った画像を撮った順に返す。失敗したらそこで止まり、`procedure_step_failed`（何番目のどの操作でどの `code` で止まったか）。実行済みの操作は元に戻さない |
+| `run_procedure` | `name`（必須）、`values` | 手順の再生中は `procedure_running`。`values` が手順のパラメータと合わなければ `procedure_values_mismatch`。先頭から順に実行し、「手順 〈名前〉 を再生した（操作 〈個数〉 個）」のあとに、撮った画像を撮った順に返す。失敗したらそこで止まり、`procedure_step_failed`（何番目のどの操作でどの `code` で止まったか）。実行済みの操作は元に戻さない |
 
-`call_procedure`（`{"name": 呼ぶ手順の名前}`）も、手順の中だけの操作（`call_procedure` というツールはない）で、保存したほかの手順を呼び、その手順の操作を先頭から順に実行してから次の操作に進む。保存の中では、呼ぶ手順を手順の id で結び、呼ばれる手順の名前を直しても切れない（[ADR 0017](docs/adr/0017-call-storage.md)）。`create_procedure`・`update_procedure` は、呼ぶ手順がない（`procedure_not_found`）・循環する（`procedure_call_cycle`）・展開すると入れ子が 5 段か実行する操作が 1000 個を超える（`procedure_too_large`）ときは保存しない。`update_procedure` は、直す手順を呼んでいる手順も、直した後の中身で見る。止まったときの二行目は、呼び出しの道筋（`手順 A の 2 番目の操作（call_procedure） → 手順 B の 3 番目の操作（press_key）で止まった：input_failed`）。振る舞いは [procedure-call.md](docs/design/procedure-call.md)。
+`call_procedure`（`{"name": 呼ぶ手順の名前, "values": 渡す値（省ける）}`）も、手順の中だけの操作（`call_procedure` というツールはない）で、保存したほかの手順を呼び、その手順の操作を先頭から順に実行してから次の操作に進む。保存の中では、呼ぶ手順を手順の id で結び、呼ばれる手順の名前を直しても切れない（[ADR 0017](docs/adr/0017-call-storage.md)）。`create_procedure`・`update_procedure` は、呼ぶ手順がない（`procedure_not_found`）・循環する（`procedure_call_cycle`）・展開すると入れ子が 5 段か実行する操作が 1000 個を超える（`procedure_too_large`）ときは保存しない。`update_procedure` は、直す手順を呼んでいる手順も、直した後の中身で見る。止まったときの二行目は、呼び出しの道筋（`手順 A の 2 番目の操作（call_procedure） → 手順 B の 3 番目の操作（press_key）で止まった：input_failed`）。振る舞いは [procedure-call.md](docs/design/procedure-call.md)。
+
+手順は、呼ばれるときに受け取る値（`parameters`。1〜20 個の `{"name", "type", "description"}`、`type` は `string` か `integer`）を決められる。`press_key` の `key`・`tap_screen` の `x` と `y`・`wait` の `milliseconds` には、値の代わりに参照 `{"parameter": 名前}` を書ける。値は `run_procedure` の `values`（`{"名前": 値}`）と、`call_procedure` の `values`（値か、呼ぶ側のパラメータの参照）で渡し、足りない・余る・種類が違うときは `procedure_values_mismatch` になる。渡した値は、エラーの説明とログに出さない。振る舞いは [procedure-values.md](docs/design/procedure-values.md)。
+
+```json
+{
+  "name": "位置をタップしてキーを押す",
+  "parameters": [
+    { "name": "key", "type": "string" },
+    { "name": "x", "type": "integer" },
+    { "name": "y", "type": "integer" }
+  ],
+  "operations": [
+    { "operation": "tap_screen", "arguments": { "x": { "parameter": "x" }, "y": { "parameter": "y" } } },
+    { "operation": "press_key", "arguments": { "key": { "parameter": "key" } } }
+  ]
+}
+```
 
 `wait`（`{"milliseconds": 1〜60000 の整数}`）は、手順の中だけの操作で、qata-agent を呼ばずに、少なくとも決めた時間だけ待って次に進む（`wait` というツールはない）。
 
@@ -95,7 +112,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 どんなときにどれを返すかの一覧は、設計の原因ごとの表を正にする。
 
 * ツールの結果で返すエラー：[take-screenshot.md の「失敗の原因」](docs/design/take-screenshot.md#失敗の原因)、[press-key.md の「失敗の原因」](docs/design/press-key.md#失敗の原因)、[tap-screen.md の「失敗の原因」](docs/design/tap-screen.md#失敗の原因)、[agent-client.md の「応答の見分け」](docs/design/agent-client.md#応答の見分け)・[「キーを押す応答の見分け」](docs/design/agent-client.md#キーを押す応答の見分け)・[「タップする応答の見分け」](docs/design/agent-client.md#タップする応答の見分け)と[「つなぐ・読むときの失敗」](docs/design/agent-client.md#つなぐ読むときの失敗)
-* 手順のツールで返すエラー：[procedures.md の「失敗の原因」](docs/design/procedures.md#失敗の原因)、[procedure-run.md の「失敗の原因」](docs/design/procedure-run.md#失敗の原因)、[playback.md の「失敗の原因」](docs/design/playback.md#失敗の原因)、[wait.md の「失敗の原因」](docs/design/wait.md#失敗の原因)、[procedure-call.md の「失敗の原因」](docs/design/procedure-call.md#失敗の原因)
+* 手順のツールで返すエラー：[procedures.md の「失敗の原因」](docs/design/procedures.md#失敗の原因)、[procedure-run.md の「失敗の原因」](docs/design/procedure-run.md#失敗の原因)、[playback.md の「失敗の原因」](docs/design/playback.md#失敗の原因)、[wait.md の「失敗の原因」](docs/design/wait.md#失敗の原因)、[procedure-call.md の「失敗の原因」](docs/design/procedure-call.md#失敗の原因)、[procedure-values.md の「失敗の原因」](docs/design/procedure-values.md#失敗の原因)
 * HTTP の口で返すエラー（ほかの端末から呼んだとき、`/mcp` のほかの道を呼んだときなど）：[mcp-endpoint.md の「HTTP の口の失敗」](docs/design/mcp-endpoint.md#http-の口の失敗)
 * 起動のときに止まる原因：[procedure-store.md の「起動の失敗」](docs/design/procedure-store.md#起動の失敗)と、[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)と、[press-key.md の KEY-CAUSE-05](docs/design/press-key.md#失敗の原因)
 
