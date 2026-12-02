@@ -22,6 +22,7 @@ from .db import open_database
 from .errors import ROUTING_PROBLEMS
 from .loopback import LoopbackOnly
 from .mcp import create_mcp_server
+from .mcp.cancel import StopRunOnCancel
 from .mcp.tools.operations import KeyPresser, ScreenTapper
 from .mcp.tools.screenshot import ScreenshotSource
 from .operations.key_names import key_names
@@ -45,13 +46,18 @@ class Backend:
         self._agent = agent
         self.procedures = procedures
 
+    # 三つの関数は、ツールが引数を確かめたあとに呼ぶ。再生中なら、qata-agent を呼ばずに
+    # procedure_running で断る（docs/design/playback.md の PLAY-STATE-05、ADR 0016）
     async def get_screenshot(self) -> bytes:
+        self.procedures.playback.ensure_idle()
         return await self._agent.get_screenshot()
 
     async def press_key(self, key: str) -> None:
+        self.procedures.playback.ensure_idle()
         await self._agent.press_key(key)
 
     async def tap(self, x: int, y: int) -> None:
+        self.procedures.playback.ensure_idle()
         await self._agent.tap(x, y)
 
 
@@ -115,5 +121,6 @@ def create_app(agent: Agent | None = None, engine: Engine | None = None) -> Fast
         exception_handlers={HTTPException: common_http_problem},
     )
     app.router.routes.extend(mcp_app.routes)
+    app.add_middleware(StopRunOnCancel, path=MCP_PATH)
     app.add_middleware(LoopbackOnly)
     return app

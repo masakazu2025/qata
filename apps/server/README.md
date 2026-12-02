@@ -63,7 +63,7 @@ claude mcp add --transport http qata-server http://127.0.0.1:8100/mcp
 
 ### 手順のツール
 
-操作を並べて名前を付けた手順を保存し、名前で再生する。手順の形は `contracts/schemas/procedure.schema.json`（名前 1〜64 文字・説明 500 文字まで・操作 1〜100 個。操作は `take_screenshot`・`press_key`・`tap_screen` で、名前と引数は同じ名前のツールと同じ）。
+操作を並べて名前を付けた手順を保存し、名前で再生する。手順の形は `contracts/schemas/procedure.schema.json`（名前 1〜64 文字・説明 500 文字まで・操作 1〜100 個。操作は `take_screenshot`・`press_key`・`tap_screen`・`wait` で、`wait` 以外は名前と引数が同じ名前のツールと同じ）。
 
 | ツール | 引数 | 返すもの |
 | --- | --- | --- |
@@ -73,9 +73,13 @@ claude mcp add --transport http qata-server http://127.0.0.1:8100/mcp
 | `update_procedure` | `create_procedure` と同じ | 説明と操作の並びを丸ごと置き換える。名前は変えない。ないとき `procedure_not_found` |
 | `rename_procedure` | `name`・`new_name`（どちらも必須） | 名前だけを直して「手順 〈名前〉 の名前を 〈新しい名前〉 に直した」。中身と、中で持つ手順ごとの id（ツールには出さない）は変えない。同じ名前なら何も変えずに同じ文字。ないとき `procedure_not_found`、新しい名前の手順がもうあるとき `procedure_already_exists` |
 | `delete_procedure` | `name` | 消して「手順 〈名前〉 を消した」。ないとき `procedure_not_found` |
-| `run_procedure` | `name` | 先頭から順に実行し、「手順 〈名前〉 を再生した（操作 〈個数〉 個）」のあとに、撮った画像を撮った順に返す。失敗したらそこで止まり、`procedure_step_failed`（何番目のどの操作でどの `code` で止まったか）。実行済みの操作は元に戻さない |
+| `run_procedure` | `name` | 手順の再生中は `procedure_running`。先頭から順に実行し、「手順 〈名前〉 を再生した（操作 〈個数〉 個）」のあとに、撮った画像を撮った順に返す。失敗したらそこで止まり、`procedure_step_failed`（何番目のどの操作でどの `code` で止まったか）。実行済みの操作は元に戻さない |
 
-再生は、始めに手順を一度だけ読み、すべての操作の引数を今の決まりで確かめ直してから実行する。再生の全体にかける時間の上限はない（操作ごとに qata-agent を待つ 15 秒だけ）。撮った画像は、再生の間メモリに持つ。
+`wait`（`{"milliseconds": 1〜60000 の整数}`）は、手順の中だけの操作で、qata-agent を呼ばずに、少なくとも決めた時間だけ待って次に進む（`wait` というツールはない）。
+
+再生中（`run_procedure` が再生を始めてから終わるまで。qata-server 全体で一つ）は、`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` を、qata-agent を呼ばずにすぐ `procedure_running`（二行目に再生中の手順の名前）で断る。手順を保存するツールは断らない。呼ぶ側が切れた・取り消した（`notifications/cancelled`）ときは、次の操作に進まずに止めて、再生中を解く（[playback.md](docs/design/playback.md)）。
+
+再生は、始めに手順を一度だけ読み、すべての操作の引数を今の決まりで確かめ直してから実行する。再生の全体にかける時間の上限はない（操作ごとに qata-agent を待つ 15 秒と、`wait` で決めた時間だけ）。撮った画像は、再生の間メモリに持つ。
 
 ### エラー
 
@@ -89,7 +93,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 どんなときにどれを返すかの一覧は、設計の原因ごとの表を正にする。
 
 * ツールの結果で返すエラー：[take-screenshot.md の「失敗の原因」](docs/design/take-screenshot.md#失敗の原因)、[press-key.md の「失敗の原因」](docs/design/press-key.md#失敗の原因)、[tap-screen.md の「失敗の原因」](docs/design/tap-screen.md#失敗の原因)、[agent-client.md の「応答の見分け」](docs/design/agent-client.md#応答の見分け)・[「キーを押す応答の見分け」](docs/design/agent-client.md#キーを押す応答の見分け)・[「タップする応答の見分け」](docs/design/agent-client.md#タップする応答の見分け)と[「つなぐ・読むときの失敗」](docs/design/agent-client.md#つなぐ読むときの失敗)
-* 手順のツールで返すエラー：[procedures.md の「失敗の原因」](docs/design/procedures.md#失敗の原因)、[procedure-run.md の「失敗の原因」](docs/design/procedure-run.md#失敗の原因)
+* 手順のツールで返すエラー：[procedures.md の「失敗の原因」](docs/design/procedures.md#失敗の原因)、[procedure-run.md の「失敗の原因」](docs/design/procedure-run.md#失敗の原因)、[playback.md の「失敗の原因」](docs/design/playback.md#失敗の原因)、[wait.md の「失敗の原因」](docs/design/wait.md#失敗の原因)
 * HTTP の口で返すエラー（ほかの端末から呼んだとき、`/mcp` のほかの道を呼んだときなど）：[mcp-endpoint.md の「HTTP の口の失敗」](docs/design/mcp-endpoint.md#http-の口の失敗)
 * 起動のときに止まる原因：[procedure-store.md の「起動の失敗」](docs/design/procedure-store.md#起動の失敗)と、[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)と、[press-key.md の KEY-CAUSE-05](docs/design/press-key.md#失敗の原因)
 

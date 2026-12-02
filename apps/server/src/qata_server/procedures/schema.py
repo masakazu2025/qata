@@ -10,7 +10,18 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import Any
 
-from ..operations.model import KEY, PRESS_KEY, TAKE_SCREENSHOT, TAP_SCREEN, X, Y
+from ..operations.model import (
+    KEY,
+    MAX_WAIT_MILLISECONDS,
+    MILLISECONDS,
+    MIN_WAIT_MILLISECONDS,
+    PRESS_KEY,
+    TAKE_SCREENSHOT,
+    TAP_SCREEN,
+    WAIT,
+    X,
+    Y,
+)
 
 NAME_PATTERN = (
     r"^[^\u0000-\u001f\u007f/\s]([^\u0000-\u001f\u007f/]*[^\u0000-\u001f\u007f/\s])?$"
@@ -59,10 +70,23 @@ def operation_schemas(key_names: Collection[str]) -> list[dict[str, Any]]:
         "required": [X, Y],
         "additionalProperties": False,
     }
+    wait_arguments: dict[str, Any] = {
+        "type": "object",
+        "properties": {
+            MILLISECONDS: {
+                "type": "integer",
+                "minimum": MIN_WAIT_MILLISECONDS,
+                "maximum": MAX_WAIT_MILLISECONDS,
+            }
+        },
+        "required": [MILLISECONDS],
+        "additionalProperties": False,
+    }
     return [
         _operation(TAKE_SCREENSHOT, NO_ARGUMENTS_SCHEMA),
         _operation(PRESS_KEY, key_arguments),
         _operation(TAP_SCREEN, position_arguments),
+        _operation(WAIT, wait_arguments),
     ]
 
 

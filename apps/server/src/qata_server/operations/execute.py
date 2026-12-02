@@ -16,14 +16,17 @@ from .model import (
     PRESS_KEY,
     TAKE_SCREENSHOT,
     TAP_SCREEN,
+    WAIT,
     ScreenPosition,
     parse_key_arguments,
     parse_position_arguments,
     parse_screenshot_arguments,
+    parse_wait_arguments,
 )
 
-# 手順に書ける操作の名前。操作を足すときは、ここと prepare() と execute() に足す
-OPERATION_NAMES = (TAKE_SCREENSHOT, PRESS_KEY, TAP_SCREEN)
+# 手順に書ける操作の名前。操作を足すときは、ここと prepare() と execute() に足す。
+# wait は同じ名前のツールがなく、qata-agent を呼ばない（execute() は通らず、再生が待つ）
+OPERATION_NAMES = (TAKE_SCREENSHOT, PRESS_KEY, TAP_SCREEN, WAIT)
 
 
 class OperationAgent(Protocol):
@@ -38,11 +41,12 @@ class OperationAgent(Protocol):
 
 @dataclass(frozen=True)
 class Step:
-    """引数を確かめ終えた操作。key か position は、操作の名前に合うものだけが入る。"""
+    """引数を確かめ終えた操作。key・position・milliseconds は名前に合うものだけ。"""
 
     name: str
     key: str | None = None
     position: ScreenPosition | None = None
+    milliseconds: int | None = None
 
 
 def prepare(
@@ -60,11 +64,16 @@ def prepare(
         return Step(name, key=parse_key_arguments(arguments, key_names))
     if name == TAP_SCREEN:
         return Step(name, position=parse_position_arguments(arguments))
+    if name == WAIT:
+        return Step(name, milliseconds=parse_wait_arguments(arguments))
     raise ValueError(name)
 
 
 async def execute(step: Step, agent: OperationAgent) -> bytes | None:
-    """操作を一つ実行する。take_screenshot は撮った PNG を返し、ほかは None。"""
+    """qata-agent を呼ぶ操作を一つ実行する。take_screenshot は撮った PNG、ほかは None。
+
+    wait は呼ばない（再生が待つ。docs/design/wait.md）。
+    """
     if step.name == TAKE_SCREENSHOT:
         return await agent.get_screenshot()
     if step.name == PRESS_KEY and step.key is not None:

@@ -15,6 +15,7 @@ import anyio.to_thread
 from .. import log
 from ..errors import Code, QataError
 from ..operations.execute import OperationAgent
+from ..operations.wait import Clock, MonotonicClock
 from .model import (
     Procedure,
     RenameResult,
@@ -22,6 +23,7 @@ from .model import (
     Summary,
     is_valid_name,
 )
+from .playback import Playback
 from .run import check_all, play
 
 logger = logging.getLogger(__name__)
@@ -56,10 +58,15 @@ class ProcedureService:
         store: ProcedureStore,
         agent: OperationAgent,
         key_names: Callable[[], Collection[str]],
+        playback: Playback | None = None,
+        clock: Clock | None = None,
     ) -> None:
         self._store = store
         self._agent = agent
         self._key_names = key_names
+        # 再生中かどうかは qata-server に一つ。ツールの断りも同じものを見る（ADR 0016）
+        self.playback = playback if playback is not None else Playback()
+        self._clock = clock if clock is not None else MonotonicClock()
 
     async def create(self, procedure: Procedure) -> None:
         if not await anyio.to_thread.run_sync(self._store.insert, procedure):
@@ -103,6 +110,8 @@ class ProcedureService:
 
     async def run(self, name: str) -> RunResult:
         """手順を先頭から順に実行する。止まったら procedure_step_failed を投げる。"""
-        procedure = await self.get(name)  # 始めに一度だけ読む（RUN-RULE-01）
-        steps = check_all(procedure, self._key_names())
-        return await play(name, steps, self._agent)
+        # 再生中なら、手順を読む前に procedure_running で断る（PLAY-STATE-07）
+        with self.playback.begin(name):
+            procedure = await self.get(name)  # 始めに一度だけ読む（RUN-RULE-01）
+            steps = check_all(procedure, self._key_names())
+            return await play(name, steps, self._agent, self._clock)

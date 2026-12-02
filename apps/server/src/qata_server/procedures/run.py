@@ -9,10 +9,14 @@ import logging
 from collections.abc import Collection
 from typing import cast
 
+import anyio
+import anyio.lowlevel
+
 from .. import log
 from ..errors import Code, QataError, to_code
 from ..operations.execute import OperationAgent, Step, execute
-from ..operations.model import names_text
+from ..operations.model import WAIT, names_text
+from ..operations.wait import Clock, wait_at_least
 from .model import OPERATION, Procedure, RunResult, check_operation
 
 logger = logging.getLogger(__name__)
@@ -31,26 +35,39 @@ def check_all(procedure: Procedure, key_names: Collection[str]) -> list[Step]:
     return steps
 
 
-async def play(name: str, steps: list[Step], agent: OperationAgent) -> RunResult:
-    """確かめ済みの操作を先頭から順に実行する。止まったら QataError を投げる。"""
+async def play(
+    name: str, steps: list[Step], agent: OperationAgent, clock: Clock
+) -> RunResult:
+    """確かめ済みの操作を先頭から順に実行する。止まったら QataError を投げる。
+
+    取り消されたら、次の操作に進まずに止め、取り消しの例外をそのまま投げる（PLAY-STOP）。
+    """
     with log.add_context(procedure=name):
         logger.info("手順の再生を始める（操作 %d 個）", len(steps))
         images: list[bytes] = []
-        for number, step in enumerate(steps, start=1):
-            image = await _run_step(name, number, step, agent)
-            if image is not None:
-                images.append(image)
+        finished = 0
+        try:
+            for number, step in enumerate(steps, start=1):
+                image = await _run_step(name, number, step, agent, clock)
+                if image is not None:
+                    images.append(image)
+                finished = number
+                # 取り消されていたら、ここで止まる（PLAY-STOP-02・03）
+                await anyio.lowlevel.checkpoint_if_cancelled()
+        except anyio.get_cancelled_exc_class():
+            logger.info("取り消しにより再生を止めた（%d 番目の操作の後）", finished)
+            raise
         logger.info("手順の再生が終わった")
     return RunResult(name, len(steps), tuple(images))
 
 
 async def _run_step(
-    name: str, number: int, step: Step, agent: OperationAgent
+    name: str, number: int, step: Step, agent: OperationAgent, clock: Clock
 ) -> bytes | None:
     with log.add_context(step=number, operation=step.name):
         logger.info("操作を実行する")
         try:
-            image = await execute(step, agent)
+            image = await _do(step, agent, clock)
         except Exception as exc:  # どの失敗も、止まった操作の結果にする
             code, message = to_code(exc)
             with log.add_context(code=code):
@@ -61,6 +78,16 @@ async def _run_step(
             raise step_failed(name, number, step.name, code, message) from exc
         logger.info("操作を実行した")
         return image
+
+
+async def _do(step: Step, agent: OperationAgent, clock: Clock) -> bytes | None:
+    if step.name == WAIT and step.milliseconds is not None:
+        logger.info("待つ（%d ミリ秒）", step.milliseconds)
+        await wait_at_least(step.milliseconds, clock)  # 取り消されたら、やめる
+        return None
+    # qata-agent を呼ぶ途中は、取り消されても切らず、終わるのを待つ（PLAY-STOP-02）
+    with anyio.CancelScope(shield=True):
+        return await execute(step, agent)
 
 
 def shown(operation: object) -> str:
