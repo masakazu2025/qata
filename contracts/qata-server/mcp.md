@@ -10,7 +10,7 @@ Claude Code などの MCP クライアントから、qata-server のツール（
 
 * 認証：なし（同じ端末からだけ受けるため）
 
-* 相手が同じ端末（ループバックのアドレス）でないときは、MCP に入る前に HTTP で断る。形は Problem Details（[../schemas/problem.schema.json](../schemas/problem.schema.json)）で、`code` は `client_not_allowed`、HTTP は `403`
+* 接続元が同じ端末（ループバックのアドレス）でないときは、MCP に入る前に HTTP で断る。形は Problem Details（[../schemas/problem.schema.json](../schemas/problem.schema.json)）で、`code` は `client_not_allowed`、HTTP は `403`
 
 * ブラウザを通した、ほかのサイトからの呼び出しと DNS リバインディングは、次で断る。確かめる順は、`POST` の `Content-Type` → `Host` → `Origin`
   * `Host` が `127.0.0.1`・`localhost`・`[::1]`（ポートは問わない）でなければ `421`（本文は `Invalid Host header`）
