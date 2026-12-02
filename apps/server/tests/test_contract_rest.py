@@ -16,6 +16,7 @@ from referencing import Registry, Resource
 from referencing.jsonschema import DRAFT202012
 
 from qata_server.errors import HTTP_PROBLEMS, Code, QataError
+from qata_server.rest.procedure_writes import router as write_router
 from qata_server.rest.procedures import router
 
 from .conftest import CONTRACTS
@@ -54,7 +55,7 @@ def test_paths_and_methods():
     """実装したパスとメソッドが、契約にある（契約が先に足されても落ちない）。"""
     ours = {
         (route.path, method.lower())
-        for route in router.routes
+        for route in [*router.routes, *write_router.routes]
         if isinstance(route, APIRoute)
         for method in route.methods or set[str]()
     }
@@ -132,3 +133,50 @@ async def test_problems_follow_contract():
     assert [r.status_code for r in responses] == [404, 415, 400, 422, 403, 421, 409]
     for response in responses:
         validate(f"{ROOT_ID}schemas/problem.schema.json", response.json())
+
+
+@pytest.mark.anyio
+async def test_write_responses_follow_contract():
+    """作る・直す・名前を直す・消すの本文と応答が、契約の形と状態。"""
+    app = build()
+    body: dict[str, Any] = {"name": "N", "operations": [SHOT]}
+    rename: dict[str, Any] = {"name": "N2"}
+    validate(component("RenameRequest"), rename)
+    async with client(app) as http:
+        saved = [
+            await http.post("/api/procedures", json=body),
+            await http.put("/api/procedures/N", json=body),
+            await http.patch("/api/procedures/N", json=rename),
+        ]
+        deleted = await http.delete("/api/procedures/N2")
+    assert [r.status_code for r in [*saved, deleted]] == [201, 200, 200, 204]
+    for response in saved:
+        validate(component("ProcedureSummary"), response.json())
+    assert deleted.content == b""
+
+
+@pytest.mark.anyio
+async def test_write_problems_follow_contract():
+    """作る・直す・名前を直す・消すのエラーが、problem の形で、契約にある状態。"""
+    app = build()
+    await save(app, "leaf", SHOT)
+    await save(app, "S", op("call_procedure", name="leaf"))
+    missing = {"name": "N", "operations": [op("call_procedure", name="x")]}
+    cycle = {"name": "N", "operations": [op("call_procedure", name="N")]}
+    calls: list[tuple[str, str, dict[str, Any]]] = [
+        ("post", "/api/procedures", {"json": []}),
+        ("post", "/api/procedures", {"json": {"name": "S", "operations": [SHOT]}}),
+        ("post", "/api/procedures", {"content": b"{}"}),
+        ("post", "/api/procedures", {"json": missing}),
+        ("post", "/api/procedures", {"json": cycle}),
+        ("put", "/api/procedures/N", {"json": {"name": "N", "operations": [SHOT]}}),
+        ("patch", "/api/procedures/x", {"json": {"name": "y"}}),
+        ("delete", "/api/procedures/leaf", {}),
+    ]
+    paths = openapi()["paths"]
+    async with client(app) as http:
+        for method, url, options in calls:
+            response = await http.request(method, url, **options)
+            key = url if url == "/api/procedures" else "/api/procedures/{name}"
+            assert str(response.status_code) in paths[key][method]["responses"]
+            validate(f"{ROOT_ID}schemas/problem.schema.json", response.json())

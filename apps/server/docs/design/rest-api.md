@@ -1,11 +1,11 @@
 # REST のインターフェース
 
-qata-web のために、手順の一覧・中身・再生を、HTTP の `/api/` で受ける。中身は MCP の `list_procedures`・`get_procedure`・`run_procedure` が呼ぶのと同じ `ProcedureService` の関数を呼ぶ。接続元・`Host`・`Origin` の確かめは [browser-guard.md](browser-guard.md)、再生中の分け合いと、呼んだ側の接続が切れたときの止め方は [playback.md](playback.md)。
+qata-web のために、手順の一覧・中身・再生を、HTTP の `/api/` で受ける（作る・直す・名前を直す・消すは [rest-write.md](rest-write.md)）。中身は MCP の `list_procedures`・`get_procedure`・`run_procedure` が呼ぶのと同じ `ProcedureService` の関数を呼ぶ。接続元・`Host`・`Origin` の確かめは [browser-guard.md](browser-guard.md)、再生中の分け合いと、呼んだ側の接続が切れたときの止め方は [playback.md](playback.md)。
 
-関わる要件：0010（requirements/0010-web-view-run/qata-server.md）
+関わる要件：0010（requirements/0010-web-view-run/qata-server.md）、0011（requirements/0011-web-edit/qata-server.md。パスとメソッド、`Content-Type`）
 関わる契約：contracts/qata-server/openapi.yaml、contracts/schemas/procedure.schema.json、contracts/schemas/problem.schema.json
 
-コード：`src/qata_server/rest/`（`procedures.py` エンドポイント、`body.py` 本文の受け取り、`answers.py` 例外を Problem に変える・ログ、`disconnect.py` 切断の見張り）、`src/qata_server/errors.py`（`code` と HTTP の状態の表）
+コード：`src/qata_server/rest/`（`procedures.py` エンドポイント、`body.py` 本文の受け取り、`answers.py` 例外を Problem に変える・ログ、`disconnect.py` 切断の見張り、`methods.py` 受け付けないメソッド）、`src/qata_server/errors.py`（`code` と HTTP の状態の表）
 テスト：`tests/rest/`
 
 ## やり取り（シーケンス図）
@@ -50,9 +50,12 @@ sequenceDiagram
 | REST-ROUTE-01 | `/api/procedures` | `GET` | 一覧（REST-GET） |
 | REST-ROUTE-02 | `/api/procedures/{name}` | `GET` | 中身（REST-GET） |
 | REST-ROUTE-03 | `/api/procedures/{name}/runs` | `POST` | 再生（REST-CHECK・REST-RUN） |
-| REST-ROUTE-04 | 上の三つ | ほかのメソッド（`OPTIONS`・`HEAD` も） | `405` `method_not_allowed`。`Allow` にそのパスのメソッド |
+| REST-ROUTE-04 | `/api/procedures`・`/api/procedures/{name}`・`/api/procedures/{name}/runs` | ほかのメソッド（`OPTIONS`・`HEAD` も） | `405` `method_not_allowed`。`Allow` にそのパスのメソッド（順に `GET, POST`・`GET, PUT, PATCH, DELETE`・`POST`） |
 | REST-ROUTE-05 | `/api/` の下のほかのパス | どれでも | `404` `not_found` |
 | REST-ROUTE-06 | `/api/procedures/`（末尾に `/`） | どれでも | 転送せず `404` `not_found` |
+| REST-ROUTE-08 | `/api/procedures` | `POST` | 作る（[rest-write.md](rest-write.md) の REST-NEW） |
+| REST-ROUTE-09 | `/api/procedures/{name}` | `PUT`・`PATCH` | 直す・名前を直す（REST-PUT・REST-PATCH） |
+| REST-ROUTE-10 | `/api/procedures/{name}` | `DELETE` | 消す（REST-DEL） |
 | REST-ROUTE-07 | 名前の中に `%2F` がある | どれでも | パスはパーセントデコードした後で見るので、`/` で区切られたパスになる。ほかのエンドポイントに当たれば、そのエンドポイントとして扱う（`POST /api/procedures/a%2Fruns` は手順 `a` の再生、`GET` なら `405`）。当たらなければ `404` `not_found`（`GET /api/procedures/a%2Fb`） |
 
 ## 手順を読む（条件の組み合わせの表）
@@ -70,7 +73,7 @@ sequenceDiagram
 
 ## `Content-Type`（値の範囲の表）
 
-`POST` だけで確かめる。パスとメソッドの後、本文の前。
+本文を受けるメソッド（`POST`・`PUT`・`PATCH`）で確かめる。パスとメソッドの後、本文の前。
 
 | 番号 | ヘッダー `Content-Type` | 結果 |
 | --- | --- | --- |
@@ -81,6 +84,8 @@ sequenceDiagram
 | REST-TYPE-05 | ない・空 | `415` |
 | REST-TYPE-06 | 似た別の型（`application/problem+json`・`application/jsonx`・`application/json, text/plain`） | `415` |
 | REST-TYPE-07 | ヘッダーが二つ以上 | `415` |
+| REST-TYPE-08 | 再生と作るの `POST`、`PUT`、`PATCH` | どれも REST-TYPE-01〜07 のとおり |
+| REST-TYPE-09 | `DELETE`・`GET` | `Content-Type` を見ない |
 
 ## 再生の本文（値の範囲の表）
 
@@ -128,7 +133,7 @@ sequenceDiagram
 
 ## ログ（条件の組み合わせの表）
 
-文脈の `operation` は、同じ中身の MCP のツールの名前（`list_procedures`・`get_procedure`・`run_procedure`）。`procedure` は、名前の決まりに合う名前だけ。
+作る・直す・名前を直す・消すは [rest-write.md の「ログ」](rest-write.md#ログ条件の組み合わせの表)。文脈の `operation` は、同じ中身の MCP のツールの名前（`list_procedures`・`get_procedure`・`run_procedure`）。`procedure` は、名前の決まりに合う名前だけ。
 
 | 番号 | 出来事 | レベル | 文と文脈 |
 | --- | --- | --- | --- |

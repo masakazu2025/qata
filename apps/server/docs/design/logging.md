@@ -53,7 +53,7 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 
 値を置き換えた手順の操作では、LOG-EVENT-07・08・17 に値も例外の文も出さない（VAL-HIDE-03〜05）。
 
-REST の呼び出しの出来事は [rest-api.md の「ログ」](rest-api.md#ログ条件の組み合わせの表)、ブラウザからの呼び出しを断った出来事は [browser-guard.md](browser-guard.md) の GUARD-FORM-03、画面のファイルの出来事は [web-files.md](web-files.md) の WEB-STATE と「失敗の原因」。
+REST の呼び出しの出来事は [rest-api.md の「ログ」](rest-api.md#ログ条件の組み合わせの表)と [rest-write.md の「ログ」](rest-write.md#ログ条件の組み合わせの表)（保存の出来事 LOG-EVENT-09〜11・18 は、REST から呼んでも同じ）、ブラウザからの呼び出しを断った出来事は [browser-guard.md](browser-guard.md) の GUARD-FORM-03、画面のファイルの出来事は [web-files.md](web-files.md) の WEB-STATE と「失敗の原因」。
 
 秘密：ログに出す値は、ツールの名前・手順の名前（決まりに合うもの）・操作の番号と名前・`code`・qata-agent の応答の型や状態・httpx の例外の `repr`・一覧の中のキーの名前・確かめたあとの座標の整数だけ。qata-agent の場所は起動のときに `@`・`?`・`#` を断る（[startup.md](startup.md)）ので、出しても秘密は入らないが、ログには出さない。
 

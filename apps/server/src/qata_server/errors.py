@@ -49,6 +49,16 @@ class QataError(Exception):
         self.message = message
 
 
+class CalleeNotFoundError(QataError):
+    """保存する手順の call_procedure の呼ぶ手順がない。
+
+    code は procedure_not_found のままで、HTTP の状態だけが違う（http_status）。
+    """
+
+    def __init__(self, message: str) -> None:
+        super().__init__(Code.PROCEDURE_NOT_FOUND, message)
+
+
 def to_code(exc: Exception) -> tuple[Code, str]:
     """例外を、契約の code と説明に変える。
 
@@ -79,6 +89,16 @@ HTTP_PROBLEMS: dict[Code, tuple[HTTPStatus, str]] = {
     Code.ORIGIN_NOT_ALLOWED: (HTTPStatus.FORBIDDEN, "Origin not allowed"),
     Code.PROCEDURE_NOT_FOUND: (HTTPStatus.NOT_FOUND, "Procedure not found"),
     Code.PROCEDURE_RUNNING: (HTTPStatus.CONFLICT, "Procedure running"),
+    Code.PROCEDURE_ALREADY_EXISTS: (HTTPStatus.CONFLICT, "Procedure already exists"),
+    Code.PROCEDURE_IN_USE: (HTTPStatus.CONFLICT, "Procedure in use"),
+    Code.PROCEDURE_CALL_CYCLE: (
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        "Procedure call cycle",
+    ),
+    Code.PROCEDURE_TOO_LARGE: (
+        HTTPStatus.UNPROCESSABLE_ENTITY,
+        "Procedure too large",
+    ),
     Code.UNSUPPORTED_MEDIA_TYPE: (
         HTTPStatus.UNSUPPORTED_MEDIA_TYPE,
         "Unsupported media type",
@@ -90,3 +110,13 @@ HTTP_PROBLEMS: dict[Code, tuple[HTTPStatus, str]] = {
     ),
     Code.INTERNAL_ERROR: (HTTPStatus.INTERNAL_SERVER_ERROR, "Internal Server Error"),
 }
+
+
+def http_status(code: Code, exc: Exception) -> HTTPStatus:
+    """code の HTTP の状態。code は HTTP_PROBLEMS にあるもの。
+
+    procedure_not_found は、パスの手順がなければ 404、本文の呼ぶ手順がなければ 422。
+    """
+    if isinstance(exc, CalleeNotFoundError):
+        return HTTPStatus.UNPROCESSABLE_ENTITY
+    return HTTP_PROBLEMS[code][0]

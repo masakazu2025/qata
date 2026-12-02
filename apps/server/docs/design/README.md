@@ -18,6 +18,7 @@
 | [wait.md](wait.md) | 手順の中の待つ操作 `wait` | `WAIT` | 値の範囲の表、条件の組み合わせの表、原因ごとの表 |
 | [procedure-store.md](procedure-store.md) | 手順の保存先（SQLite） | `STORE` | 条件の組み合わせの表、原因ごとの表、保存の形と振る舞いの表 |
 | [rest-api.md](rest-api.md) | qata-web 向けの REST のインターフェース（一覧・中身・再生） | `REST` | シーケンス図、条件の組み合わせの表、値の範囲の表、原因ごとの表 |
+| [rest-write.md](rest-write.md) | REST で手順を作る・直す・名前を直す・消す | `REST` | シーケンス図、値の範囲の表、条件の組み合わせの表、原因ごとの表 |
 | [browser-guard.md](browser-guard.md) | ブラウザからの呼び出しの確かめ（`Host`・`Origin`・`Sec-Fetch-Site`） | `GUARD` | 条件の組み合わせの表、値の範囲の表、原因ごとの表 |
 | [web-files.md](web-files.md) | 画面のファイルを配る | `WEB` | 条件の組み合わせの表、値の範囲の表、原因ごとの表 |
 | [agent-client.md](agent-client.md) | qata-agent の呼び出し | `AGT` | シーケンス図、条件の組み合わせの表、原因ごとの表、値の範囲の表 |
@@ -31,7 +32,7 @@
 * ツールの結果で返すエラー：[take-screenshot.md の「失敗の原因」](take-screenshot.md#失敗の原因)、[press-key.md の「失敗の原因」](press-key.md#失敗の原因)、[tap-screen.md の「失敗の原因」](tap-screen.md#失敗の原因)と、[agent-client.md の「つなぐ・読むときの失敗」](agent-client.md#つなぐ読むときの失敗)・[「応答の見分け」](agent-client.md#応答の見分け)・[「キーを押す応答の見分け」](agent-client.md#キーを押す応答の見分け)・[「タップする応答の見分け」](agent-client.md#タップする応答の見分け)
 * HTTP の口で返すエラー：[mcp-endpoint.md の「HTTP の口の失敗」](mcp-endpoint.md#http-の口の失敗)
 * 手順のツールの結果で返すエラー：[procedures.md の「失敗の原因」](procedures.md#失敗の原因)・[procedure-run.md の「失敗の原因」](procedure-run.md#失敗の原因)・[playback.md の「失敗の原因」](playback.md#失敗の原因)・[wait.md の「失敗の原因」](wait.md#失敗の原因)・[procedure-call.md の「失敗の原因」](procedure-call.md#失敗の原因)・[procedure-values.md の「失敗の原因」](procedure-values.md#失敗の原因)
-* REST のインターフェースと画面のファイルで返すエラー：[rest-api.md の「失敗の原因」](rest-api.md#失敗の原因)・[browser-guard.md の「失敗の原因」](browser-guard.md#失敗の原因)・[web-files.md の「失敗の原因」](web-files.md#失敗の原因)
+* REST のインターフェースと画面のファイルで返すエラー：[rest-api.md の「失敗の原因」](rest-api.md#失敗の原因)・[rest-write.md の「失敗の原因」](rest-write.md#失敗の原因)・[browser-guard.md の「失敗の原因」](browser-guard.md#失敗の原因)・[web-files.md の「失敗の原因」](web-files.md#失敗の原因)
 * 起動のときに止まる原因：[procedure-store.md の「起動の失敗」](procedure-store.md#起動の失敗)、[startup.md の「起動の失敗」](startup.md#起動の失敗)と、[press-key.md の KEY-CAUSE-05](press-key.md#失敗の原因)（キーの名前の一覧を読めない）
 
 ## 図や表とテストの決まり

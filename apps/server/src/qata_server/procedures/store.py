@@ -129,7 +129,7 @@ class SqlProcedureStore:
             rows = session.scalars(select(ProcedureRow)).all()
             found = [_to_procedure(row, names) for row in rows]
         found.sort(key=lambda procedure: procedure.name)
-        return [Summary(p.name, p.description or "", len(p.operations)) for p in found]
+        return [procedure.summary() for procedure in found]
 
     @_locked
     def replace(self, procedure: Procedure) -> bool:

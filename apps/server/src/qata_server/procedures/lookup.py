@@ -1,16 +1,17 @@
-"""名前で手順を指すツールの引数の確かめ。I/O はしない。
+"""名前で手順を指すツールの引数と、REST の本文の確かめ。I/O はしない。
 
 図や表は docs/design/procedures.md の PROC-ARGS-16〜24、
-docs/design/procedure-values.md の VAL-ARGS。
+docs/design/procedure-values.md の VAL-ARGS、rest-write.md の REST-JSON。
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from typing import Any, cast
 
 from ..operations.model import names_text
-from .model import NAME, invalid, parse_name
+from .definition import parse_procedure
+from .model import NAME, Procedure, invalid, parse_name
 from .references import VALUES
 from .values import parse_values
 
@@ -36,12 +37,43 @@ def parse_run_body(body: object) -> dict[str, Any]:
 
     本文の中身は、説明に載せない。
     """
-    if not isinstance(body, dict):
-        raise invalid("本文は、JSON のオブジェクトにする")
-    fields = cast("dict[str, Any]", body)
+    fields = _object(body)
     if any(key != VALUES for key in fields):
         raise invalid(f"本文の欄は、{VALUES} だけにする")
     return parse_values(fields.get(VALUES, {}))
+
+
+def parse_procedure_body(
+    tool: str,
+    body: object,
+    key_names: Collection[str],
+    path_name: str | None = None,
+) -> Procedure:
+    """REST の作る・直すの本文から、手順を取り出す（REST-JSON-03・04）。
+
+    確かめと説明は、同じ中身のツール tool と同じ。
+    path_name は直すときのパスの名前で、本文の name が違えば断る（REST-PUT-03）。
+    """
+    procedure = parse_procedure(tool, _object(body), key_names)
+    if path_name is not None and procedure.name != path_name:
+        raise invalid("本文の name は、パスの名前と同じにする（名前は PATCH で直す）")
+    return procedure
+
+
+def parse_rename_body(body: object) -> str:
+    """REST の名前を直す本文から、新しい名前を取り出す（REST-JSON-05〜07）。"""
+    fields = _object(body)
+    if any(key != NAME for key in fields):
+        raise invalid(f"本文の欄は、{NAME} だけにする")
+    if NAME not in fields:
+        raise invalid(f"本文には欄 {NAME} が要る")
+    return parse_name(fields[NAME])
+
+
+def _object(body: object) -> dict[str, Any]:
+    if not isinstance(body, dict):
+        raise invalid("本文は、JSON のオブジェクトにする")
+    return cast("dict[str, Any]", body)
 
 
 def _name_among(tool: str, args: Mapping[str, Any], known: tuple[str, ...]) -> str:

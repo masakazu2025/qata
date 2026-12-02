@@ -45,6 +45,10 @@ class Procedure:
     operations: tuple[dict[str, Any], ...]
     parameters: tuple[Parameter, ...] = ()
 
+    def summary(self) -> Summary:
+        """一覧の一件。説明がなければ空の文字。"""
+        return Summary(self.name, self.description or "", len(self.operations))
+
     def as_document(self) -> dict[str, Any]:
         """get_procedure と REST が返す形。省いて保存した欄は出さない。"""
         body: dict[str, Any] = {"name": self.name}
@@ -75,19 +79,17 @@ class Summary:
     description: str
     operation_count: int
 
+    def as_document(self) -> dict[str, Any]:
+        return {
+            "name": self.name,
+            "description": self.description,
+            "operation_count": self.operation_count,
+        }
+
 
 def list_document(found: list[Summary]) -> dict[str, Any]:
     """list_procedures と REST の一覧が返す形。"""
-    return {
-        "procedures": [
-            {
-                "name": one.name,
-                "description": one.description,
-                "operation_count": one.operation_count,
-            }
-            for one in found
-        ]
-    }
+    return {"procedures": [one.as_document() for one in found]}
 
 
 @dataclass(frozen=True)
