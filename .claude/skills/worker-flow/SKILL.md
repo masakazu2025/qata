@@ -25,9 +25,9 @@ description: アプリの作業者（qata-agent・qata-server・qata-web）が�
 
 1. 設計の図や表を書く（スキル design-models）。コードとテストより先に書く
 2. 図や表からテストを作る。どのテストにも、確かめている番号を書く
-3. コードを書き、`apps/<アプリ>/README.md` にある確認（テスト・lint・型チェック・import の向きなど）と、リポジトリの根での `python -I .github/scripts/check_code_size.py <アプリ> --strict`・`node .github/scripts/check-pr-diff.mjs` を、すべて手元で通す。環境変数 `QATA_UNATTENDED=1` のとき（人がいない間で、画面がロックされている）は、対話できるデスクトップの画面が要るテスト（マーカーを付けたもの）を外して回し、外したテストと回し方を PR の説明の「動かし方」に書く
+3. コードを書き、`apps/<アプリ>/README.md` にある確認（テスト・lint・型チェック・import の向きなど）と、リポジトリの根での `python -I .github/scripts/check_code_size.py <アプリ> --strict`・`node .github/scripts/check-pr-diff.mjs` を、すべてローカルで通す。環境変数 `QATA_UNATTENDED=1` のとき（人がいない間で、画面がロックされている）は、対話できるデスクトップの画面が要るテスト（マーカーを付けたもの）を外して実行し、外したテストと実行のしかたを PR の説明の「動かし方」に書く
 
-* 対話できるデスクトップの画面が要るテスト（画面を撮る、入力をその画面に送る、など）にはマーカーを付け、マーカーだけで外して回せるようにする（pytest なら `real_screen` の印。`--strict-markers` なので、`pyproject.toml` の `markers` に登録する）
+* 対話できるデスクトップの画面が要るテスト（画面を撮る、入力をその画面に送る、など）にはマーカーを付け、マーカーだけで外して実行できるようにする（pytest なら `real_screen` のマーカー。`--strict-markers` なので、`pyproject.toml` の `markers` に登録する）
 
 * 実装の方針は仮に決めて進める。止まって聞かない
 * 構造を大きく変える判断が要るとき（app-structure.md の形から外れるときも）と、契約どおりに作れないときだけ、作り始める前に手を止め、理由と案を報告して返す
