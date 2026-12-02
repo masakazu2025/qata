@@ -29,6 +29,7 @@ from .model import (
 from .plan import build_plan
 from .playback import Playback
 from .run import play
+from .stored_calls import Snapshot
 
 logger = logging.getLogger(__name__)
 
@@ -38,7 +39,7 @@ class ProcedureStore(Protocol):
 
     def get(self, name: str) -> Procedure | None: ...
 
-    def snapshot(self) -> dict[str, Procedure]: ...
+    def snapshot(self) -> Snapshot: ...
 
     def summaries(self) -> list[Summary]: ...
 
@@ -94,14 +95,14 @@ class ProcedureService:
         # 確かめと保存の間に、ほかの保存・名前の直し・消すを入れない（CALL-SAVE-01）
         self._writes = anyio.Lock()
 
-    async def read_graph(self) -> dict[str, Procedure]:
-        """すべての手順を、名前をキーにして一度に読む。"""
+    async def read_graph(self) -> Snapshot:
+        """すべての手順を、名前をキーにして一度に読む（読めない手順は名前だけ）。"""
         return await anyio.to_thread.run_sync(self._store.snapshot)
 
     async def create(self, procedure: Procedure) -> None:
         async with self._writes:
             graph = await self.read_graph()
-            if procedure.name in graph:
+            if graph.has(procedure.name):
                 raise already_exists(procedure.name)
             self._check_calls(procedure, graph)
             if not await anyio.to_thread.run_sync(self._store.insert, procedure):
@@ -109,10 +110,10 @@ class ProcedureService:
         with log.add_context(procedure=procedure.name):
             logger.info("手順を保存した")
 
-    def _check_calls(self, procedure: Procedure, graph: dict[str, Procedure]) -> None:
+    def _check_calls(self, procedure: Procedure, graph: Snapshot) -> None:
         """呼び出しの確かめ。当たったら、断ったことをログに出して投げる（CALL-LOG-02）。"""
         try:
-            check_calls(procedure, graph)
+            check_calls(procedure, graph.procedures, graph.unreadable)
         except QataError as exc:
             with log.add_context(procedure=procedure.name, code=exc.code):
                 logger.info("保存の確かめで断った")
@@ -130,7 +131,7 @@ class ProcedureService:
     async def update(self, procedure: Procedure) -> None:
         async with self._writes:
             graph = await self.read_graph()
-            if procedure.name not in graph:
+            if not graph.has(procedure.name):
                 raise not_found(procedure.name)
             self._check_calls(procedure, graph)
             if not await anyio.to_thread.run_sync(self._store.replace, procedure):
@@ -153,9 +154,14 @@ class ProcedureService:
     async def delete(self, name: str) -> None:
         async with self._writes:
             graph = await self.read_graph()
-            if name not in graph:
+            if not graph.has(name):
                 raise not_found(name)
-            users = direct_callers(graph, name)
+            # 読めない手順も消せる（ツールから直せるように。CALL-CAUSE-08）
+            users = (
+                []
+                if name in graph.unreadable
+                else direct_callers(graph.procedures, name)
+            )
             if users:
                 raise in_use(name, users)
             if not await anyio.to_thread.run_sync(self._store.remove, name):
@@ -169,8 +175,14 @@ class ProcedureService:
         with self.playback.begin(name):
             # 呼び出しをたどって届く手順も含め、始めに一度だけ読む（RUN-RULE-01）
             graph = await self.read_graph()
-            if name not in graph:
+            if name in graph.unreadable:
+                raise ValueError(
+                    "保存した手順が読めない"
+                )  # internal_error（RUN-CAUSE-08）
+            if name not in graph.procedures:
                 raise not_found(name)
-            plan = build_plan(name, graph, self._key_names())
-            count = len(graph[name].operations)
+            plan = build_plan(
+                name, graph.procedures, self._key_names(), graph.unreadable
+            )
+            count = len(graph.procedures[name].operations)
             return await play(name, count, plan, self._agent, self._clock)

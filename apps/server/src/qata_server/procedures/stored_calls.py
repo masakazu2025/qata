@@ -7,11 +7,27 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from dataclasses import dataclass
 from typing import Any, cast
 
-from .model import ARGUMENTS, CALL_PROCEDURE, NAME, OPERATION, call_name
+from .model import ARGUMENTS, CALL_PROCEDURE, NAME, OPERATION, Procedure, call_name
 
 PROCEDURE_ID = "procedure_id"
+
+
+@dataclass(frozen=True)
+class Snapshot:
+    """保存先から一度に読んだ手順の全体。
+
+    読めない手順（保存先が手で直されたなど）は、名前だけを unreadable に持つ。
+    読めない手順が一つあっても、関係のない手順の保存・再生は止めない（CALL-CAUSE-08）。
+    """
+
+    procedures: dict[str, Procedure]
+    unreadable: frozenset[str] = frozenset()
+
+    def has(self, name: str) -> bool:
+        return name in self.procedures or name in self.unreadable
 
 
 def to_stored(

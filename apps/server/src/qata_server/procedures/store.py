@@ -18,7 +18,7 @@ from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ..db.base import Base
 from .model import Procedure, RenameResult, Summary
-from .stored_calls import from_stored, to_stored
+from .stored_calls import Snapshot, from_stored, to_stored
 
 
 class ProcedureRow(Base):
@@ -74,12 +74,21 @@ class SqlProcedureStore:
             return None if row is None else _to_procedure(row, _names(session))
 
     @_locked
-    def snapshot(self) -> dict[str, Procedure]:
-        """すべての手順を、名前をキーにして一度に読む（呼び出しは名前にして返す）。"""
+    def snapshot(self) -> Snapshot:
+        """すべての手順を、名前をキーにして一度に読む（呼び出しは名前にして返す）。
+
+        読めない手順は、名前だけを unreadable に入れる（CALL-CAUSE-08）。
+        """
+        found: dict[str, Procedure] = {}
+        unreadable: set[str] = set()
         with Session(self._engine) as session:
             names = _names(session)
-            rows = session.scalars(select(ProcedureRow)).all()
-            return {row.name: _to_procedure(row, names) for row in rows}
+            for row in session.scalars(select(ProcedureRow)).all():
+                try:
+                    found[row.name] = _to_procedure(row, names)
+                except ValueError:
+                    unreadable.add(row.name)
+        return Snapshot(found, frozenset(unreadable))
 
     @_locked
     def summaries(self) -> list[Summary]:

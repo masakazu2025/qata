@@ -65,19 +65,29 @@ def shown(operation: object) -> str:
 
 
 def build_plan(
-    name: str, graph: Mapping[str, Procedure], key_names: Collection[str]
+    name: str,
+    graph: Mapping[str, Procedure],
+    key_names: Collection[str],
+    unreadable: frozenset[str] = frozenset(),
 ) -> list[PlanStep]:
-    """name の手順を再生したときに実行する操作の並び。確かめて当たれば、投げる。"""
-    walk = _Walk(graph, key_names)
+    """name の手順を再生したときに実行する操作の並び。確かめて当たれば、投げる。
+
+    呼ぶ手順が保存先で読めないときは、ValueError（internal_error。CALL-CAUSE-08）。
+    """
+    walk = _Walk(graph, key_names, unreadable)
     walk.visit(name, (), (name,))
     return walk.steps
 
 
 class _Walk:
     def __init__(
-        self, graph: Mapping[str, Procedure], key_names: Collection[str]
+        self,
+        graph: Mapping[str, Procedure],
+        key_names: Collection[str],
+        unreadable: frozenset[str],
     ) -> None:
         self._graph = graph
+        self._unreadable = unreadable
         self._key_names = key_names
         self.steps: list[PlanStep] = []
 
@@ -103,6 +113,8 @@ class _Walk:
     def _enter(
         self, callee: str, here: tuple[Frame, ...], stack: tuple[str, ...]
     ) -> None:
+        if callee in self._unreadable:
+            raise ValueError("呼ぶ手順が保存先で読めない")
         if callee not in self._graph:
             raise step_failed(
                 here, Code.PROCEDURE_NOT_FOUND, f"呼ぶ手順 {callee} がない"

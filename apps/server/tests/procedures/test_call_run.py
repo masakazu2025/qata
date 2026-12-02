@@ -11,6 +11,7 @@ from sqlalchemy import Engine, text
 
 from qata_server.errors import Code, QataError
 from qata_server.procedures.model import Procedure
+from qata_server.procedures.stored_calls import Snapshot
 
 from .fakes import (
     OPS,
@@ -21,7 +22,7 @@ from .fakes import (
     make_service,
     make_store,
 )
-from .test_calls import call, proc, refused
+from .test_calls import WAIT, call, proc, refused
 
 pytestmark = pytest.mark.anyio
 
@@ -92,7 +93,9 @@ async def test_check_before_start_reaches_called_operations():
     bad = {"operation": "press_key", "arguments": {"key": "Nope"}}
     await service.create(proc("B", KEY))
     await service.create(proc("A", KEY, call("B")))
-    service._store.replace(proc("B", KEY, bad))  # pyright: ignore[reportPrivateUsage]
+    service._store.replace(  # pyright: ignore[reportPrivateUsage]  # テストだけが中を見る
+        proc("B", KEY, bad)
+    )
     got = await stopped(service)
     first = got.message.splitlines()[0]
     assert first == (
@@ -104,8 +107,8 @@ async def test_check_before_start_reaches_called_operations():
 
 
 def graph_of(*procedures: Procedure) -> Callable[[], Any]:
-    async def read() -> dict[str, Procedure]:
-        return {one.name: one for one in procedures}
+    async def read() -> Snapshot:
+        return Snapshot({one.name: one for one in procedures})
 
     return read
 
@@ -180,7 +183,7 @@ async def test_run_uses_what_was_read_at_the_start():
 async def test_dangling_call_is_internal_error():
     """CALL-RUN-08、CALL-CAUSE-07：保存した呼び出しの先が読めなければ、操作は始まらず、例外のまま。"""
     store = make_store()
-    engine: Engine = store._engine  # pyright: ignore[reportPrivateUsage]
+    engine: Engine = store._engine  # pyright: ignore[reportPrivateUsage]  # テストだけが中を見る
     body = '[{"operation": "call_procedure", "arguments": {"procedure_id": "zzz"}}]'
     with engine.begin() as connection:
         connection.execute(
@@ -189,16 +192,16 @@ async def test_dangling_call_is_internal_error():
         )
     agent = FakeAgent()
     service = make_service(agent, store=store)
-    with pytest.raises(ValueError, match="呼び出しの先"):
+    with pytest.raises(ValueError, match="読めない"):
         await service.run("A")
     assert agent.calls == []
 
 
-async def running(clock: GateClock):
-    agent = FakeAgent()
-    backend = make_backend(agent, clock=clock)
-    await backend.procedures.create(proc("B", WAIT_LONG))
-    await backend.procedures.create(proc("A", KEY, call("B")))
+async def running(clock: GateClock, agent: FakeAgent | None = None):
+    """A は press_key → B を呼ぶ → take_screenshot。B は wait（長い）→ tap_screen。"""
+    backend = make_backend(agent or FakeAgent(), clock=clock)
+    await backend.procedures.create(proc("B", WAIT_LONG, TAP))
+    await backend.procedures.create(proc("A", KEY, call("B"), SHOT))
     return backend
 
 
@@ -210,7 +213,8 @@ async def test_playback_rules_hold_while_a_called_procedure_runs(
 ):
     """CALL-BUSY-01、CALL-BUSY-02、CALL-BUSY-03、CALL-PATH-04、CALL-LOG-01"""
     clock = GateClock()
-    backend = await running(clock)
+    agent = FakeAgent()
+    backend = await running(clock, agent)
     with anyio.CancelScope() as scope:
         async with anyio.create_task_group() as tg:
             tg.start_soon(backend.procedures.run, "A")
@@ -222,6 +226,8 @@ async def test_playback_rules_hold_while_a_called_procedure_runs(
             await backend.procedures.update(proc("B", KEY))  # 直すのは断らない
             scope.cancel()
     assert not backend.procedures.playback.is_running
+    # 取り消した後は、呼ばれる手順の次の操作にも、呼ぶ側の次の操作にも進まない
+    assert agent.calls == [("key", "KeyA")]
     text_ = "\n".join(log_lines())
     assert (
         "取り消しにより再生を止めた（手順 A の 1 番目の操作（press_key）の後）" in text_
@@ -282,3 +288,65 @@ async def test_wait_clock_is_used_in_called_procedure():
     await service.create(proc("A", call("B")))
     await service.run("A")
     assert clock.slept == [5.0]
+
+
+def corrupt(store: Any, name: str) -> None:
+    """保存先の中身を手で壊す（操作の並びが並びでない）。"""
+    engine: Engine = store._engine  # pyright: ignore[reportPrivateUsage]  # テストだけが中を見る
+    with engine.begin() as connection:
+        connection.execute(
+            text("update procedures set operations = '\"x\"' where name = :name"),
+            {"name": name},
+        )
+
+
+async def test_one_unreadable_procedure_does_not_stop_the_others():
+    """CALL-CAUSE-08、CALL-RUN-08：読めない手順があっても、関係のない手順はそのまま使える。"""
+    agent = FakeAgent()
+    store = make_store()
+    service = make_service(agent, store=store)
+    await service.create(proc("X", KEY))
+    await service.create(proc("Y", WAIT))
+    await service.create(proc("U", KEY))
+    await service.create(proc("A", call("U")))
+    corrupt(store, "U")
+    await service.create(proc("Z", KEY))
+    await service.update(proc("X", KEY, KEY))
+    assert (await service.run("X")).operation_count == 2
+    await service.rename("Y", "Y2")
+    # 読めない手順に触れるものは internal_error（例外のまま）
+    with pytest.raises(ValueError, match="読めない"):
+        await service.run("U")
+    with pytest.raises(ValueError, match="読めない"):
+        await service.run("A")
+    with pytest.raises(ValueError, match="読めない"):
+        await service.create(proc("C", call("U")))
+    assert (await refused(service.create(proc("U", KEY)))).code == (
+        Code.PROCEDURE_ALREADY_EXISTS
+    )
+    # 読めない手順は、ツールから消して直せる（呼ばれていても）
+    await service.delete("U")
+    with pytest.raises(ValueError, match="読めない"):  # A の呼び出しの先は、もうない
+        await service.run("A")
+
+
+async def test_one_thousand_operations_run_and_the_next_one_stops():
+    """CALL-RUN-06、CALL-RANGE-02：1000 個は流れ、1001 個目で止まる。"""
+    agent = FakeAgent()
+    service = make_service(agent)
+    query = proc("Q", *[KEY] * 100)
+    service.read_graph = graph_of(  # type: ignore[method-assign]
+        proc("A", *[call("Q")] * 10), query
+    )
+    await service.run("A")
+    assert len(agent.calls) == 1000
+    agent = FakeAgent()
+    service = make_service(agent)
+    service.read_graph = graph_of(  # type: ignore[method-assign]
+        proc("A", *[call("Q")] * 10, KEY), query
+    )
+    got = await stopped(service)
+    assert got.message.splitlines()[0] == (
+        "手順 A の 11 番目の操作（press_key）で止まった：procedure_too_large"
+    )
+    assert agent.calls == []

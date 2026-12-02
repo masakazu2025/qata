@@ -43,19 +43,25 @@ def direct_callers(graph: Graph, name: str) -> list[str]:
     return sorted(callers_by_name(graph).get(name, set()) - {name})
 
 
-def check_calls(root: Procedure, graph: Graph) -> None:
+def check_calls(
+    root: Procedure, graph: Graph, unreadable: frozenset[str] = frozenset()
+) -> None:
     """保存する手順 root を、今ある手順 graph の上で確かめる（CALL-CHECK）。
 
     順に、呼ぶ手順がある・循環しない・大きすぎない。最初に当たったものだけを投げる。
     """
     whole = {**graph, root.name: root}  # 保存する自分の名前も、あるものとして見る
-    _check_exists(root, whole)
+    _check_exists(root, whole, unreadable)
     _check_cycle(root, whole)
     _check_size(root, whole)
 
 
-def _check_exists(root: Procedure, graph: Graph) -> None:
+def _check_exists(root: Procedure, graph: Graph, unreadable: frozenset[str]) -> None:
     for number, callee in calls_of(root):
+        if callee in unreadable:
+            raise ValueError(
+                "呼ぶ手順が保存先で読めない"
+            )  # internal_error（CALL-CAUSE-08）
         if callee not in graph:
             raise QataError(
                 Code.PROCEDURE_NOT_FOUND,
@@ -80,7 +86,7 @@ def _way_to(
     """current から呼び出しをたどって target に着く道筋（current から target まで）。"""
     if current == target:
         return [current]
-    if current in seen:
+    if current in seen or current not in graph:  # 読めない手順は、たどれない
         return None
     seen.add(current)
     for _, callee in calls_of(graph[current]):
@@ -125,6 +131,10 @@ def _measure(
     """
     if name in memo:
         return memo[name]
+    if (
+        name not in graph
+    ):  # 読めない手順は、深さ 1・操作 1 個として数える（CALL-CAUSE-08）
+        return 1, 1
     depth, count = 1, 0
     for operation in graph[name].operations:
         callee = call_name(operation)

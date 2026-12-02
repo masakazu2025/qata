@@ -165,7 +165,7 @@ MCP の SDK は引数を `inputSchema` で確かめないので、ツールの�
 | PROC-CAUSE-02 | その名前の手順がない（決まりに合わない名前も） | `get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` | `procedure_not_found`。説明は「手順 〈名前〉 がない」。決まりに合わない名前のときは名前を載せず、「その名前の手順はない（名前の決まりに合わない）」 | 名前の手順がないこと。名前は呼んだ側が渡した値（決まりに合うときだけ載せる） |
 | PROC-CAUSE-03 | 同じ名前の手順がもうある | `create_procedure`、`rename_procedure`（`new_name`） | `procedure_already_exists`。説明は「手順 〈名前〉 がもうある」（`rename_procedure` では新しい名前）。今ある手順は変えない | 同じ名前があること |
 | PROC-CAUSE-04 | 保存に失敗した（ファイルに書けない・壊れている・ディスクがいっぱいなど） | 保存先 | `internal_error`（説明なし）。書きかけは取り消す（トランザクション）。様子はログに出す | なし |
-| PROC-CAUSE-05 | 保存した中身が読めない（保存先の中身が手で直されたなど） | `get_procedure`・`list_procedures` | `internal_error`（説明なし）。様子はログに出す | なし |
+| PROC-CAUSE-05 | 保存した中身が読めない（保存先の中身が手で直されたなど） | `get_procedure`・`list_procedures`。ほかのツールへの広がりは CALL-CAUSE-08 | `internal_error`（説明なし）。様子はログに出す | なし |
 | PROC-CAUSE-06 | ほかのどれでもない例外 | どこでも | `internal_error` | なし |
 
 PROC-CAUSE-04・05 は、要件にも契約にもなく、保存先に SQLite を選んだことで生まれた原因。ログ：ツールが呼ばれたこと・返した `code` は [logging.md](logging.md) の LOG-EVENT-01〜04。保存・直す・消すは LOG-EVENT-09〜11・18。呼び出しの確かめと消すときの断りは [procedure-call.md](procedure-call.md) の CALL-CAUSE。

@@ -134,6 +134,9 @@ async def test_operation_count_limit():
     service = make_service()
     await service.create(proc("Q", *[WAIT] * 100))
     await service.create(proc("R10", *[call("Q")] * 10))
+    over = await refused(service.create(proc("R1001", *[call("Q")] * 10, WAIT)))
+    assert over.code == Code.PROCEDURE_TOO_LARGE
+    assert "1001 個になる" in over.message
     got = await refused(service.create(proc("R11", *[call("Q")] * 11)))
     assert got.code == Code.PROCEDURE_TOO_LARGE
     assert (

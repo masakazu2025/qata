@@ -31,7 +31,9 @@
 
 ## 保存のときの確かめ（条件の組み合わせの表）
 
-`create_procedure`・`update_procedure`。PROC-ARGS・`procedure_already_exists`（create）・`procedure_not_found`（update）の後に、次を上から順に確かめる。最初に当たったものだけを返し、保存しない・今ある手順も変えない。
+`create_procedure`・`update_procedure`。PROC-ARGS の後、同じ名前がもうある（`create_procedure`。CALL-CHECK-06）・ない名前（`update_procedure`）の後に、次を上から順に確かめる。
+
+CALL-CHECK-06：`create_procedure` で同じ名前がもうあるときは、呼ぶ手順の確かめより先に `procedure_already_exists`（例：もうある A で A を呼ぶ手順の `create_procedure`）。最初に当たったものだけを返し、保存しない・今ある手順も変えない。
 
 | 番号 | 確かめること | 当たったときの `code` と説明 |
 | --- | --- | --- |
@@ -40,7 +42,6 @@
 | CALL-CHECK-03 | 入れ子の深さが 5 段を超える手順ができる | `procedure_too_large`「手順 〈名前〉 を展開すると、入れ子の深さが 〈段数〉 段になる（5 段まで）」。操作の番号は言わない |
 | CALL-CHECK-04 | 実行する操作が 1000 個を超える手順ができる | `procedure_too_large`「手順 〈名前〉 を展開すると、実行する操作が 〈個数〉 個になる（1000 個まで）」 |
 | CALL-CHECK-05 | `update_procedure` で、直す手順を呼んでいる手順（呼び出しをたどって届くものすべて）が、直した後の中身で CALL-CHECK-03・04 に当たる | 同じ `procedure_too_large`。名前は、超えた手順のうち、名前のコードポイントの順で先のもの。深さを先に見る。直す手順は保存しない |
-| CALL-CHECK-06 | 同じ名前がもうある（`create_procedure`）。呼ぶ手順の確かめより先 | `procedure_already_exists`（例：もうある A で A を呼ぶ手順の `create_procedure`） |
 | CALL-CHECK-07 | どれにも当たらない | 保存する。呼ぶ手順は、保存の中で手順の id で結ぶ |
 
 | 番号 | 振る舞い |
@@ -68,7 +69,7 @@
 | CALL-RUN-05 | 始める前の確かめ | 実行する順に歩き、最初に当たった操作で、qata-agent を一度も呼ばずに `procedure_step_failed`。元の `code` は、操作の引数が誤り `invalid_arguments`、呼ぶ手順がない `procedure_not_found`、循環 `procedure_call_cycle`、大きすぎ `procedure_too_large`。一つの `call_procedure` では、ない・循環・深さの順に見る |
 | CALL-RUN-06 | 実行する操作が 1000 個を超える（保存した後に手順が足されたなど） | 1001 個目の操作を含む、一番内側の `call_procedure`（呼び出しの中でなければ、その操作）が、道筋の最後の一段。元の `code` は `procedure_too_large` |
 | CALL-RUN-07 | 結果の文字 | 「手順 〈指した手順の名前〉 を再生した（操作 〈その手順に書いた操作の個数〉 個）」 |
-| CALL-RUN-08 | 呼ぶ手順が保存先で読めない・中身が決まりから外れている | 保存先の中身が読めないときは `internal_error`（操作は始まらない）。決まりから外れた操作は CALL-RUN-05 |
+| CALL-RUN-08 | 再生する手順、または呼ぶ手順が保存先で読めない（CALL-CAUSE-07・08） | `internal_error`（`procedure_step_failed` ではない。操作は始まらない）。中身が決まりから外れた操作は CALL-RUN-05 |
 
 ## 止まったところの道筋（条件の組み合わせの表）
 
@@ -131,16 +132,17 @@ sequenceDiagram
 | CALL-CAUSE-04 | 呼ばれている手順を消そうとした | `delete_procedure`（CALL-DEL-01） | `procedure_in_use` | 直接呼んでいる手順の名前 |
 | CALL-CAUSE-05 | 始める前の確かめで当たった（引数・ない・循環・大きすぎ） | `run_procedure`（CALL-RUN-05・06） | `procedure_step_failed`。元の `code` は保存のときと同じ。一つも実行しない | 道筋と元の `code` |
 | CALL-CAUSE-06 | 呼ばれる手順の中の操作が失敗した | `run_procedure`（CALL-RUN-03） | `procedure_step_failed`。元の `code` は、その操作を同じ名前のツールで呼んだときと同じ | 道筋と元の `code`・元の説明 |
-| CALL-CAUSE-07 | 保存した呼び出しの先が読めない（保存先が手で直されたなど） | 読むとき | `internal_error`（説明なし） | なし |
+| CALL-CAUSE-07 | 保存した呼び出しの先がない・操作の並びの形が違う（保存先が手で直されたなど）。その手順が「読めない手順」になる | 読むとき | `get_procedure`・`list_procedures` は `internal_error`（説明なし。PROC-CAUSE-05） | なし |
+| CALL-CAUSE-08 | 読めない手順が一つあるときの、ほかのツール（作り方で手順の全体を読むので、広がり方を決める） | `create_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` | 関係のない手順は、今までどおり使える。`delete_procedure` は、読めない手順も消せる（呼ばれているかは見ない。ツールから直せるように）。読めない手順の `run_procedure`、読めない手順を呼ぶ手順の保存・再生は `internal_error`。読めない手順と同じ名前の `create_procedure` は `procedure_already_exists`。読めない手順の `update_procedure` は置き換えられる。深さと個数を数えるときは、読めない手順を 1 段・操作 1 個と数える | なし（ログに様子を出す） |
 
-CALL-CAUSE-07 は、作り方（id で結ぶ）を選んだことで生まれた原因。ログには、秘密になるものを出さない（出すのは、手順の名前・道筋・`code` だけ）。
+CALL-CAUSE-07・08 は、作り方（id で結ぶ）を選んだことで生まれた原因。ログには、秘密になるものを出さない（出すのは、手順の名前・道筋・`code` だけ）。
 
 ## ログ
 
 | 番号 | 出来事 | レベル | 文 | 文脈 |
 | --- | --- | --- | --- | --- |
 | CALL-LOG-01 | 呼ばれる手順に入った・出た（`call_procedure` を境に。再生の中） | info | 「呼ばれる手順に入った（〈呼び出しの道筋〉）」「呼ばれる手順から出た（〈呼び出しの道筋〉）」。道筋は、呼び出しの操作までの一段ずつ | `procedure=<呼ばれる手順の名前>`（再生した手順の文脈の中で） |
-| CALL-LOG-02 | 保存の確かめで断った（CALL-CHECK-01〜05） | info | 保存の確かめで断った | `procedure=<保存する手順の名前>`、`code`。続けて口が LOG-EVENT-03 も出す |
+| CALL-LOG-02 | 保存の確かめで断った（CALL-CHECK-01〜05） | info | 保存の確かめで断った | `procedure=<保存する手順の名前>`、`code`。続けてツールの入口（`mcp/server.py`）が LOG-EVENT-03 も出す |
 
 CALL-PATH-04 は、取り消しで止めたログの形（[logging.md](logging.md) の LOG-EVENT-21 を直したもの）。
 

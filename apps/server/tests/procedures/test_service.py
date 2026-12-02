@@ -163,7 +163,7 @@ class BrokenStore:
     def summaries(self) -> list[object]:
         raise ValueError("形が違う")
 
-    def snapshot(self) -> dict[str, Procedure]:
+    def snapshot(self) -> object:
         raise ValueError("形が違う")
 
     def replace(self, procedure: Procedure) -> bool:
