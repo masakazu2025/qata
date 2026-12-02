@@ -5,7 +5,7 @@
 関わる要件：0010（requirements/0010-web-view-run/qata-web.md）
 関わる契約：contracts/qata-server/openapi.yaml、contracts/schemas/problem.schema.json
 
-コード：`src/main.tsx`・`src/app.tsx`・`src/routes/`（画面の場所）、`src/api/client.ts`（呼び先）、`src/features/procedures/apiResult.ts`（応答の見分け）、`devProxy.ts`（開発の中継）
+コード：`src/main.tsx`・`src/App.tsx`・`src/routes/`（画面の場所）、`src/api/client.ts`（呼び先）、`src/features/procedures/apiResult.ts`（応答の見分け）、`devProxy.ts`（開発の中継）
 
 ## やり取り（シーケンス図）
 
@@ -61,6 +61,8 @@ sequenceDiagram
 「要る欄」は、一覧は `procedures` の並びと各手順の `name`・`description`・`operation_count`、中身は `name` と `operations` の並び（各操作に文字の `operation` と object の `arguments`）、再生は `outcome` が `completed`（`images` の並び）か `stopped`（`stopped_at` の並びと文字の `code`）。それより細かい形は確かめない。
 
 ## サーバーのデータの読み方（条件の組み合わせの表）
+
+一覧と中身を読むときの決まり。再生の呼び方は [procedure-run.md](procedure-run.md) の RUN-STATE-12・RUN-STATE-13。
 
 | 番号         | 決まり                                         | 振る舞い                                                         |
 | ------------ | ---------------------------------------------- | ---------------------------------------------------------------- |

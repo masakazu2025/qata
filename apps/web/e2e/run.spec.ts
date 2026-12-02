@@ -105,6 +105,31 @@ test("RUN-RESULT-01 撮った画像は、番号を付けて画面の幅に収ま
   expect(isScrollingSideways).toBe(false);
 });
 
+test("RUN-STATE-04 始めるをダブルクリックしても、呼ぶのは一回", async ({
+  page,
+}) => {
+  let posts = 0;
+  let release: () => void = () => undefined;
+  const held = new Promise<void>((done) => {
+    release = done;
+  });
+  await mockApi(page, async (route) => {
+    posts += 1;
+    await held;
+    await route.abort("connectionreset");
+  });
+  await page.goto("/#/procedures/C");
+
+  await page.getByRole("button", { name: "再生する" }).click();
+  await page.getByRole("button", { name: "始める" }).dblclick();
+
+  const result = page.getByRole("region", { name: "再生の結果" });
+  await expect(result).toHaveText("再生しています");
+  release();
+  await expect(result).toContainText("再生の結果が返りませんでした");
+  expect(posts).toBe(1);
+});
+
 test("RUN-RESULT-05 接続が切れたら、返らなかったことを出す", async ({
   page,
 }) => {

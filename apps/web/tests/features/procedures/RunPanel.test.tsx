@@ -1,6 +1,7 @@
 // 再生の確かめ・状態・送る本文（docs/design/procedure-run.md）
+import { onlineManager } from "@tanstack/react-query";
 import { act, fireEvent, screen, within } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 
 import type { Parameter } from "@/features/procedures/types";
 
@@ -9,6 +10,8 @@ import {
   deferred,
   json,
   mockServer,
+  problem,
+  unreachable,
 } from "../../support/mockServer";
 import { detailPath, renderApp } from "../../support/renderApp";
 
@@ -241,4 +244,54 @@ it("RUN-STATE-08 RUN-STATE-11 RUN-STATE-03 移っても取り消さず、戻る�
   expect(msField()).toHaveValue("");
   expect(runButton()).toBeEnabled();
   expect(result()).toBeEmptyDOMElement();
+});
+
+// 再生の呼び方
+afterEach(() => {
+  vi.useRealTimers();
+  onlineManager.setOnline(true);
+});
+
+/** 始めるを押してから、時計を十分進める（呼び直しがあれば、その間に出る） */
+async function startAndWait() {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  fireEvent.click(startButton());
+  for (let minute = 0; minute < 5; minute += 1) {
+    await act(async () => {
+      vi.advanceTimersByTime(60 * 1000);
+      await new Promise((done) => setImmediate(done));
+    });
+  }
+  vi.useRealTimers();
+}
+
+it.each([
+  { label: "返らなかった", respond: unreachable },
+  { label: "エラーが返った", respond: () => problem(500, "internal_error") },
+])("RUN-STATE-12 $label ときも、自動で呼び直さない", async ({ respond }) => {
+  const { user, posts } = await open({ parameters: undefined, run: respond });
+  await user.click(runButton());
+
+  await startAndWait();
+
+  expect(posts()).toHaveLength(1);
+  expect(
+    await within(result()).findByText(/返りませんでした|断られました/),
+  ).toBeVisible();
+});
+
+it("RUN-STATE-13 オフラインでもすぐ呼び、オンラインに戻っても送り直さない", async () => {
+  const { user, posts } = await open({ parameters: undefined });
+  onlineManager.setOnline(false);
+  await user.click(runButton());
+
+  await user.click(startButton());
+
+  expect(await within(result()).findByText(/再生しました/)).toBeVisible();
+  expect(posts()).toHaveLength(1);
+  await act(async () => {
+    onlineManager.setOnline(true);
+    await new Promise((done) => setTimeout(done, 50));
+  });
+  expect(posts()).toHaveLength(1);
 });
