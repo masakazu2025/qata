@@ -68,15 +68,41 @@ it.each([".", ".."])(
   },
 );
 
-it("LIST-VIEW-04 LIST-STATE-02 手順がなければ、ないことと作り方を出す", async () => {
+it("LIST-VIEW-04 LIST-STATE-02 手順がなければ、ないことと作る画面に移る手段を出す", async () => {
   mockServer(list([]));
   renderApp();
 
   expect(
     await screen.findByText("保存した手順がありません。"),
   ).toBeInTheDocument();
-  expect(screen.getByText("create_procedure")).toBeInTheDocument();
-  expect(screen.getByText(/Claude Code/)).toBeInTheDocument();
+  expect(screen.getByRole("link", { name: "手順を作る" })).toBeInTheDocument();
+  expect(screen.queryByText(/今は/)).toBeNull();
+});
+
+it.each([
+  {
+    state: "読み込み中",
+    respond: () => deferred().promise,
+    until: "読み込んでいます",
+  },
+  { state: "一覧", respond: list(summaries), until: "操作 2 個" },
+  { state: "空", respond: list([]), until: "保存した手順がありません。" },
+  {
+    state: "失敗",
+    respond: unreachable,
+    until: "qata-server につながりません",
+  },
+])("EDIT-NAV-01 $state でも、作る画面に移れる", async ({ respond, until }) => {
+  mockServer(respond);
+  const { user, router } = renderApp();
+  await screen.findByText(until);
+
+  await user.click(screen.getByRole("link", { name: "手順を作る" }));
+
+  expect(
+    await screen.findByRole("textbox", { name: "手順の JSON" }),
+  ).toBeInTheDocument();
+  expect(router.history.location.pathname).toBe("/new");
 });
 
 it.each([

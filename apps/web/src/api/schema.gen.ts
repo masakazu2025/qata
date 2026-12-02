@@ -17,7 +17,13 @@ export interface paths {
          */
         get: operations["listProcedures"];
         put?: never;
-        post?: never;
+        /**
+         * 手順を作る
+         * @description MCP の create_procedure と同じ振る舞いで保存する。再生中でも断らない。
+         *
+         *     確かめる順：Content-Type（415）→ 本文が JSON として読めて、手順の形と操作の引数が正しいか（400）→ 同じ名前の手順がもうないか（409）→ create_procedure の保存の確かめ（422）→ 保存。断ったときは何も 保存しない。
+         */
+        post: operations["createProcedure"];
         delete?: never;
         options?: never;
         head?: never;
@@ -39,12 +45,30 @@ export interface paths {
          * @description MCP の get_procedure と同じ中身を返す。parameters と参照は保存したとおり（parameters を省いて 保存したものは出さない）、call_procedure の name は呼ばれる手順の今の名前。再生中でも断らない。
          */
         get: operations["getProcedure"];
-        put?: never;
+        /**
+         * 名前で指した手順の中身を直す
+         * @description MCP の update_procedure と同じ振る舞いで、説明・パラメータ・操作の並びを置き換える（description・ parameters を省くと、ない手順になる）。本文の name はパスの名前と同じであること（名前は PATCH で直す）。 再生中でも断らない。
+         *
+         *     確かめる順：Content-Type（415）→ 本文の形（400）→ 本文の name がパスの名前と同じか（400）→ パスの 名前の手順があるか（404）→ update_procedure の保存の確かめ（422）→ 保存。断ったときは何も変えない。
+         */
+        put: operations["updateProcedure"];
         post?: never;
-        delete?: never;
+        /**
+         * 名前で指した手順を消す
+         * @description MCP の delete_procedure と同じ振る舞いで消す。本文と Content-Type は見ない。再生中でも断らない。
+         *
+         *     確かめる順：パスの名前の手順があるか（404）→ ほかの手順から呼ばれていないか（409）→ 消す。
+         */
+        delete: operations["deleteProcedure"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * 名前で指した手順の名前を直す
+         * @description MCP の rename_procedure と同じ振る舞いで、名前だけを直す。呼んでいる手順の call_procedure は切れない。 新しい名前がパスの名前と同じときは、何も変えずに 200。再生中でも断らない。
+         *
+         *     確かめる順：Content-Type（415）→ 本文の形（400）→ パスの名前の手順があるか（404）→ 新しい名前の手順が もうないか（409）→ 直す。
+         */
+        patch: operations["renameProcedure"];
         trace?: never;
     };
     "/api/procedures/{name}/runs": {
@@ -91,6 +115,10 @@ export interface components {
             description: string;
             /** @description その手順に書いた操作の個数。call_procedure も一つと数える */
             operation_count: number;
+        };
+        RenameRequest: {
+            /** @description 新しい名前。MCP の rename_procedure の new_name と同じ */
+            name: components["schemas"]["name"];
         };
         RunRequest: {
             /** @description run_procedure の values と同じ。省けば {} と同じ */
@@ -300,6 +328,70 @@ export interface operations {
             500: components["responses"]["InternalError"];
         };
     };
+    createProcedure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["procedure.schema"];
+            };
+        };
+        responses: {
+            /** @description 保存した。Location は付けない */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcedureSummary"];
+                };
+            };
+            /** @description invalid_arguments。本文が JSON として読めない・手順の形や操作の引数が正しくない。 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            405: components["responses"]["MethodNotAllowed"];
+            /** @description procedure_already_exists。同じ名前の手順がもうある。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            /** @description unsupported_media_type。Content-Type が application/json でない。 */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            421: components["responses"]["HostNotAllowed"];
+            /** @description procedure_not_found（本文の call_procedure の呼ぶ手順がない）・procedure_call_cycle・procedure_too_large・ procedure_values_mismatch。detail は MCP の同じ code と同じ中身。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
     getProcedure: {
         parameters: {
             query?: never;
@@ -332,6 +424,183 @@ export interface operations {
                 };
             };
             405: components["responses"]["MethodNotAllowed"];
+            421: components["responses"]["HostNotAllowed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    updateProcedure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 手順の名前を、URL のパスの決まり（RFC 3986）でパーセントエンコードしたもの。名前が . か .. の手順は、 URL のパスが読み替えられるので指せない。 */
+                name: components["parameters"]["ProcedureName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["procedure.schema"];
+            };
+        };
+        responses: {
+            /** @description 直した */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcedureSummary"];
+                };
+            };
+            /** @description invalid_arguments。本文の形が正しくない、または本文の name がパスの名前と違う。 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description procedure_not_found。パスの名前の手順がない（名前の形に合わないものも）。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            405: components["responses"]["MethodNotAllowed"];
+            /** @description unsupported_media_type。Content-Type が application/json でない。 */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            421: components["responses"]["HostNotAllowed"];
+            /** @description procedure_not_found（本文の call_procedure の呼ぶ手順がない。パスの名前の手順がないときは 404）・ procedure_call_cycle・procedure_too_large・procedure_values_mismatch。detail は MCP の同じ code と同じ中身。 */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            500: components["responses"]["InternalError"];
+        };
+    };
+    deleteProcedure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 手順の名前を、URL のパスの決まり（RFC 3986）でパーセントエンコードしたもの。名前が . か .. の手順は、 URL のパスが読み替えられるので指せない。 */
+                name: components["parameters"]["ProcedureName"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 消した（本文なし） */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description procedure_not_found。パスの名前の手順がない（名前の形に合わないものも）。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            405: components["responses"]["MethodNotAllowed"];
+            /** @description procedure_in_use。ほかの手順から呼ばれている。detail に、直接呼んでいる手順の名前を、名前の Unicode のコードポイントの順で書く。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            421: components["responses"]["HostNotAllowed"];
+            500: components["responses"]["InternalError"];
+        };
+    };
+    renameProcedure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 手順の名前を、URL のパスの決まり（RFC 3986）でパーセントエンコードしたもの。名前が . か .. の手順は、 URL のパスが読み替えられるので指せない。 */
+                name: components["parameters"]["ProcedureName"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameRequest"];
+            };
+        };
+        responses: {
+            /** @description 直した（直した後の名前で返す） */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcedureSummary"];
+                };
+            };
+            /** @description invalid_arguments。本文の形が正しくない・名前が手順の名前の形に合わない。 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            /** @description procedure_not_found。パスの名前の手順がない（名前の形に合わないものも）。 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            405: components["responses"]["MethodNotAllowed"];
+            /** @description procedure_already_exists。新しい名前の手順がもうある。どちらの手順も変えない。 */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
+            /** @description unsupported_media_type。Content-Type が application/json でない。 */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["problem.schema"];
+                };
+            };
             421: components["responses"]["HostNotAllowed"];
             500: components["responses"]["InternalError"];
         };

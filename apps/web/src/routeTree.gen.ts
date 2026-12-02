@@ -10,11 +10,18 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as NewRouteImport } from './routes/new'
 import { Route as ProceduresNameRouteImport } from './routes/procedures/$name'
+import { Route as ProceduresNameEditRouteImport } from './routes/procedures/$name_.edit'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const NewRoute = NewRouteImport.update({
+  id: '/new',
+  path: '/new',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ProceduresNameRoute = ProceduresNameRouteImport.update({
@@ -22,31 +29,45 @@ const ProceduresNameRoute = ProceduresNameRouteImport.update({
   path: '/procedures/$name',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ProceduresNameEditRoute = ProceduresNameEditRouteImport.update({
+  id: '/procedures/$name_/edit',
+  path: '/procedures/$name/edit',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/new': typeof NewRoute
   '/procedures/$name': typeof ProceduresNameRoute
+  '/procedures/$name/edit': typeof ProceduresNameEditRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/new': typeof NewRoute
   '/procedures/$name': typeof ProceduresNameRoute
+  '/procedures/$name/edit': typeof ProceduresNameEditRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/new': typeof NewRoute
   '/procedures/$name': typeof ProceduresNameRoute
+  '/procedures/$name_/edit': typeof ProceduresNameEditRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/procedures/$name'
+  fullPaths: '/' | '/new' | '/procedures/$name' | '/procedures/$name/edit'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/procedures/$name'
-  id: '__root__' | '/' | '/procedures/$name'
+  to: '/' | '/new' | '/procedures/$name' | '/procedures/$name/edit'
+  id:
+    '__root__' | '/' | '/new' | '/procedures/$name' | '/procedures/$name_/edit'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  NewRoute: typeof NewRoute
   ProceduresNameRoute: typeof ProceduresNameRoute
+  ProceduresNameEditRoute: typeof ProceduresNameEditRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -58,6 +79,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/new': {
+      id: '/new'
+      path: '/new'
+      fullPath: '/new'
+      preLoaderRoute: typeof NewRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/procedures/$name': {
       id: '/procedures/$name'
       path: '/procedures/$name'
@@ -65,12 +93,21 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ProceduresNameRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/procedures/$name_/edit': {
+      id: '/procedures/$name_/edit'
+      path: '/procedures/$name/edit'
+      fullPath: '/procedures/$name/edit'
+      preLoaderRoute: typeof ProceduresNameEditRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  NewRoute: NewRoute,
   ProceduresNameRoute: ProceduresNameRoute,
+  ProceduresNameEditRoute: ProceduresNameEditRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

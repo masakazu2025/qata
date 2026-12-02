@@ -1,7 +1,8 @@
 import { Link } from "@tanstack/react-router";
 
-import { LoadFailure } from "./LoadFailure";
+import { ProcedureLoadFailure } from "./LoadFailure";
 import { OperationList } from "./OperationList";
+import { ProcedureActions } from "./ProcedureActions";
 import { isOpenableName } from "./procedureName";
 import { useProcedure } from "./queries";
 import { RunPanel } from "./RunPanel";
@@ -37,6 +38,7 @@ function Contents({ procedure }: { procedure: Procedure }) {
           {procedure.description}
         </p>
       )}
+      <ProcedureActions name={procedure.name} />
       {parameters.length > 0 && <Parameters parameters={parameters} />}
       <RunPanel name={procedure.name} parameters={parameters} />
       <section aria-labelledby="operations-heading" className="space-y-2">
@@ -53,14 +55,9 @@ function DetailBody({ name }: { name: string }) {
   const procedure = useProcedure(name);
   if (procedure.isPending) return <p role="status">読み込んでいます</p>;
   if (procedure.isError) {
-    const { failure } = procedure.error;
-    if (failure.kind === "problem" && failure.code === "procedure_not_found") {
-      return <p role="alert">この名前の手順はありません。</p>;
-    }
     return (
-      <LoadFailure
-        title="手順を読めませんでした"
-        failure={failure}
+      <ProcedureLoadFailure
+        failure={procedure.error.failure}
         onRetry={() => void procedure.refetch()}
       />
     );
