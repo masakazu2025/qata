@@ -100,31 +100,17 @@ async def test_name_is_the_one_at_start_even_if_renamed():
 
 
 async def test_invalid_name_is_not_shown():
-    """PLAY-FORM-03、PLAY-STATE-11：決まりに合わない名前の再生は、名前を載せず、終われば解ける。"""
-    backend = make_backend()
+    """PLAY-FORM-03：保存先を手で直した、決まりに合わない名前の再生中は、名前を載せない。"""
+    clock = GateClock()
+    backend = make_backend(clock=clock)
     bad = "a\nb"
-    started = anyio.Event()
-    release = anyio.Event()
-    real_get = backend.procedures.read_graph
-
-    async def slow_get():
-        started.set()
-        await release.wait()
-        return await real_get()
-
-    backend.procedures.read_graph = slow_get  # type: ignore[method-assign]
+    await backend.procedures.create(procedure(bad, [WAIT]))
     async with anyio.create_task_group() as tg:
-
-        async def run() -> None:
-            with pytest.raises(QataError) as info:
-                await backend.procedures.run(bad)
-            assert info.value.code == Code.PROCEDURE_NOT_FOUND
-
-        tg.start_soon(run)
-        await started.wait()
+        tg.start_soon(backend.procedures.run, bad)
+        await clock.waiting.wait()
         error = await refused(backend.get_screenshot)
         assert error.message == RUNNING.replace("p", "（名前の決まりに合わない名前）")
-        release.set()
+        clock.release.set()
     assert not backend.procedures.playback.is_running
 
 
@@ -311,39 +297,19 @@ async def test_logs(log_lines: Callable[[], list[str]]):
     assert "手順の再生が終わった" not in text
 
 
-async def test_cancel_while_reading_does_not_start_first_operation(
+async def test_cancelled_before_start_does_not_run_first_operation(
     log_lines: Callable[[], list[str]],
 ):
     """PLAY-STOP-09、PLAY-STOP-04
 
-    手順を読む間に取り消されたら、一つ目の操作の前で止まり、qata-agent を呼ばない。
+    一つ目の操作の前に取り消されていたら、qata-agent を呼ばずに止まる。
     """
     agent = FakeAgent()
     backend = make_backend(agent, clock=FakeClock())
     await backend.procedures.create(procedure("p", [OPS[1]]))
-    reading, release = anyio.Event(), anyio.Event()
-    real_get = backend.procedures.read_graph
-
-    async def slow_get():
-        found = await real_get()
-        reading.set()
-        with anyio.CancelScope(shield=True):  # 読みは取り消しから守られたまま戻る
-            await release.wait()
-        return found
-
-    backend.procedures.read_graph = slow_get  # type: ignore[method-assign]
-    scopes: list[anyio.CancelScope] = []
-
-    async def play() -> None:
-        with anyio.CancelScope() as scope:
-            scopes.append(scope)
-            await backend.procedures.run("p")
-
-    async with anyio.create_task_group() as tg:
-        tg.start_soon(play)
-        await reading.wait()
-        scopes[0].cancel()
-        release.set()
+    with anyio.CancelScope() as scope:
+        scope.cancel()
+        await backend.procedures.run("p")
     assert agent.calls == []
     assert not backend.procedures.playback.is_running
     assert "取り消しにより再生を止めた（0 番目の操作の後）" in "\n".join(log_lines())

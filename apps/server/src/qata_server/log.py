@@ -23,6 +23,27 @@ _context: ContextVar[tuple[tuple[str, str], ...]] = ContextVar(
 )
 
 
+# 手順の中で渡した値に置き換えた操作を実行している間は、その値を出さない
+# （docs/design/procedure-values.md の VAL-HIDE）。ログだけでなく、エラーの説明でも使う
+HIDDEN = "（渡した値）"
+_hides_values: ContextVar[bool] = ContextVar("qata_hides_values", default=False)
+
+
+@contextmanager
+def hide_values(*, hide: bool = True) -> Generator[None]:
+    """with の中では、shown() が値の代わりに HIDDEN を返す。"""
+    token = _hides_values.set(hide)
+    try:
+        yield
+    finally:
+        _hides_values.reset(token)
+
+
+def shown(value: object) -> object:
+    """ログと説明に出す値。隠す間は HIDDEN。"""
+    return HIDDEN if _hides_values.get() else value
+
+
 @contextmanager
 def add_context(**values: object) -> Generator[None]:
     """with の中のログに、文脈を足す。抜けたら元に戻す。"""

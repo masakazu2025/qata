@@ -6,15 +6,18 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal, cast
 
 from ..errors import Code, QataError
 from ..operations.execute import OPERATION_NAMES
 from .names import MAX_NAME_CHARS, is_valid_name
+from .parameters import Parameter
 
 NAME = "name"
 DESCRIPTION = "description"
+PARAMETERS = "parameters"
 OPERATIONS = "operations"
 OPERATION = "operation"
 ARGUMENTS = "arguments"
@@ -32,18 +35,26 @@ RenameResult = Literal["renamed", "missing", "exists"]
 
 @dataclass(frozen=True)
 class Procedure:
-    """手順。operations は、確かめ済みの {"operation", "arguments"} の並び。"""
+    """手順。operations は、確かめ済みの {"operation", "arguments"} の並び。
+
+    parameters は、呼ばれるときに受け取る値（なければ空）。
+    """
 
     name: str
     description: str | None
     operations: tuple[dict[str, Any], ...]
+    parameters: tuple[Parameter, ...] = ()
 
 
 @dataclass(frozen=True)
 class Call:
-    """確かめ終えた call_procedure。name は、呼ぶ手順の名前。"""
+    """確かめ終えた call_procedure。
+
+    name は呼ぶ手順の名前、values は渡す値（呼ぶ側のパラメータの参照もある）。
+    """
 
     name: str
+    values: Mapping[str, Any]
 
 
 @dataclass(frozen=True)

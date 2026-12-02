@@ -74,7 +74,7 @@ async def test_tools_are_listed():
         "required": ["name"],
         "additionalProperties": False,
     }
-    for name in ("get_procedure", "delete_procedure", "run_procedure"):
+    for name in ("get_procedure", "delete_procedure"):
         assert tools[name].input_schema == by_name
 
 

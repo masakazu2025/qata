@@ -28,7 +28,8 @@ from qata_server.procedures.schema import RENAME_SCHEMA
 from .conftest import CONTRACTS
 from .procedures.fakes import CREATE_ARGS, OPS
 
-NOTES = ("$schema", "$id", "title", "description")
+# $defs は、$ref を開いた後は要らない
+NOTES = ("$schema", "$id", "title", "description", "$defs")
 
 
 def load(name: str) -> dict[str, Any]:
@@ -45,14 +46,12 @@ def opened(schema: Any) -> Any:
     node = cast("dict[str, Any]", schema)
     if "$ref" in node:
         ref: str = node["$ref"]
-        if ref.startswith(
-            "#/"
-        ):  # procedure.schema.json の中の参照（call_procedure の name）
-            target: Any = load("procedure.schema.json")
-            for part in ref[2:].split("/"):
-                target = target[part]
-            return opened(target)
-        return opened(load(ref))
+        # 「ファイル#/道」の形。ファイルがなければ procedure.schema.json の中
+        file, _, pointer = ref.partition("#")
+        target: Any = load(file or "procedure.schema.json")
+        for part in pointer.split("/")[1:]:
+            target = target[part]
+        return opened(target)
     result: dict[str, Any] = {}
     for key, value in node.items():
         if key in NOTES:
@@ -77,9 +76,8 @@ def test_tool_schema_is_the_opened_contract():
     assert update_tool().input_schema == expected
     # 契約のキーの名前の enum が入っている
     key = expected["properties"]["operations"]["items"]["oneOf"][1]
-    assert key["properties"]["arguments"]["properties"]["key"]["enum"] == list(
-        key_names()
-    )
+    literal = key["properties"]["arguments"]["properties"]["key"]["oneOf"][0]
+    assert literal["enum"] == list(key_names())
 
 
 def test_contract_text_names_the_tools():

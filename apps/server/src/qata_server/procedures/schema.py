@@ -1,6 +1,7 @@
 """手順のツールの inputSchema。図や表は docs/design/procedures.md の PROC-LIST。
 
-契約の procedure.schema.json の $ref（キーの名前・画面の位置）を開いた、一つの形。
+契約の procedure.schema.json の $ref（キーの名前・画面の位置・$defs）を
+開いた、一つの形。
 形はコードに持ち、テスト（tests/test_contract.py）で、契約のファイルを開いた形と突き合わせる。
 キーの名前の一覧だけは、契約を起動のときに読んだもの（docs/adr/0012）を受ける。
 """
@@ -23,6 +24,14 @@ from ..operations.model import (
     Y,
 )
 from .model import CALL_PROCEDURE
+from .references import VALUES
+from .value_schema import (
+    LITERAL_SCHEMAS,
+    PARAMETERS_SCHEMA,
+    REFERENCE_SCHEMA,
+    or_reference,
+    values_schema,
+)
 
 NAME_PATTERN = (
     r"^[^\u0000-\u001f\u007f/\s]([^\u0000-\u001f\u007f/]*[^\u0000-\u001f\u007f/\s])?$"
@@ -58,15 +67,15 @@ def operation_schemas(key_names: Collection[str]) -> list[dict[str, Any]]:
     """手順に書ける操作の形。操作を足すときは、契約の oneOf と一緒にここへ足す。"""
     key_arguments: dict[str, Any] = {
         "type": "object",
-        "properties": {KEY: {"type": "string", "enum": list(key_names)}},
+        "properties": {KEY: or_reference({"type": "string", "enum": list(key_names)})},
         "required": [KEY],
         "additionalProperties": False,
     }
     position_arguments: dict[str, Any] = {
         "type": "object",
         "properties": {
-            X: {"type": "integer", "minimum": 0},
-            Y: {"type": "integer", "minimum": 0},
+            X: or_reference({"type": "integer", "minimum": 0}),
+            Y: or_reference({"type": "integer", "minimum": 0}),
         },
         "required": [X, Y],
         "additionalProperties": False,
@@ -74,18 +83,23 @@ def operation_schemas(key_names: Collection[str]) -> list[dict[str, Any]]:
     wait_arguments: dict[str, Any] = {
         "type": "object",
         "properties": {
-            MILLISECONDS: {
-                "type": "integer",
-                "minimum": MIN_WAIT_MILLISECONDS,
-                "maximum": MAX_WAIT_MILLISECONDS,
-            }
+            MILLISECONDS: or_reference(
+                {
+                    "type": "integer",
+                    "minimum": MIN_WAIT_MILLISECONDS,
+                    "maximum": MAX_WAIT_MILLISECONDS,
+                }
+            )
         },
         "required": [MILLISECONDS],
         "additionalProperties": False,
     }
     call_arguments: dict[str, Any] = {
         "type": "object",
-        "properties": {"name": dict(NAME_SCHEMA)},
+        "properties": {
+            "name": dict(NAME_SCHEMA),
+            VALUES: values_schema(*LITERAL_SCHEMAS, REFERENCE_SCHEMA),
+        },
         "required": ["name"],
         "additionalProperties": False,
     }
@@ -114,6 +128,7 @@ def procedure_input_schema(key_names: Collection[str]) -> dict[str, Any]:
         "properties": {
             "name": dict(NAME_SCHEMA),
             "description": {"type": "string", "maxLength": 500},
+            "parameters": PARAMETERS_SCHEMA,
             "operations": {
                 "type": "array",
                 "minItems": 1,

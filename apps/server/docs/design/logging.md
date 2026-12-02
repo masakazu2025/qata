@@ -39,7 +39,7 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 | LOG-EVENT-10 | 手順を直した（`update_procedure`） | `procedures/service.py` | info | 手順を直した | `operation`、`procedure` |
 | LOG-EVENT-11 | 手順を消した（`delete_procedure`） | `procedures/service.py` | info | 手順を消した | `operation`、`procedure` |
 | LOG-EVENT-19 | 再生中なので、ツールを断った（`procedure_running`。引数の確かめのあと） | `procedures/playback.py` | info | 再生中なので断った | `operation=<断ったツールの名前>`、`procedure=<再生中の手順の名前>`、`code=procedure_running`。名前は、名前の決まりに合うものだけ（PLAY-FORM-03）。続けて、口が LOG-EVENT-03 も出す |
-| LOG-EVENT-23 | `values` が合わないので `run_procedure` を断った | `procedures/service.py` | info | 値が合わないので再生を断った（足りない：…／種類が違う：…／余る：…。パラメータの名前だけ） | `operation=run_procedure`、`procedure`、`code=procedure_values_mismatch` |
+| LOG-EVENT-23 | `values` が合わないので `run_procedure` を断った | `procedures/service.py` | info | 値が合わないので再生を断った（足りない：…、種類が違う：…、余る：…。パラメータの名前だけ） | `operation=run_procedure`、`procedure`、`code=procedure_values_mismatch` |
 | LOG-EVENT-20 | 手順の中の `wait` で待つ（待ち始めるとき） | `procedures/run.py` | info | 待つ（〈ミリ秒〉 ミリ秒）。値を置き換えた操作では、〈ミリ秒〉は「（渡した値）」（[procedure-values.md](procedure-values.md) の VAL-HIDE） | LOG-EVENT-13 と同じ（`operation=wait`、`procedure`、`step`） |
 | LOG-EVENT-21 | 呼ぶ側が切れた・取り消したので、再生を止めた | `procedures/run.py` | info | 取り消しにより再生を止めた（〈最後に終わった操作までの道筋〉の後。一つも終わらないうちは「0 番目の操作の後」。CALL-PATH-04） | `operation=run_procedure`、`procedure`。結果は返さない（届かないため）ので、LOG-EVENT-02・03 は出ない |
 | LOG-EVENT-22 | 呼ばれる手順に入った・出た、保存の確かめで断った | `procedures/run.py`・`procedures/service.py` | info | [procedure-call.md](procedure-call.md) の CALL-LOG-01・02 | 同じ |

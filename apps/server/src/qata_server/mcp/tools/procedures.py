@@ -38,12 +38,20 @@ WRITABLE = (
     "call_procedure も同じ名前のツールのない手順の中だけの操作で、"
     "保存したほかの手順を名前で呼び、その手順の操作を先頭から順に実行してから"
     "次の操作に進む（再生中の断りは通らない。呼ばれる手順の名前を直しても切れない）。"
+    "parameters（省ける。{name, type, description} を 1〜20 個。"
+    "type は string か integer）で、"
+    "呼ばれるときに受け取る値を決められる。press_key の key（string）、"
+    "tap_screen の x・y と wait の milliseconds（integer）には、値の代わりに"
+    '参照 {"parameter": パラメータの名前} を書ける。'
+    "call_procedure の values には、呼ぶ手順のパラメータの名前をキーにして、"
+    "値か、この手順のパラメータの参照を書く。"
 )
 CALL_CHECKS = (
     "保存のときは、call_procedure で呼ぶ手順がないと procedure_not_found、"
     "呼び出しが循環すると procedure_call_cycle、呼び出しを展開した大きさが"
-    "入れ子の深さ 5 段か実行する操作 1000 個を超えると procedure_too_large になり、"
-    "保存しない。"
+    "入れ子の深さ 5 段か実行する操作 1000 個を超えると procedure_too_large、"
+    "call_procedure の values が呼ぶ手順の parameters と合わない"
+    "（足りない・余る・種類が違う）と procedure_values_mismatch になり、保存しない。"
 )
 FAILED = "失敗したときは、一行目にエラーの code、二行目から説明を書いた文字を返す。"
 

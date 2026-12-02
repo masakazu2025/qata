@@ -201,7 +201,10 @@ def test_corrupt_row_is_value_error():
     engine = open_database(None)
     with engine.begin() as connection:
         connection.execute(
-            text("insert into procedures values ('id1', 'a', null, '\"x\"')")
+            text(
+                "insert into procedures (id, name, description, operations)"
+                " values ('id1', 'a', null, '\"x\"')"
+            )
         )
     store = SqlProcedureStore(engine)
     with pytest.raises(ValueError, match="形が違う"):

@@ -29,6 +29,8 @@ GET_TOOL = Tool(
         "名前で指した手順の中身を返す。保存したときの name・description・operations を"
         "JSON の文字で返す（説明を省いて保存したものは description を出さない）。"
         "call_procedure の name は、呼ばれる手順の今の名前で返る。"
+        "parameters と参照は、保存したとおりに返る"
+        "（parameters を省いたものは出さない）。"
         "ない名前は procedure_not_found になる。"
     ),
     input_schema=NAME_ONLY_SCHEMA,
@@ -44,6 +46,8 @@ async def get_procedure(
     body: dict[str, Any] = {"name": procedure.name}
     if procedure.description is not None:
         body["description"] = procedure.description
+    if procedure.parameters:
+        body["parameters"] = [one.as_dict() for one in procedure.parameters]
     body["operations"] = list(procedure.operations)
     return text_result(json_text(body))
 

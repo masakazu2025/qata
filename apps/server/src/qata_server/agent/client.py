@@ -12,6 +12,7 @@ from typing import Any
 import anyio
 import httpx
 
+from .. import log
 from ..errors import Code, QataError
 from .key_press import MAX_KEY_PRESS_BYTES, check_key_press
 from .response import (
@@ -63,7 +64,7 @@ class AgentClient:
 
     async def press_key(self, key: str) -> None:
         """キーを一つ押させる。key は一覧の中の名前（ツールが確かめたもの）。"""
-        logger.debug("qata-agent にキーを押させる：%s", key)
+        logger.debug("qata-agent にキーを押させる：%s", log.shown(key))
         reply = await self._call(
             "POST",
             "/key-press",
@@ -75,7 +76,7 @@ class AgentClient:
 
     async def tap(self, x: int, y: int) -> None:
         """画面の位置を一つタップさせる。x・y はツールが確かめた 0 以上の整数。"""
-        logger.debug("qata-agent にタップさせる：(%s, %s)", x, y)
+        logger.debug("qata-agent にタップさせる：(%s, %s)", log.shown(x), log.shown(y))
         reply = await self._call(
             "POST",
             "/tap",
