@@ -22,6 +22,9 @@ const RESET_MARGIN_MS = Number(process.env.QATA_RESET_MARGIN_MS ?? 2 * 60 * 1000
 const LIMIT_TEXT = /usage limit reached|hit your (usage )?limit/i;
 // 仕事のセッションのモデル。理由は .claude/lead/rules-upkeep.md の「担当のモデル」。担当は定義の model: で動く
 const SESSION_MODEL = "sonnet";
+// claude -p が、返答を終えたあと裏の担当を待つ上限。超えると担当を止める（既定は 10 分で、作業者には短い）。
+// 0（いつまでも待つ）にはしない（担当が固まると、autopilot も止まったままになるため）
+const BG_WAIT_CEILING_MS = 2 * 60 * 60 * 1000;
 
 // 試すときは QATA_CLAUDE_CMD に、claude の代わりに起動するコマンドを JSON の配列で入れる（例：["node","fake-claude.mjs"]）
 const CLAUDE_CMD = process.env.QATA_CLAUDE_CMD ? JSON.parse(process.env.QATA_CLAUDE_CMD) : ["claude"];
@@ -108,7 +111,8 @@ function runOnce(rec, prompt, resume) {
     const log = createWriteStream(join(SESSIONS, `${rec.name}.jsonl`), { flags: "a" });
     const [cmd, ...pre] = CLAUDE_CMD;
     // windowsHide：autopilot は窓なしで動くので、隠さないと claude の黒い窓が出る（閉じるとセッションが切れる）
-    const child = spawn(cmd, [...pre, ...cliArgs], { cwd: rec.worktree, stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
+    const env = { ...process.env, CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS: String(BG_WAIT_CEILING_MS) };
+    const child = spawn(cmd, [...pre, ...cliArgs], { cwd: rec.worktree, env, stdio: ["pipe", "pipe", "inherit"], windowsHide: true });
     writeRecord({ ...rec, pid: child.pid });
     child.stdin.end(prompt);
 

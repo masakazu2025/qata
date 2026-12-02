@@ -72,7 +72,7 @@ src/qata_agent/
   api/<操作>.py                 HTTP の道。操作ごとに一つ（screenshot・input・command・files・config・process）
   windows/<操作>.py             Windows の API を呼ぶところ。ctypes などはここだけに置く
   session.py  runner.py         画面の状態（ロック中など）と、時間で打ち切る実行（今のまま、操作の間で共有）
-tests/  api/  windows/  （本物の画面が要るテストは windows/ に印を付けて分ける）
+tests/  api/  windows/  （対話できるデスクトップの画面が要るテストは windows/ に置き、マーカーを付けて分ける）
 ```
 
 ## qata-web（3 段で受け持つ。9・10・27）

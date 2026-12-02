@@ -5,6 +5,7 @@
 * ソースとテストのファイルの行数（Python と TS）、Python の関数の行数。空行とコメントも数える
 * ruff の複雑さ（mccabe の max-complexity）と引数の数（pylint の max-args）が、上限と同じか
 * 外したファイル（頭に `size-exempt: <理由>`）と、行ごとに外した数（noqa・eslint-disable）を数えて出す
+* 同じ行に理由のない外し方（noqa・pyright: ignore・type: ignore・eslint-disable）を出す。知らせるだけで、落とさない
 * 上限は .github/rule-limits.json の `code` にだけ書く。TS の関数の行数・複雑さ・引数は eslint が見る
 
 `code.enforce` にあるアプリか `--strict` のときだけ、超えたら落とす。ほかは知らせるだけ。
@@ -25,6 +26,11 @@ LINE_EXEMPT = re.compile(
     r"noqa:[^\n]*\b(C901|PLR0913|PLR0915|PLR0912)\b"
     r"|eslint-disable[^\n]*\b(max-lines|max-lines-per-function|complexity|max-params)\b"
 )
+# 一行の外し方。規則の番号まで（eslint は、コメントの印のすぐ後の eslint-disable）
+PY_SUPPRESS = re.compile(
+    r"#\s*(?:noqa\b(?::\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*)?|(?:pyright|type):\s*ignore\b(?:\[[^\]]*\])?)"
+)
+TS_SUPPRESS = re.compile(r"(?://|/\*)\s*eslint-disable\b(?P<rest>.*)")
 SUFFIXES = {".py", ".ts", ".tsx"}
 SKIP = {"node_modules", ".venv", "dist", "coverage", "__pycache__"}
 
@@ -54,6 +60,21 @@ def files_of(app_dir: Path) -> list[str]:
         if p.suffix in SUFFIXES and p.is_file() and not SKIP & set(p.parts):
             out.append(p.as_posix())
     return out
+
+
+def has_reason(line: str, suffix: str) -> bool:
+    """外し方のある行に理由があるか（外していない行も True）。
+
+    Python は規則の番号の後ろに何か書いてあること、eslint は `-- 理由` の形。
+    """
+    if suffix != ".py":
+        m = TS_SUPPRESS.search(line)
+        return m is None or bool(re.search(r"\s--\s+(?!\*/)\S", m["rest"]))
+    if not PY_SUPPRESS.search(line):
+        return True
+    # 外し方を全部消して、残りのコメントがあれば理由とみなす
+    rest = PY_SUPPRESS.split(line)[1:]
+    return any(part.strip(" \t#-") for part in rest)
 
 
 def long_functions(text: str, limit: int) -> list[tuple[str, int, int]]:
@@ -96,11 +117,14 @@ def main() -> int:
     problems = ruff_settings(app_dir, code)
     exempt_files: list[str] = []
     line_exempts = 0
+    no_reason: list[tuple[str, int]] = []
     for f in files_of(app_dir):
         if matches(f, code["generated"]):
             continue
         text = Path(f).read_text("utf8")
         line_exempts += len(LINE_EXEMPT.findall(text))
+        suffix = Path(f).suffix
+        no_reason += [(f, i) for i, line in enumerate(text.splitlines(), 1) if not has_reason(line, suffix)]
         if any(EXEMPT.search(line) for line in text.splitlines()[: code["exempt_head_lines"]]):
             exempt_files.append(f)
             continue
@@ -116,6 +140,9 @@ def main() -> int:
     print(f"{app}: 頭で外したファイル {len(exempt_files)}、行ごとに外したところ {line_exempts}")
     for f in exempt_files:
         print(f"  外したファイル：{f}")
+    print(f"{app}: 理由のない外し方 {len(no_reason)}（知らせるだけで、落とさない）")
+    for f, line in no_reason:
+        print(f"::warning file={f},line={line}::理由のない外し方。同じ行に理由を書く（coding-rules.md の「lint と型」）")
     if not problems:
         print(f"{app}: みな上限の内に収まっている（.github/rule-limits.json の code）")
         return 0

@@ -33,11 +33,11 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
   ```
 
 * 撮れなかったとき：結果の `isError` を `true` にし、`content` に文字を一つ入れる。文字は、一行目にエラーの `code`、二行目から人が読める説明にする
-* 手順の再生中は、qata-agent を呼ばずに `procedure_running` で断る
-
   ```json
   { "type": "text", "text": "agent_unreachable\nqata-agent（http://127.0.0.1:8000）につながらない" }
   ```
+
+* 手順の再生中は、qata-agent を呼ばずに `procedure_running` で断る
 
 ### `press_key`
 

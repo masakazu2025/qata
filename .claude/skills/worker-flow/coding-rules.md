@@ -21,7 +21,7 @@
 
 * 規則の組は、各アプリの設定（Python は pyproject の ruff と pyright、web は eslint の設定）にある。CI が落とすので、ここには写さない。規則の組を減らすときは、報告に書く（リードが決める）
 * `S`（セキュリティ）は外さない。とくに `subprocess` の `shell=True`（ステップ 30 でコマンドを実行する）。テストの `assert`（`S101`）のように、場所ごとに外すのは pyproject の `per-file-ignores` に、理由のコメントを添えて書く
-* 一行だけ外すときは、規則の番号と理由を書く（`# noqa: PLR0913  契約の引数をそのまま受ける`、`// eslint-disable-next-line max-params -- 理由`）。番号だけ・理由なしの外し方はしない
+* 一行だけ外すときは、規則の番号と理由を書く（`# noqa: PLR0913  契約の引数をそのまま受ける`、`// eslint-disable-next-line max-params -- 理由`）。番号だけ・理由なしの外し方はしない（CI の code-size が、理由のない行を知らせる）
 
 ## 大きさ
 
