@@ -28,6 +28,7 @@ GET_TOOL = Tool(
     description=(
         "名前で指した手順の中身を返す。保存したときの name・description・operations を"
         "JSON の文字で返す（説明を省いて保存したものは description を出さない）。"
+        "call_procedure の name は、呼ばれる手順の今の名前で返る。"
         "ない名前は procedure_not_found になる。"
     ),
     input_schema=NAME_ONLY_SCHEMA,
@@ -72,7 +73,9 @@ async def rename_procedure(
 DELETE_TOOL = Tool(
     name=DELETE_PROCEDURE,
     description=(
-        f"名前で指した手順を消す。ない名前は procedure_not_found になる。{FAILED}"
+        "名前で指した手順を消す。ない名前は procedure_not_found になる。"
+        "ほかの手順から call_procedure で呼ばれている手順は、消さずに "
+        f"procedure_in_use になる（再生中かどうかと関係なく）。{FAILED}"
     ),
     input_schema=NAME_ONLY_SCHEMA,
 )

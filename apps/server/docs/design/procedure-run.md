@@ -1,6 +1,6 @@
 # 手順の再生（run_procedure）
 
-MCP のツール `run_procedure`。保存した手順を名前で読み、中の操作を先頭から順に一つずつ実行し、失敗したらそこで止める。操作は同じ名前のツール（`take_screenshot`・`press_key`・`tap_screen`）と同じ振る舞いで、qata-agent を呼ぶ部品（[agent-client.md](agent-client.md)）に実行させる。`wait` は、qata-agent を呼ばずに決めた時間だけ待つ（[wait.md](wait.md)）。再生している間は「再生中」で、ほかを断る（[playback.md](playback.md)）。
+MCP のツール `run_procedure`。保存した手順を名前で読み、中の操作を先頭から順に一つずつ実行し、失敗したらそこで止める。操作は同じ名前のツール（`take_screenshot`・`press_key`・`tap_screen`）と同じ振る舞いで、qata-agent を呼ぶ部品（[agent-client.md](agent-client.md)）に実行させる。`wait` は、qata-agent を呼ばずに決めた時間だけ待つ（[wait.md](wait.md)）。`call_procedure` に来たら、呼ばれる手順の操作を順に実行する（[procedure-call.md](procedure-call.md)）。再生している間は「再生中」で、ほかを断る（[playback.md](playback.md)）。
 
 関わる要件：0006（requirements/0006-procedures/qata-server.md）、0007（requirements/0007-wait-and-busy/qata-server.md。再生中の断り・`wait`）
 関わる契約：contracts/qata-server/mcp.md（`run_procedure` と `procedure_step_failed`）、contracts/schemas/procedure.schema.json
@@ -67,7 +67,7 @@ sequenceDiagram
 | 番号 | 手順の中の操作 | 結果 |
 | --- | --- | --- |
 | RUN-CHECK-01 | すべて、今の決まりに合う | 先頭から実行する |
-| RUN-CHECK-02 | 受け付けない操作がある（今は一覧にないキーの名前、知らない操作の名前など）。番号の小さいものを言う | 一つも実行せずに `procedure_step_failed`。「手順 〈名前〉 の 〈番号〉 番目の操作（〈操作の名前〉）で止まった：invalid_arguments」と、二行目から確かめで出た説明。qata-agent は呼ばない |
+| RUN-CHECK-02 | 受け付けない操作がある（呼ばれる手順の中も。呼ぶ手順がない・循環・大きすぎも同じ扱い。CALL-RUN-05）（今は一覧にないキーの名前、知らない操作の名前など）。番号の小さいものを言う | 一つも実行せずに `procedure_step_failed`。呼び出しのない手順では「手順 〈名前〉 の 〈番号〉 番目の操作（〈操作の名前〉）で止まった：invalid_arguments」と、二行目から確かめで出た説明。呼ばれる手順の中の操作・ない手順・循環・大きすぎは、元の `code` と道筋の形が [procedure-call.md](procedure-call.md) の CALL-RUN-05・CALL-PATH-03。qata-agent は呼ばない |
 
 ## 操作の実行（条件の組み合わせの表）
 
@@ -97,7 +97,7 @@ procedure_step_failed
 〈元の説明（あれば）〉
 ```
 
-番号は 1 から数える。元の説明がないとき（`internal_error`）は、三行目を付けない。
+番号は 1 から数える。呼ばれる手順の中で止まったときは、二行目が呼び出しの道筋になる（[procedure-call.md](procedure-call.md) の CALL-PATH。一段だけなら、この形のまま）。元の説明がないとき（`internal_error`）は、三行目を付けない。
 
 ## 失敗の原因
 
@@ -109,7 +109,7 @@ procedure_step_failed
 | RUN-CAUSE-02 | 画面を撮れない（ロック中など） | `take_screenshot` の操作 | `screenshot_failed`。説明は qata-agent の `detail` | 同上 |
 | RUN-CAUSE-03 | キーを押せない・タップできない（ロック中など） | `press_key`・`tap_screen` の操作 | `input_failed`。説明は qata-agent の `detail` | 同上 |
 | RUN-CAUSE-04 | 位置が画面の外 | `tap_screen` の操作 | `position_out_of_screen`。説明は qata-agent の `detail`（受け付ける範囲） | 同上 |
-| RUN-CAUSE-05 | 始める前の確かめで、受け付けない操作があった（RUN-CHECK-02） | `ProcedureService` | `invalid_arguments`。操作は一つも実行していない | 何番目のどの操作がどう誤っているか |
+| RUN-CAUSE-05 | 始める前の確かめで、受け付けない操作があった（RUN-CHECK-02） | `ProcedureService` | `invalid_arguments`（呼び出しをたどった先では、`procedure_not_found`・`procedure_call_cycle`・`procedure_too_large` も。CALL-RUN-05）。操作は一つも実行していない | 何番目のどの操作がどう誤っているか |
 | RUN-CAUSE-06 | 操作の中で予期しない例外 | 操作の実行 | `internal_error`（説明なし。様子は LOG-EVENT-17 で出す） | 何番目のどの操作で止まったか |
 | RUN-CAUSE-07 | 手順がない | 読むとき | `procedure_not_found`（`procedure_step_failed` ではない。操作は始まっていない） | [procedures.md](procedures.md) の PROC-CAUSE-02 |
 | RUN-CAUSE-08 | 保存先から読めない・中身が読めない | 読むとき | `internal_error`（`procedure_step_failed` ではない。操作は始まっていない） | なし |

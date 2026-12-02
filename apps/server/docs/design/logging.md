@@ -2,7 +2,7 @@
 
 qata-server が出すログの形と、どの出来事をどのレベルで出すか。夜に止まった原因を、朝にログだけで追えるようにする（`.claude/skills/worker-flow/coding-rules.md` の「ログ」）。
 
-関わる要件：0006（requirements/0006-procedures/qata-server.md。手順の名前と、何番目のどの操作か）、0004（requirements/0004-key-press/qata-server.md。ツールが呼ばれたこと・返した code・押したキーの名前）、0005（requirements/0005-tap/qata-server.md。タップした座標）、0007（requirements/0007-wait-and-busy/qata-server.md。断ったこと・待ったこと・取り消しで止めたこと）。形はコーディングの決まりに合わせる仕事（`notes/2026-11-30-coding-rules.md`）
+関わる要件：0008（requirements/0008-call-procedure/qata-server.md。呼び出しの出入り・保存の確かめで断ったこと）、0006（requirements/0006-procedures/qata-server.md。手順の名前と、何番目のどの操作か）、0004（requirements/0004-key-press/qata-server.md。ツールが呼ばれたこと・返した code・押したキーの名前）、0005（requirements/0005-tap/qata-server.md。タップした座標）、0007（requirements/0007-wait-and-busy/qata-server.md。断ったこと・待ったこと・取り消しで止めたこと）。形はコーディングの決まりに合わせる仕事（`notes/2026-11-30-coding-rules.md`）
 関わる契約：contracts/README.md（アプリ共通の決まり：秘密を出さない）
 
 コード：`src/qata_server/log.py`（形と文脈）、`src/qata_server/mcp/server.py`（ツールの口の出入り）、`src/qata_server/__main__.py`（起動のときに `log.setup()`）
@@ -40,7 +40,8 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 | LOG-EVENT-11 | 手順を消した（`delete_procedure`） | `procedures/service.py` | info | 手順を消した | `operation`、`procedure` |
 | LOG-EVENT-19 | 再生中なので、ツールを断った（`procedure_running`。引数の確かめのあと） | `procedures/playback.py` | info | 再生中なので断った | `operation=<断ったツールの名前>`、`procedure=<再生中の手順の名前>`、`code=procedure_running`。名前は、名前の決まりに合うものだけ（PLAY-FORM-03）。続けて、口が LOG-EVENT-03 も出す |
 | LOG-EVENT-20 | 手順の中の `wait` で待つ（待ち始めるとき） | `procedures/run.py` | info | 待つ（〈ミリ秒〉 ミリ秒） | LOG-EVENT-13 と同じ（`operation=wait`、`procedure`、`step`） |
-| LOG-EVENT-21 | 呼ぶ側が切れた・取り消したので、再生を止めた | `procedures/run.py` | info | 取り消しにより再生を止めた（〈番号〉 番目の操作の後。0 は、一つも終わらないうち） | `operation=run_procedure`、`procedure`。結果は返さない（届かないため）ので、LOG-EVENT-02・03 は出ない |
+| LOG-EVENT-21 | 呼ぶ側が切れた・取り消したので、再生を止めた | `procedures/run.py` | info | 取り消しにより再生を止めた（〈最後に終わった操作までの道筋〉の後。一つも終わらないうちは「0 番目の操作の後」。CALL-PATH-04） | `operation=run_procedure`、`procedure`。結果は返さない（届かないため）ので、LOG-EVENT-02・03 は出ない |
+| LOG-EVENT-22 | 呼ばれる手順に入った・出た、保存の確かめで断った | `procedures/run.py`・`procedures/service.py` | info | [procedure-call.md](procedure-call.md) の CALL-LOG-01・02 | 同じ |
 | LOG-EVENT-18 | 手順の名前を直した（`rename_procedure`） | `procedures/service.py` | info | 手順の名前を直した | `operation`、`procedure=<新しい名前>` |
 | LOG-EVENT-12 | 手順の再生を始める（読んで、確かめ直したあと） | `procedures/run.py` | info | 手順の再生を始める（操作 〈個数〉 個） | `operation=run_procedure`、`procedure` |
 | LOG-EVENT-13 | 手順の中の操作を実行する | `procedures/run.py` | info | 操作を実行する | `operation=<操作の名前>`、`procedure`、`step=<番号>` |

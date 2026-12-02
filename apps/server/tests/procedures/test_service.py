@@ -163,6 +163,9 @@ class BrokenStore:
     def summaries(self) -> list[object]:
         raise ValueError("形が違う")
 
+    def snapshot(self) -> object:
+        raise ValueError("形が違う")
+
     def replace(self, procedure: Procedure) -> bool:
         raise OSError("disk full")
 

@@ -33,10 +33,20 @@ UPDATE_PROCEDURE = "update_procedure"
 WRITABLE = (
     "手順に書ける操作は、take_screenshot（引数なし）、"
     "press_key（key：キーの名前）、tap_screen（x・y：画面の位置）と、"
-    "wait（milliseconds：待つ時間。1〜60000 ミリ秒の整数）で、"
-    "wait 以外の操作の名前と引数は同じ名前のツールと同じ。"
+    "wait（milliseconds：待つ時間。1〜60000 ミリ秒の整数）と、"
+    "call_procedure（name：呼ぶ手順の名前）で、"
+    "wait と call_procedure 以外の操作の名前と引数は同じ名前のツールと同じ。"
     "wait は同じ名前のツールのない手順の中だけの操作で、qata-agent を呼ばずに、"
     "少なくとも決めた時間だけ待ってから次の操作に進む。"
+    "call_procedure も同じ名前のツールのない手順の中だけの操作で、"
+    "保存したほかの手順を名前で呼び、その手順の操作を先頭から順に実行してから"
+    "次の操作に進む（再生中の断りは通らない。呼ばれる手順の名前を直しても切れない）。"
+)
+CALL_CHECKS = (
+    "保存のときは、call_procedure で呼ぶ手順がないと procedure_not_found、"
+    "呼び出しが循環すると procedure_call_cycle、呼び出しを展開した大きさが"
+    "入れ子の深さ 5 段か実行する操作 1000 個を超えると procedure_too_large になり、"
+    "保存しない。"
 )
 FAILED = "失敗したときは、一行目にエラーの code、二行目から説明を書いた文字を返す。"
 
@@ -76,7 +86,7 @@ def create_tool() -> Tool:
             "ツールで手順を指すのは名前だけで、名前は rename_procedure で直せる。"
             f"{WRITABLE}"
             "同じ名前の手順がもうあるときは procedure_already_exists になる。"
-            f"{FAILED}"
+            f"{CALL_CHECKS}{FAILED}"
         ),
         input_schema=procedure_input_schema(key_names()),
     )
@@ -127,7 +137,8 @@ def update_tool() -> Tool:
             "名前は変えない（名前は rename_procedure で直す）。"
             "description を省くと、説明のない手順になる"
             "（今の説明は残さない）。"
-            f"{WRITABLE}ない名前は procedure_not_found になる。{FAILED}"
+            f"{WRITABLE}ない名前は procedure_not_found になる。"
+            f"{CALL_CHECKS}直す手順を呼んでいる手順も、直した後の中身で大きさを見る。{FAILED}"
         ),
         input_schema=procedure_input_schema(key_names()),
     )

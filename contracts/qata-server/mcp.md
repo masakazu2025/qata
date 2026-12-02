@@ -74,34 +74,47 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 
 ### 手順のツール
 
-操作を並べて名前を付けた手順を、qata-server に保存して持ち、名前で再生する。手順の形は [../schemas/procedure.schema.json](../schemas/procedure.schema.json) だけを正とし、ここには写さない。中に書ける操作は `take_screenshot`・`press_key`・`tap_screen`・`wait` で、操作の名前と引数は、同じ名前のツールがあるものはそのツールと同じ。`wait`（引数は `milliseconds`、1〜60000 の整数）は、同じ名前のツールのない手順の中だけの操作で、qata-agent を呼ばずに、少なくとも決めた時間だけ待ってから次の操作に進む。手順の再生中は、テストする端末を操作するツール（`take_screenshot`・`press_key`・`tap_screen`）とほかの `run_procedure` を断り、手順を保存するツール（`create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`）は断らない。どのツールも、失敗したときは `isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、保存も再生もせずに `invalid_arguments` で断る。手順の中の操作の誤りは、説明に何番目の操作かを入れる。
+操作を並べて名前を付けた手順を、qata-server に保存して持ち、名前で再生する。手順の形は [../schemas/procedure.schema.json](../schemas/procedure.schema.json) だけを正とし、ここには写さない。中に書ける操作は `take_screenshot`・`press_key`・`tap_screen`・`wait`・`call_procedure` で、操作の名前と引数は、同じ名前のツールがあるものはそのツールと同じ。`wait`（引数は `milliseconds`、1〜60000 の整数）は、同じ名前のツールのない手順の中だけの操作で、qata-agent を呼ばずに、少なくとも決めた時間だけ待ってから次の操作に進む。`call_procedure`（引数は `name`、呼ぶ手順の名前）は、同じ名前のツールのない手順の中だけの操作で、保存したほかの手順を名前で呼び、再生中の断り（`procedure_running`）を通らない。手順の再生中は、テストする端末を操作するツール（`take_screenshot`・`press_key`・`tap_screen`）とほかの `run_procedure` を断り、手順を保存するツール（`create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`）は断らない。どのツールも、失敗したときは `isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、保存も再生もせずに `invalid_arguments` で断る。手順の中の操作の誤りは、説明に何番目の操作かを入れる。
+
+操作の個数（1〜100 個）と、`create_procedure`・`update_procedure`・`run_procedure` の文字「（操作 <個数> 個）」・`list_procedures` の `operation_count` は、その手順に書いた操作の個数で、`call_procedure` も一つと数え、呼ばれる手順の中の操作は数えない。
+
+`create_procedure` と `update_procedure` は、形と操作の引数の確かめ（`invalid_arguments`）、続けて `create_procedure` の `procedure_already_exists`・`update_procedure` の `procedure_not_found` の後に、次を上から順に確かめる。どれかに当たれば保存せず、今ある手順も変えない。最初に当たったものだけを返す。同じ確かめでいくつも当たるときは、操作の番号の小さいものを言う。
+
+| 確かめること | 当たったときの `code` | 説明に入れるもの |
+| --- | --- | --- |
+| `call_procedure` の `name` の手順がある | `procedure_not_found` | 何番目の操作か、呼ぼうとした名前 |
+| 呼び出しが循環しない（自分を呼ぶものも。`create_procedure` で保存する自分の名前を呼ぶのも） | `procedure_call_cycle` | 何番目の操作か、循環する手順の名前の並び |
+| 呼び出しを展開しても大きすぎない：入れ子の深さが 5 段まで（保存する手順、再生するときは再生する手順を 1 段目とする）、かつ、呼び出しをすべて展開したときに実行する操作（`call_procedure` を除く。同じ手順を何度も呼べば、その回数分）が 1000 個まで | `procedure_too_large` | 超えた手順の名前と、深さか個数のどちらを超えたか（手順全体で当たるので、操作の番号は言わない） |
+
+`update_procedure` では、直す手順を呼んでいる手順（呼び出しをたどって届くものすべて）も、直した後の中身で大きすぎないかを見る。超えるなら、直す手順を保存しない。確かめと保存の間に、ほかの `create_procedure`・`update_procedure`・`delete_procedure` が入って、循環・大きすぎる手順・ない手順への呼び出しができることはない。
 
 #### `create_procedure`
 
 * 説明：「名前を付けた操作の並び（手順）を qata-server に保存する」という意味のことと、書ける操作の名前と引数を書く
 * 引数：`inputSchema` は `procedure.schema.json` と同じ。qata-server は `$ref` を開いて一つの形にして出す（キーの名前の `enum` も入れる）
-* 保存できたとき：`isError` は `false`。文字を一つ入れる。文字は「手順 <名前> を保存した（操作 <個数> 個）」
+* 保存できたとき：`isError` は `false`。文字を一つ入れる。文字は「手順 <名前> を保存した（操作 <個数> 個）」。個数は、その手順に書いた操作の個数（`call_procedure` も一つと数え、呼ばれる手順の中は数えない）
 * 同じ名前の手順がもうあるとき：`procedure_already_exists`。今ある手順は変えない
 
 #### `list_procedures`
 
 * 説明：「保存した手順を一覧する」
 * 引数：なし。`inputSchema` は `take_screenshot` と同じ
-* 返すもの：`isError` は `false`。文字を一つ入れる。中身は JSON の `{"procedures": [{"name": <名前>, "description": <説明。ないときは空の文字>, "operation_count": <操作の個数>}, ...]}`。並びは名前の Unicode のコードポイントの順。一つもないときは `{"procedures": []}`
+* 返すもの：`isError` は `false`。文字を一つ入れる。`operation_count` は、その手順に書いた操作の個数（`call_procedure` も一つと数え、呼ばれる手順の中は数えない）。中身は JSON の `{"procedures": [{"name": <名前>, "description": <説明。ないときは空の文字>, "operation_count": <操作の個数>}, ...]}`。並びは名前の Unicode のコードポイントの順。一つもないときは `{"procedures": []}`
 
 #### `get_procedure`
 
 * 説明：「名前で指した手順の中身を返す」
 * 引数：`name`（必須）。`inputSchema` は `{"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"], "additionalProperties": false}`
-* 返すもの：`isError` は `false`。文字を一つ入れ、中身は `procedure.schema.json` の形の JSON（保存したときの `name`・`description`・`operations`。`description` を省いて保存したものは、`description` を出さない）
+* 返すもの：`isError` は `false`。文字を一つ入れ、中身は `procedure.schema.json` の形の JSON（保存したときの `name`・`description`・`operations`。`description` を省いて保存したものは、`description` を出さない）。`call_procedure` の `name` は、呼ばれる手順の今の名前で返す（呼ばれる手順の名前を `rename_procedure` で直しても、呼び出しは切れない）
 * ないとき：`procedure_not_found`
 
 #### `update_procedure`
 
 * 説明：「名前で指した手順の説明と操作の並びを、渡したもので置き換える。名前は変えない（名前は `rename_procedure` で直す）」
 * 引数：`inputSchema` は `procedure.schema.json` と同じ。`name` で直す手順を指す
-* 直せたとき：`isError` は `false`。文字は「手順 <名前> を直した（操作 <個数> 個）」。`description` を省くと、説明のない手順になる（今の説明は残さない）
+* 直せたとき：`isError` は `false`。文字は「手順 <名前> を直した（操作 <個数> 個）」（個数は、その手順に書いた操作の個数）。`description` を省くと、説明のない手順になる（今の説明は残さない）
 * ないとき：`procedure_not_found`
+* `call_procedure` の `name`・循環・大きさ：「手順のツール」の節の確かめのとおり（`procedure_not_found`・`procedure_call_cycle`・`procedure_too_large`）
 
 #### `rename_procedure`
 
@@ -117,6 +130,7 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 * 引数：`get_procedure` と同じ
 * 消せたとき：`isError` は `false`。文字は「手順 <名前> を消した」
 * ないとき：`procedure_not_found`
+* ほかの手順から呼ばれているとき：`procedure_in_use`。消さない。説明に、直接呼んでいる手順の名前を、名前の Unicode のコードポイントの順で書く。再生中かどうかと関係なく同じ
 
 #### `run_procedure`
 
@@ -125,6 +139,7 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 * 再生の振る舞い：始めに手順を一度だけ読み、再生の途中で直されたり消されたりしても、読んだ中身で最後まで流す。始める前に、すべての操作の引数を今の決まりで確かめ直し、受け付けない操作があれば一つも実行せずに止める。操作は、同じ名前のツールを呼んだときと同じ振る舞いで実行する。失敗したらそこで止め、次の操作は実行しない。呼び直しもしない
 * 最後まで実行できたとき：`isError` は `false`。`content` の先頭に文字「手順 <名前> を再生した（操作 <個数> 個）」。その後ろに、手順の中の `take_screenshot` で撮った画像を、撮った順に一つずつ入れる（形は `take_screenshot` と同じ `image/png`）
 * 再生中に呼んだとき：`procedure_running`。引数の確かめの後、手順を読む前に見るので、ない名前でも `procedure_running` になる。二行目に、再生中の手順の名前を書く
+* 再生の振る舞い（`call_procedure`）：始めに、呼び出しをたどって届く手順もすべて一度だけ読み、再生の途中で直されたり名前を直されたりしても、読んだ中身と名前で最後まで流す。始める前の確かめは、呼ばれる手順の中の操作にも広げ、操作の引数・呼ぶ手順がある・循環しない・大きすぎない、を確かめる。`call_procedure` に来たら、呼ばれる手順の操作を先頭から順に実行し、終わったら呼ぶ側の次の操作に進む。呼ばれる手順の中で撮った画像も、撮った順に結果に入れる。文字「手順 <名前> を再生した（操作 <個数> 個）」の名前と個数は、`run_procedure` で指した手順のもの。呼ばれる手順を再生している間も再生中で、`procedure_running` の二行目の名前は、`run_procedure` で指した手順の名前
 * 再生の振る舞い（足し）：`wait` に来たら、決めた時間だけ待ってから次の操作に進む。待っている間も再生中。呼ぶ側が切れたり取り消したりしたら、次の操作に進まずに止める
 * ないとき：`procedure_not_found`
 * 途中で止まったとき：`procedure_step_failed`。`content` は文字一つだけで、画像は入れない。文字は次の形
@@ -135,7 +150,8 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
   <元の説明（あれば）>
   ```
 
-  `<番号>` は 1 から数える。`<元の code>` は、その操作を同じ名前のツールで呼んだときに返る `code`。始める前の確かめで止まったときは `invalid_arguments` で、操作は一つも実行していない
+  `<番号>` は 1 から数える。`<元の code>` は、その操作を同じ名前のツールで呼んだときに返る `code`。始める前の確かめで止まったときは、`invalid_arguments`・`procedure_not_found`・`procedure_call_cycle`・`procedure_too_large` のどれかで、操作は一つも実行していない
+  * 呼び出しをたどった先で止まったときの二行目は、`run_procedure` で指した手順から止まった操作までの道筋で、一段ごとに「手順 <名前> の <番号> 番目の操作（<操作の名前>）」を書き、` → ` でつなぎ、最後に「で止まった：<元の code>」を付ける。番号は手順ごとに 1 から数え、名前は再生を始めたときに読んだ名前。呼び出しのない手順で止まったときは一段だけで、上の形と同じ。始める前の確かめで止まったときも、当たった操作（再生したときに実行する順で一番先のもの）までの道筋を書く
 
 ## エラーの code
 
@@ -147,8 +163,11 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 | `input_failed` | qata-agent が `input_failed` を返した（`press_key`・`tap_screen` で、ロック中・ログオフ中など）。qata-agent の `detail` を説明に入れる |
 | `position_out_of_screen` | `tap_screen` で、qata-agent が `position_out_of_screen` を返した（位置が画面の外）。qata-agent の `detail`（受け付ける範囲。モニターのない所のときは、そのことも）を説明に入れる |
 | `agent_error` | qata-agent が `screenshot_failed` 以外のエラーを返した、応答が PNG でない、など qata-agent の応答がおかしい。`press_key` では、qata-agent が `input_failed` 以外のエラーを返した、応答の形が契約と違う、など。`tap_screen` では、qata-agent が `input_failed`・`position_out_of_screen` 以外のエラーを返した、応答の形が契約と違う、など |
-| `procedure_not_found` | `get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` で、その名前の手順がない |
+| `procedure_not_found` | `get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` で、その名前の手順がない。`create_procedure`・`update_procedure` で、`call_procedure` の `name` の手順がない（説明に、何番目の操作かと、呼ぼうとした名前を書く） |
 | `procedure_already_exists` | `create_procedure` で、同じ名前の手順がもうある。`rename_procedure` で、`new_name` の手順がもうある |
+| `procedure_call_cycle` | `create_procedure`・`update_procedure` で、呼び出しが循環する（自分を呼ぶものも）。説明に、何番目の操作かと、循環する手順の名前の並びを書く |
+| `procedure_too_large` | `create_procedure`・`update_procedure` で、呼び出しを展開すると、入れ子の深さが 5 段を超える、または実行する操作（`call_procedure` を除く）が 1000 個を超える手順ができる。説明に、超えた手順の名前と、どちらを超えたかを書く |
+| `procedure_in_use` | `delete_procedure` で、その手順がほかの手順から呼ばれている。消さない。説明に、直接呼んでいる手順の名前を書く |
 | `procedure_running` | 手順の再生中に、`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` を呼んだ。何もせずに断る。二行目に、再生中の手順の名前を書く（文字は `procedure_running` の次の行に「手順 <名前> を再生している。再生が終わってから呼び直す」） |
 | `procedure_step_failed` | `run_procedure` で、中の操作が失敗して止まった。二行目に、何番目のどの操作で、どの `code` で止まったかを書く |
 | `invalid_arguments` | 道具に、受け付けない引数を渡した。手順のツールでは、`procedure.schema.json` の形に合わないとき（手順の中の操作の誤りは、何番目の操作かを説明に書く） |

@@ -10,7 +10,7 @@ DESIGN = SERVER / "docs" / "design"
 TESTS = SERVER / "tests"
 
 ID = re.compile(
-    r"\b(?:EP|SHOT|KEY|TAP|AGT|BOOT|LOG|PROC|RUN|STORE|PLAY|WAIT)-[A-Z]+-\d{2}\b"
+    r"\b(?:EP|SHOT|KEY|TAP|AGT|BOOT|LOG|PROC|RUN|STORE|PLAY|WAIT|CALL)-[A-Z]+-\d{2}\b"
 )
 
 

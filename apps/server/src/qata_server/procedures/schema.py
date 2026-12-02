@@ -22,6 +22,7 @@ from ..operations.model import (
     X,
     Y,
 )
+from .model import CALL_PROCEDURE
 
 NAME_PATTERN = (
     r"^[^\u0000-\u001f\u007f/\s]([^\u0000-\u001f\u007f/]*[^\u0000-\u001f\u007f/\s])?$"
@@ -82,11 +83,18 @@ def operation_schemas(key_names: Collection[str]) -> list[dict[str, Any]]:
         "required": [MILLISECONDS],
         "additionalProperties": False,
     }
+    call_arguments: dict[str, Any] = {
+        "type": "object",
+        "properties": {"name": dict(NAME_SCHEMA)},
+        "required": ["name"],
+        "additionalProperties": False,
+    }
     return [
         _operation(TAKE_SCREENSHOT, NO_ARGUMENTS_SCHEMA),
         _operation(PRESS_KEY, key_arguments),
         _operation(TAP_SCREEN, position_arguments),
         _operation(WAIT, wait_arguments),
+        _operation(CALL_PROCEDURE, call_arguments),
     ]
 
 

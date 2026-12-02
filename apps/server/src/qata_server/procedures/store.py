@@ -6,18 +6,29 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import uuid
 from collections.abc import Callable
 from functools import wraps
 from typing import Any, Concatenate, cast
 
-from sqlalchemy import JSON, CursorResult, Engine, delete, select, update
+from sqlalchemy import (
+    JSON,
+    CursorResult,
+    Engine,
+    String,
+    delete,
+    select,
+    type_coerce,
+    update,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ..db.base import Base
 from .model import Procedure, RenameResult, Summary
+from .stored_calls import Snapshot, from_stored, to_stored
 
 
 class ProcedureRow(Base):
@@ -57,7 +68,7 @@ class SqlProcedureStore:
                         id=uuid.uuid4().hex,
                         name=procedure.name,
                         description=procedure.description,
-                        operations=list(procedure.operations),
+                        operations=to_stored(procedure.operations, _ids(session)),
                     )
                 )
         except IntegrityError:
@@ -70,14 +81,37 @@ class SqlProcedureStore:
             row = session.scalars(
                 select(ProcedureRow).where(ProcedureRow.name == name)
             ).one_or_none()
-            return None if row is None else _to_procedure(row)
+            return None if row is None else _to_procedure(row, _names(session))
+
+    @_locked
+    def snapshot(self) -> Snapshot:
+        """すべての手順を、名前をキーにして一度に読む（呼び出しは名前にして返す）。
+
+        読めない手順は、名前だけを unreadable に入れる（CALL-CAUSE-08）。
+        """
+        found: dict[str, Procedure] = {}
+        unreadable: set[str] = set()
+        with Session(self._engine) as session:
+            names = _names(session)
+            # 操作の並びは文字のまま読み、行ごとに JSON として読む
+            body = type_coerce(ProcedureRow.operations, String)
+            rows = session.execute(
+                select(ProcedureRow.name, ProcedureRow.description, body)
+            )
+            for name, description, text in rows:
+                try:
+                    found[name] = _build(name, description, json.loads(text), names)
+                except ValueError:  # JSON として読めない・形が違う・呼び出しの先がない
+                    unreadable.add(name)
+        return Snapshot(found, frozenset(unreadable))
 
     @_locked
     def summaries(self) -> list[Summary]:
         """名前のコードポイントの順（STORE-DATA-07）。"""
         with Session(self._engine) as session:
+            names = _names(session)
             rows = session.scalars(select(ProcedureRow)).all()
-            found = [_to_procedure(row) for row in rows]
+            found = [_to_procedure(row, names) for row in rows]
         found.sort(key=lambda procedure: procedure.name)
         return [Summary(p.name, p.description or "", len(p.operations)) for p in found]
 
@@ -90,7 +124,7 @@ class SqlProcedureStore:
                 .where(ProcedureRow.name == procedure.name)
                 .values(
                     description=procedure.description,
-                    operations=list(procedure.operations),
+                    operations=to_stored(procedure.operations, _ids(session)),
                 )
             )
             return cast("CursorResult[Any]", result).rowcount > 0
@@ -121,14 +155,31 @@ class SqlProcedureStore:
             return cast("CursorResult[Any]", result).rowcount > 0
 
 
-def _to_procedure(row: ProcedureRow) -> Procedure:
+def _names(session: Session) -> dict[str, str]:
+    """手順の id から、今の名前（呼び出しを名前に戻すため）。"""
+    pairs = session.execute(select(ProcedureRow.id, ProcedureRow.name))
+    return {stored_id: name for stored_id, name in pairs}
+
+
+def _ids(session: Session) -> dict[str, str]:
+    """手順の名前から id（呼び出しを id で保存するため）。"""
+    return {name: stored_id for stored_id, name in _names(session).items()}
+
+
+def _to_procedure(row: ProcedureRow, names: dict[str, str]) -> Procedure:
     """読んだ行を手順にする。形が違えば ValueError（PROC-CAUSE-05）。"""
-    operations = cast("object", row.operations)
+    return _build(row.name, row.description, row.operations, names)
+
+
+def _build(
+    name: str, description: str | None, stored: object, names: dict[str, str]
+) -> Procedure:
+    operations = stored
     if not isinstance(operations, list):
         raise ValueError("保存した操作の並びの形が違う")
     items = cast("list[object]", operations)
     if not all(isinstance(item, dict) for item in items):
         raise ValueError("保存した操作の並びの形が違う")
     return Procedure(
-        row.name, row.description, tuple(cast("list[dict[str, Any]]", items))
+        name, description, from_stored(cast("list[dict[str, Any]]", items), names)
     )

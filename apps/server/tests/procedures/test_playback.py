@@ -105,14 +105,14 @@ async def test_invalid_name_is_not_shown():
     bad = "a\nb"
     started = anyio.Event()
     release = anyio.Event()
-    real_get = backend.procedures.get
+    real_get = backend.procedures.read_graph
 
-    async def slow_get(name: str):
+    async def slow_get():
         started.set()
         await release.wait()
-        return await real_get(name)
+        return await real_get()
 
-    backend.procedures.get = slow_get  # type: ignore[method-assign]
+    backend.procedures.read_graph = slow_get  # type: ignore[method-assign]
     async with anyio.create_task_group() as tg:
 
         async def run() -> None:
@@ -322,16 +322,16 @@ async def test_cancel_while_reading_does_not_start_first_operation(
     backend = make_backend(agent, clock=FakeClock())
     await backend.procedures.create(procedure("p", [OPS[1]]))
     reading, release = anyio.Event(), anyio.Event()
-    real_get = backend.procedures.get
+    real_get = backend.procedures.read_graph
 
-    async def slow_get(name: str):
-        found = await real_get(name)
+    async def slow_get():
+        found = await real_get()
         reading.set()
         with anyio.CancelScope(shield=True):  # 読みは取り消しから守られたまま戻る
             await release.wait()
         return found
 
-    backend.procedures.get = slow_get  # type: ignore[method-assign]
+    backend.procedures.read_graph = slow_get  # type: ignore[method-assign]
     scopes: list[anyio.CancelScope] = []
 
     async def play() -> None:
