@@ -58,9 +58,11 @@ def open_database(path: Path | None) -> Engine:
 
 
 def _create_engine(path: Path | None) -> Engine:
+    # hide_parameters：例外の文に SQL へ渡した値（手順の中身）を入れず、ログに出さない
     if path is None:
         return create_engine(
             "sqlite://",
+            hide_parameters=True,
             poolclass=StaticPool,
             connect_args={"check_same_thread": False},
         )
@@ -68,5 +70,6 @@ def _create_engine(path: Path | None) -> Engine:
     # 道具は別のスレッドから呼ぶ（procedures/service.py）ので、スレッドを問わない
     return create_engine(
         make_url("sqlite://").set(database=str(path)),
+        hide_parameters=True,
         connect_args={"check_same_thread": False},
     )

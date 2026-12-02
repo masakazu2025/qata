@@ -46,7 +46,7 @@ CALL-CHECK-06：`create_procedure` で同じ名前がもうあるときは、呼
 
 | 番号 | 振る舞い |
 | --- | --- |
-| CALL-SAVE-01 | 確かめと保存の間に、ほかの `create_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure` を入れない（service に書き込みの順番待ちを一つ置き、読む・確かめる・書くを一続きにする）。A が B を呼ぶ更新と、B が A を呼ぶ更新を同時に呼ぶと、片方だけが保存され、もう片方は `procedure_call_cycle` |
+| CALL-SAVE-01 | 確かめと保存の間に、ほかの `create_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure` を入れない（REST の作る・直す・名前を直す・消すも。[rest-write.md](rest-write.md) の REST-SHARE。service に書き込みの順番待ちを一つ置き、読む・確かめる・書くを一続きにする）。A が B を呼ぶ更新と、B が A を呼ぶ更新を同時に呼ぶと、片方だけが保存され、もう片方は `procedure_call_cycle` |
 | CALL-SAVE-02 | 呼び出しは、保存の中では手順の id で結ぶ。呼ばれる手順の名前を `rename_procedure` で直しても切れず、`get_procedure` は `call_procedure` の `name` を今の名前で返す |
 
 ## 消すとき（条件の組み合わせの表）

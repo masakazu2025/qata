@@ -27,3 +27,4 @@
 | [0019](0019-check-before-playing.md) | 再生の前の読み出しは、別のスレッドで行わず、再生中にするまで間を空けない | 決めた（仮） |
 | [0020](0020-rest-interface.md) | REST は rest/ に置き、MCP と同じ ProcedureService を呼ぶ。切断は REST の側で見る | 決めた（仮） |
 | [0021](0021-browser-guard-and-web-files.md) | ブラウザの確かめは ASGI のミドルウェアにし、画面のファイルは名前を一覧して探すパスで配る | 決めた（仮） |
+| [0022](0022-rest-writes.md) | REST の保存は MCP と同じ中身を呼び、HTTP の状態・名前を直す応答・405 の違いだけを足す | 決めた（仮） |

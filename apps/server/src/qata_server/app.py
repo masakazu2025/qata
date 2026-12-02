@@ -31,7 +31,9 @@ from .operations.key_names import key_names
 from .problem import problem_response
 from .procedures.service import ProcedureService
 from .procedures.store import SqlProcedureStore
+from .rest import procedure_writes as rest_writes
 from .rest import procedures as rest_procedures
+from .rest.methods import MethodNotAllowedRoute
 from .web_files import WebFilesRoute, warn_if_not_built
 
 MCP_PATH = "/mcp"
@@ -85,7 +87,11 @@ def _add_web_interfaces(
     """qata-web 向けの REST と画面のファイルを足す。"""
     # REST は、MCP と同じ procedures を呼ぶ（再生中も一つ。docs/adr/0020）
     app.state.procedures = procedures
-    app.include_router(rest_procedures.router)
+    routers = (rest_procedures.router, rest_writes.router)
+    # 受け付けないメソッドは、REST のルートより先に見る
+    app.router.routes.append(MethodNotAllowedRoute(*routers))
+    for router in routers:
+        app.include_router(router)
     if web_dir is not None:
         warn_if_not_built(web_dir)
         # 画面のファイルは最後に置き、ほかのパスを先に当てる

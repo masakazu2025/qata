@@ -1,11 +1,11 @@
 # 手順の保存（作る・一覧する・読む・直す・消す）
 
-MCP のツール `create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`。名前を付けた操作の並び（手順）を、qata-server の保存先に持つ。再生（`run_procedure`）は [procedure-run.md](procedure-run.md)、保存先の場所と形は [procedure-store.md](procedure-store.md)。
+MCP のツール `create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`。名前を付けた操作の並び（手順）を、qata-server の保存先に持つ。作る・直す・名前を直す・消すは、REST からも同じ中身を呼ぶ（[rest-write.md](rest-write.md)）。再生（`run_procedure`）は [procedure-run.md](procedure-run.md)、保存先の場所と形は [procedure-store.md](procedure-store.md)。
 
 関わる要件：0006（requirements/0006-procedures/qata-server.md）、0007（requirements/0007-wait-and-busy/qata-server.md。`wait`）、0009（requirements/0009-procedure-values/qata-server.md。パラメータは [procedure-values.md](procedure-values.md)）
 関わる契約：contracts/qata-server/mcp.md（手順のツールとエラーの code）、contracts/schemas/procedure.schema.json（手順の形）、contracts/schemas/key-name.schema.json・screen-position.schema.json（操作の引数）
 
-コード：`src/qata_server/mcp/tools/procedures.py`・`procedure_by_name.py`（ツール）、`src/qata_server/procedures/`（`model.py` 値と引数の規則、`schema.py` ツールの `inputSchema`、`service.py` 一つの振る舞い、`store.py` 保存）、`src/qata_server/operations/execute.py`（操作の引数の確かめ）
+コード：`src/qata_server/mcp/tools/procedures.py`・`procedure_by_name.py`（ツール）、`src/qata_server/procedures/`（`model.py` 値と引数の規則、`schema.py` ツールの `inputSchema`、`service.py` 一つの振る舞い、`storage.py` 保存先の型、`store.py` 保存）、`src/qata_server/operations/execute.py`（操作の引数の確かめ）
 テスト：`tests/mcp/test_procedures.py`、`tests/procedures/`、`tests/db/`、`tests/test_contract_procedures.py`
 
 ## 手順の形（値の範囲の表）

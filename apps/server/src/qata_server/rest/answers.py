@@ -12,7 +12,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 
 from .. import log
-from ..errors import HTTP_PROBLEMS, Code, to_code
+from ..errors import HTTP_PROBLEMS, Code, http_status, to_code
 from ..problem import problem_response
 from ..procedures.names import is_valid_name
 
@@ -47,7 +47,8 @@ def _problem(exc: Exception) -> Response:
     code, message = to_code(exc)
     if code not in HTTP_PROBLEMS:
         code = Code.INTERNAL_ERROR
-    status, title = HTTP_PROBLEMS[code]
+    _, title = HTTP_PROBLEMS[code]
+    status = http_status(code, exc)
     with log.add_context(code=code):
         if code == Code.INTERNAL_ERROR:
             # 例外のスタックは、ここで一回だけ出す。応答には中の様子を出さない

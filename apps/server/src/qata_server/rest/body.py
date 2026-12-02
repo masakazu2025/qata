@@ -1,4 +1,8 @@
-"""POST の本文の受け取り方（docs/design/rest-api.md の REST-TYPE・REST-BODY）。"""
+"""本文の受け取り方。
+
+図や表は docs/design/rest-api.md の REST-TYPE・REST-BODY と、
+rest-write.md の REST-JSON。
+"""
 
 from __future__ import annotations
 
@@ -9,6 +13,7 @@ from starlette.datastructures import Headers
 from ..errors import Code, QataError
 
 JSON_TYPE = "application/json"
+NOT_JSON = "本文を JSON として読めない"
 
 
 def ensure_json_content_type(headers: Headers) -> None:
@@ -27,4 +32,18 @@ def read_json(body: bytes) -> object:
     try:
         return json.loads(body)
     except (ValueError, RecursionError) as exc:
-        raise QataError(Code.INVALID_ARGUMENTS, "本文を JSON として読めない") from exc
+        raise QataError(Code.INVALID_ARGUMENTS, NOT_JSON) from exc
+
+
+def read_document(body: bytes) -> object:
+    """保存する本文を JSON として読む（read_json に、文字の確かめを足したもの）。
+
+    組になっていないサロゲートのある文字は、保存すると応答を作れないので断る
+    （REST-JSON-02）。MCP のインターフェースも、JSON として読めないと断る。
+    """
+    value = read_json(body)
+    try:
+        json.dumps(value, ensure_ascii=False).encode("utf-8")
+    except (UnicodeEncodeError, RecursionError) as exc:
+        raise QataError(Code.INVALID_ARGUMENTS, NOT_JSON) from exc
+    return value

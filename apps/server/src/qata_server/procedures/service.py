@@ -1,6 +1,6 @@
 """手順の一つ一つの振る舞い（作る・一覧・読む・直す・消す・再生）。
 
-MCP の口が同じ関数を呼ぶ（将来 REST からも）。保存は同期なので、スレッドで呼ぶ
+MCP と REST が同じ関数を呼ぶ。保存は同期なので、スレッドで呼ぶ
 （docs/adr/0014-procedure-storage.md）。再生は docs/design/procedure-run.md、
 呼び出しの確かめと消すときの断りは docs/design/procedure-call.md、
 渡す値は docs/design/procedure-values.md。
@@ -10,7 +10,8 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Collection, Mapping
-from typing import Any, Protocol
+from dataclasses import replace
+from typing import Any
 
 import anyio
 import anyio.to_thread
@@ -21,30 +22,15 @@ from ..operations.execute import OperationAgent
 from ..operations.wait import Clock, MonotonicClock
 from .calls import check_calls, direct_callers
 from .failures import already_exists, in_use, not_found
-from .model import Procedure, RenameResult, RunResult, Summary, is_valid_name
+from .model import Procedure, RunResult, Summary, is_valid_name
 from .plan import RunStoppedError, StepFailedError, build_plan
 from .playback import Playback
 from .run import play
+from .storage import ProcedureStore
 from .stored_calls import Snapshot
 from .values import mismatch, mismatch_message, value_types
 
 logger = logging.getLogger(__name__)
-
-
-class ProcedureStore(Protocol):
-    def insert(self, procedure: Procedure) -> bool: ...
-
-    def get(self, name: str) -> Procedure | None: ...
-
-    def snapshot(self) -> Snapshot: ...
-
-    def summaries(self) -> list[Summary]: ...
-
-    def replace(self, procedure: Procedure) -> bool: ...
-
-    def rename(self, name: str, new_name: str) -> RenameResult: ...
-
-    def remove(self, name: str) -> bool: ...
 
 
 def _warned(snapshot: Snapshot) -> Snapshot:
@@ -128,7 +114,21 @@ class ProcedureService:
 
     async def rename(self, name: str, new_name: str) -> None:
         async with self._writes:
-            result = await anyio.to_thread.run_sync(self._store.rename, name, new_name)
+            await self._rename(name, new_name)
+
+    async def rename_and_read(self, name: str, new_name: str) -> Procedure:
+        """名前を直して、直した後の中身を返す（REST。docs/adr/0022）。
+
+        直す前に読むので、手順がない・読めないときは、名前を直さない。
+        """
+        async with self._writes:
+            before = await self.get(name)
+            await self._rename(name, new_name)
+        return replace(before, name=new_name)
+
+    async def _rename(self, name: str, new_name: str) -> None:
+        """名前を直す。書き込みの順番待ち（_writes）の中で呼ぶ。"""
+        result = await anyio.to_thread.run_sync(self._store.rename, name, new_name)
         if result == "missing":
             raise not_found(name)
         if result == "exists":

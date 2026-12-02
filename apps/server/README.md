@@ -51,6 +51,7 @@ uv run qata-server --db-file C:/qata/procedures.db     # 手順の保存先を�
 
 * qata-server は、チェックアウトした `apps/web/dist` にあるファイルを、`/` から配る。なくても起動して MCP は使え、`/` は `404` になり、起動のログに `npm run build` することが出る（[web-files.md](docs/design/web-files.md)）
 * qata-web は、同じオリジンの REST のインターフェース（`/api/procedures`・`/api/procedures/{name}`・`/api/procedures/{name}/runs`。形は `contracts/qata-server/openapi.yaml`）を呼ぶ。中身は `list_procedures`・`get_procedure`・`run_procedure` と同じで、再生中も MCP と一つ（[rest-api.md](docs/design/rest-api.md)）
+* 手順を作る・直す・名前を直す・消す（`POST /api/procedures`、`PUT`・`PATCH`・`DELETE /api/procedures/{name}`）も受ける。中身は `create_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure` と同じで、保存先も MCP と一つ（[rest-write.md](docs/design/rest-write.md)）
 * `/mcp` の外は、`Host` が `127.0.0.1`・`localhost`・`[::1]` と待ち受けのポートでなければ `421`。`/api/` は、qata-server が配った画面でないページからの呼び出し（`Origin`・`Sec-Fetch-Site`）を `403` で断る。CORS の許可は返さない（[browser-guard.md](docs/design/browser-guard.md)）。ポート 80 で起動すると、画面は使えない
 * 再生の `POST` を呼んだ接続が切れると、次の操作に進まずに止まる
 
@@ -123,7 +124,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 * ツールの結果で返すエラー：[take-screenshot.md の「失敗の原因」](docs/design/take-screenshot.md#失敗の原因)、[press-key.md の「失敗の原因」](docs/design/press-key.md#失敗の原因)、[tap-screen.md の「失敗の原因」](docs/design/tap-screen.md#失敗の原因)、[agent-client.md の「応答の見分け」](docs/design/agent-client.md#応答の見分け)・[「キーを押す応答の見分け」](docs/design/agent-client.md#キーを押す応答の見分け)・[「タップする応答の見分け」](docs/design/agent-client.md#タップする応答の見分け)と[「つなぐ・読むときの失敗」](docs/design/agent-client.md#つなぐ読むときの失敗)
 * 手順のツールで返すエラー：[procedures.md の「失敗の原因」](docs/design/procedures.md#失敗の原因)、[procedure-run.md の「失敗の原因」](docs/design/procedure-run.md#失敗の原因)、[playback.md の「失敗の原因」](docs/design/playback.md#失敗の原因)、[wait.md の「失敗の原因」](docs/design/wait.md#失敗の原因)、[procedure-call.md の「失敗の原因」](docs/design/procedure-call.md#失敗の原因)、[procedure-values.md の「失敗の原因」](docs/design/procedure-values.md#失敗の原因)
 * HTTP の口で返すエラー（ほかの端末から呼んだとき、`/mcp` のほかの道を呼んだときなど）：[mcp-endpoint.md の「HTTP の口の失敗」](docs/design/mcp-endpoint.md#http-の口の失敗)
-* REST のインターフェースと画面のファイルで返すエラー：[rest-api.md の「失敗の原因」](docs/design/rest-api.md#失敗の原因)、[browser-guard.md の「失敗の原因」](docs/design/browser-guard.md#失敗の原因)、[web-files.md の「失敗の原因」](docs/design/web-files.md#失敗の原因)
+* REST のインターフェースと画面のファイルで返すエラー：[rest-api.md の「失敗の原因」](docs/design/rest-api.md#失敗の原因)、[rest-write.md の「失敗の原因」](docs/design/rest-write.md#失敗の原因)、[browser-guard.md の「失敗の原因」](docs/design/browser-guard.md#失敗の原因)、[web-files.md の「失敗の原因」](docs/design/web-files.md#失敗の原因)
 * 起動のときに止まる原因：[procedure-store.md の「起動の失敗」](docs/design/procedure-store.md#起動の失敗)と、[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)と、[press-key.md の KEY-CAUSE-05](docs/design/press-key.md#失敗の原因)
 
 `code` を決めた理由は [ADR 0002](docs/adr/0002-error-codes.md)。

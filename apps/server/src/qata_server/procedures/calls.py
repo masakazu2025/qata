@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ..errors import Code, QataError
+from ..errors import CalleeNotFoundError, Code, QataError
 from .model import ARGUMENTS, Procedure, call_name
 from .parameters import types_of
 from .references import VALUES
@@ -70,9 +70,8 @@ def _check_exists(root: Procedure, graph: Graph, unreadable: frozenset[str]) -> 
                 "呼ぶ手順が保存先で読めない"
             )  # internal_error（CALL-CAUSE-08）
         if callee not in graph:
-            raise QataError(
-                Code.PROCEDURE_NOT_FOUND,
-                f"operations の {number} 番目の操作：呼ぶ手順 {callee} がない",
+            raise CalleeNotFoundError(
+                f"operations の {number} 番目の操作：呼ぶ手順 {callee} がない"
             )
 
 

@@ -21,6 +21,8 @@ from ..procedures.fakes import FakeAgent
 from .helpers import SHOT, break_stored, build, client, op, ref, save, service
 
 ODD_NAME = "メモ帳 #1 ?50%"
+LIST_ALLOW = "GET, POST"
+ONE_ALLOW = "GET, PUT, PATCH, DELETE"
 
 
 async def mcp_text(app: Any, tool: str, arguments: dict[str, Any]) -> Any:
@@ -132,13 +134,25 @@ async def test_unreadable_stored_procedure(path: str):
 @pytest.mark.parametrize(
     ("method", "path", "allow"),
     [
-        pytest.param("POST", "/api/procedures", "GET", id="REST-ROUTE-04-list"),
-        pytest.param("DELETE", "/api/procedures/W", "GET", id="REST-ROUTE-04-one"),
+        pytest.param("PUT", "/api/procedures", LIST_ALLOW, id="REST-ROUTE-04-list"),
+        pytest.param(
+            "DELETE", "/api/procedures", LIST_ALLOW, id="REST-ROUTE-04-list-delete"
+        ),
+        pytest.param("POST", "/api/procedures/W", ONE_ALLOW, id="REST-ROUTE-04-one"),
         pytest.param("GET", "/api/procedures/W/runs", "POST", id="REST-ROUTE-04-runs"),
         pytest.param(
             "OPTIONS", "/api/procedures/W/runs", "POST", id="REST-ROUTE-04-options"
         ),
-        pytest.param("HEAD", "/api/procedures", "GET", id="REST-ROUTE-04-head"),
+        pytest.param(
+            "OPTIONS", "/api/procedures", LIST_ALLOW, id="REST-ROUTE-04-options-list"
+        ),
+        pytest.param(
+            "OPTIONS", "/api/procedures/W", ONE_ALLOW, id="REST-ROUTE-04-options-one"
+        ),
+        pytest.param("HEAD", "/api/procedures", LIST_ALLOW, id="REST-ROUTE-04-head"),
+        pytest.param(
+            "HEAD", "/api/procedures/W", ONE_ALLOW, id="REST-ROUTE-04-head-one"
+        ),
     ],
 )
 async def test_wrong_method(method: str, path: str, allow: str):
