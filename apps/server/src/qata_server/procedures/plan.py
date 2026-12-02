@@ -16,7 +16,8 @@ from ..errors import Code, QataError
 from ..operations.execute import Step
 from ..operations.model import names_text
 from .calls import MAX_DEPTH, MAX_EXPANDED_OPERATIONS
-from .model import OPERATION, Call, Procedure, check_operation
+from .definition import check_operation
+from .model import OPERATION, Call, Procedure
 
 # 一段ごとのつなぎ（CALL-PATH-01）
 ARROW = " → "

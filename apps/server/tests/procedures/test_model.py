@@ -9,11 +9,9 @@ import pytest
 
 from qata_server.errors import Code, QataError
 from qata_server.operations.key_names import key_names
+from qata_server.procedures.definition import parse_procedure
 from qata_server.procedures.lookup import parse_name_argument, parse_no_arguments
-from qata_server.procedures.model import (
-    is_valid_name,
-    parse_procedure,
-)
+from qata_server.procedures.model import is_valid_name
 
 from .fakes import CREATE_ARGS, OPS
 

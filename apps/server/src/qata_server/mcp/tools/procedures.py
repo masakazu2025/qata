@@ -14,12 +14,9 @@ from typing import Any, Protocol
 from mcp.types import CallToolResult, TextContent, Tool
 
 from ...operations.key_names import key_names
+from ...procedures.definition import parse_procedure
 from ...procedures.lookup import parse_no_arguments
-from ...procedures.model import (
-    Procedure,
-    Summary,
-    parse_procedure,
-)
+from ...procedures.model import Procedure, Summary
 from ...procedures.schema import (
     NO_ARGUMENTS_SCHEMA,
     procedure_input_schema,

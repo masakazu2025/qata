@@ -9,7 +9,8 @@ import pytest
 
 from qata_server.errors import Code, QataError
 from qata_server.operations.key_names import key_names
-from qata_server.procedures.model import Procedure, parse_procedure
+from qata_server.procedures.definition import parse_procedure
+from qata_server.procedures.model import Procedure
 from qata_server.procedures.service import ProcedureService
 
 from .fakes import make_service

@@ -21,7 +21,8 @@ from qata_server.mcp.tools.procedures import (
     update_tool,
 )
 from qata_server.operations.key_names import key_names
-from qata_server.procedures.model import is_valid_name, parse_procedure
+from qata_server.procedures.definition import parse_procedure
+from qata_server.procedures.model import is_valid_name
 from qata_server.procedures.schema import RENAME_SCHEMA
 
 from .conftest import CONTRACTS
