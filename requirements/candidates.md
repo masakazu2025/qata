@@ -30,3 +30,5 @@
 | 一つずつのツール（`take_screenshot`・`press_key`・`tap_screen`）が動いている間に、ほかのツールや手順の再生を断る（今は、断るのは手順の再生中だけ） | [0007](0007-wait-and-busy/README.md) の対象外 |
 | 手順で渡した値（キー・位置）を、qata-agent の側のログにも残さない（今は qata-server の説明とログだけに出さない。文字の入力のような操作に広げる前に決める。qata-agent と契約の話） | [0009](0009-procedure-values/README.md) の PR #98 のレビューの「振り返りに回す」 |
 | 同時の保存の確かめのテストを、確かめと保存の間に別の直しが入る順番を作る形にする（VAL-SAVE-04。今は順番待ちを外しても通ることがある） | PR #98 のレビューの「軽い」 |
+| テストの、同じ行に理由のない lint の外しに、理由を書く（`apps/agent/tests/` の 2 件と `apps/server/tests/` の 14 件。CI の code-size の知らせで行が出る） | PR #99 の決まりのレビュー |
+| `apps/agent/pyproject.toml` の markers の説明と `apps/agent/README.md` の「本物の画面」「印」を、用語集の言い方（対話できるデスクトップの画面・マーカー）にする | PR #99 の決まりのレビュー |
