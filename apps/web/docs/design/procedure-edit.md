@@ -6,7 +6,7 @@
 関わる契約：contracts/qata-server/openapi.yaml（`POST /api/procedures`・`PUT /api/procedures/{name}`・`GET /api/procedures/{name}`）、contracts/schemas/procedure.schema.json
 
 コード：`src/features/procedures/NewProcedureScreen.tsx`・`EditProcedureScreen.tsx`・`ProcedureJsonForm.tsx`・`ProcedureJsonHelp.tsx`・`SaveFailure.tsx`・`formatJson.ts`
-テスト：`tests/features/procedures/NewProcedureScreen.test.tsx`・`EditProcedureScreen.test.tsx`・`formatJson.test.ts`、`e2e/edit.spec.ts`
+テスト：`tests/features/procedures/NewProcedureScreen.test.tsx`・`EditProcedureScreen.test.tsx`・`formatJson.test.ts`・`ProcedureListScreen.test.tsx`（EDIT-NAV-01）・`DeleteProcedureDialog.test.tsx`（EDIT-NAV-02。中身の画面の操作）、`e2e/edit.spec.ts`
 
 ## やり取り（シーケンス図）
 
@@ -60,13 +60,13 @@ sequenceDiagram
 
 ## 状態ごとに出すもの（条件の組み合わせの表）
 
-| 番号         | 画面と状態 | 出すもの                                                                                                                                                                 |
-| ------------ | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| EDIT-VIEW-01 | 作る画面   | 何行も書ける入力欄（初めはひな形）、「保存する」、「取りやめる」。開いただけでは何も呼ばない                                                                             |
-| EDIT-VIEW-02 | ひな形     | 字下げした JSON。`name` は空の文字、`description` は空の文字、`wait` の操作が一つ                                                                                        |
-| EDIT-VIEW-03 | 両方の画面 | 書き方の説明：手順の欄、操作（`take_screenshot`・`press_key`・`tap_screen`・`wait`・`call_procedure`）と引数、キーの名前の一覧（契約から読む）、パラメータと参照の書き方 |
-| EDIT-VIEW-04 | 直す画面   | 入力欄の近くに「名前はここでは直せません。手順の中身の画面の「名前を直す」で直してください。」                                                                           |
-| EDIT-VIEW-05 | 保存中     | 「保存しています」。「保存する」・入力欄・「取りやめる」は押せない                                                                                                       |
+| 番号         | 画面と状態 | 出すもの                                                                                                                                                                                     |
+| ------------ | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| EDIT-VIEW-01 | 作る画面   | 何行も書ける入力欄（初めはひな形）、「保存する」、「取りやめる」。開いただけでは何も呼ばない                                                                                                 |
+| EDIT-VIEW-02 | ひな形     | 字下げした JSON。`name` は空の文字、`description` は空の文字、`wait` の操作が一つ                                                                                                            |
+| EDIT-VIEW-03 | 両方の画面 | 書き方の説明：手順の欄、操作（`take_screenshot`・`press_key`・`tap_screen`・`wait`・`call_procedure`）と引数、キーの名前の一覧、パラメータと参照の書き方。上限の数とキーの名前は契約から読む |
+| EDIT-VIEW-04 | 直す画面   | 入力欄の近くに「名前はここでは直せません。手順の中身の画面の「名前を直す」で直してください。」                                                                                               |
+| EDIT-VIEW-05 | 保存中     | 「保存しています」。「保存する」・入力欄・「取りやめる」は押せない                                                                                                                           |
 
 ## 送るもの（条件の組み合わせの表）
 

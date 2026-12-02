@@ -2,7 +2,7 @@
 
 名前で指した手順の、名前・説明・パラメータ・操作の並びを出す。同じ画面から再生し（[procedure-run.md](procedure-run.md)）、直す画面に移り（[procedure-edit.md](procedure-edit.md)）、名前を直す・消す（[procedure-rename-delete.md](procedure-rename-delete.md)）。
 
-関わる要件：0010（requirements/0010-web-view-run/qata-web.md）
+関わる要件：0010（requirements/0010-web-view-run/qata-web.md）、0011（requirements/0011-web-edit/qata-web.md）
 関わる契約：contracts/qata-server/openapi.yaml（`GET /api/procedures/{name}`）、contracts/schemas/procedure.schema.json
 
 コード：`src/features/procedures/ProcedureDetailScreen.tsx`・`OperationList.tsx`

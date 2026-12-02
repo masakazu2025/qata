@@ -78,6 +78,61 @@ it("EDIT-VIEW-03 書ける操作・引数・キーの名前・参照の書き方
   expect(help).toHaveTextContent('{"parameter": "名前"}');
 });
 
+interface Limits {
+  minLength: number;
+  maxLength: number;
+  minItems: number;
+  maxItems: number;
+  minimum: number;
+  maximum: number;
+  pattern: string;
+}
+
+/** 契約の中の、道筋で指した場所の上限 */
+function limits(file: string, ...path: (string | number)[]): Limits {
+  let at = contract(file) as Record<string | number, unknown>;
+  for (const key of path) at = at[key] as Record<string | number, unknown>;
+  return at as unknown as Limits;
+}
+
+it("EDIT-VIEW-03 上限の数は、今の契約と同じ", async () => {
+  const of = (...path: (string | number)[]) =>
+    limits("procedure.schema.json", ...path);
+  const name = of("properties", "name");
+  const parameters = of("properties", "parameters");
+  const operations = of("properties", "operations");
+  // 操作の並びの 4 番目が wait
+  const wait = of(
+    ...["properties", "operations", "items", "oneOf", 3, "properties"],
+    ...["arguments", "properties", "milliseconds", "oneOf", 0],
+  );
+  const description = of("properties", "description");
+  const parameterDescription = of(
+    ...["properties", "parameters", "items", "properties", "description"],
+  );
+  const value = of("$defs", "values", "additionalProperties", "oneOf", 0);
+  const x = limits("screen-position.schema.json", "properties", "x");
+  serveProcedures(() => saved("a", 201));
+  renderApp("/new");
+  await editor();
+
+  const help = screen.getByRole("region", { name: "手順の書き方" });
+
+  for (const text of [
+    `${String(name.minLength)}〜${String(name.maxLength)} 文字`,
+    `説明。${String(description.maxLength)} 文字まで`,
+    `${String(parameters.minItems)}〜${String(parameters.maxItems)} 個`,
+    of("$defs", "parameterName").pattern,
+    `任意で ${String(parameterDescription.maxLength)} 文字まで`,
+    `${String(operations.minItems)}〜${String(operations.maxItems)} 個`,
+    `${String(x.minimum)} 以上の整数`,
+    `${String(wait.minimum)}〜${String(wait.maximum)}`,
+    `値は ${String(value.maxLength)} 文字まで`,
+  ]) {
+    expect(help).toHaveTextContent(text);
+  }
+});
+
 it.each([
   { label: "JSON", text: '{"name": "S1", "operations": []}' },
   { label: "JSON でない文字", text: "{" },

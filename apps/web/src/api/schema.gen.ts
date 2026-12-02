@@ -463,7 +463,7 @@ export interface operations {
                 };
             };
             403: components["responses"]["Forbidden"];
-            /** @description procedure_not_found。パスの名前の手順がない（名前の形に合わないものも）。 */
+            /** @description procedure_not_found。パスの名前の手順がない（形に合わないパスの名前は、本文の name と同じになれないので 400）。 */
             404: {
                 headers: {
                     [name: string]: unknown;
