@@ -290,13 +290,13 @@ async def test_wait_clock_is_used_in_called_procedure():
     assert clock.slept == [5.0]
 
 
-def corrupt(store: Any, name: str) -> None:
-    """保存先の中身を手で壊す（操作の並びが並びでない）。"""
+def corrupt(store: Any, name: str, body: str = '"x"') -> None:
+    """保存先の中身を手で壊す（既定は、操作の並びが並びでない。body を文で渡せる）。"""
     engine: Engine = store._engine  # pyright: ignore[reportPrivateUsage]  # テストだけが中を見る
     with engine.begin() as connection:
         connection.execute(
-            text("update procedures set operations = '\"x\"' where name = :name"),
-            {"name": name},
+            text("update procedures set operations = :body where name = :name"),
+            {"name": name, "body": body},
         )
 
 
@@ -350,3 +350,34 @@ async def test_one_thousand_operations_run_and_the_next_one_stops():
         "手順 A の 11 番目の操作（press_key）で止まった：procedure_too_large"
     )
     assert agent.calls == []
+
+
+@pytest.mark.parametrize("body", ["not json", "[1]", "null", '"x"', "{}"])
+async def test_unreadable_bodies_are_set_apart(
+    body: str, log_lines: Callable[[], list[str]]
+):
+    """CALL-CAUSE-08、CALL-CAUSE-07、CALL-LOG-03：読めない中身は、その手順だけ。"""
+    store = make_store()
+    service = make_service(FakeAgent(), store=store)
+    await service.create(proc("X", KEY))
+    await service.create(proc("U", KEY))
+    corrupt(store, "U", body)
+    await service.create(proc("Z", KEY))
+    assert (await service.run("X")).operation_count == 1
+    assert "保存先に読めない手順がある procedure=U" in "\n".join(log_lines())
+    with pytest.raises(ValueError, match="読めない"):
+        await service.run("U")
+    await service.delete("U")
+    await service.create(proc("U", KEY))  # 消した名前は、また使える
+
+
+async def test_unreadable_procedure_can_be_replaced_by_update():
+    """CALL-CAUSE-08：読めない手順は update で置き換えられる。"""
+    store = make_store()
+    service = make_service(FakeAgent(), store=store)
+    await service.create(proc("U", KEY))
+    corrupt(store, "U", "not json")
+    got = await refused(service.update(proc("U", call("U"))))
+    assert got.code == Code.PROCEDURE_CALL_CYCLE
+    await service.update(proc("U", KEY, KEY))
+    assert (await service.run("U")).operation_count == 2

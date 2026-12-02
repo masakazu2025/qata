@@ -97,7 +97,13 @@ class ProcedureService:
 
     async def read_graph(self) -> Snapshot:
         """すべての手順を、名前をキーにして一度に読む（読めない手順は名前だけ）。"""
-        return await anyio.to_thread.run_sync(self._store.snapshot)
+        snapshot = await anyio.to_thread.run_sync(self._store.snapshot)
+        for name in sorted(snapshot.unreadable):
+            # 倒して続けたこと。名前は、決まりに合うものだけ載せる（CALL-LOG-03）
+            shown = name if is_valid_name(name) else None
+            with log.add_context(**({"procedure": shown} if shown else {})):
+                logger.warning("保存先に読めない手順がある")
+        return snapshot
 
     async def create(self, procedure: Procedure) -> None:
         async with self._writes:

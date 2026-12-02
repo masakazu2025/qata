@@ -51,7 +51,8 @@ def check_calls(
     順に、呼ぶ手順がある・循環しない・大きすぎない。最初に当たったものだけを投げる。
     """
     whole = {**graph, root.name: root}  # 保存する自分の名前も、あるものとして見る
-    _check_exists(root, whole, unreadable)
+    # 直す手順の名前は、読めなくても置き換えるので、読めない手順から除く
+    _check_exists(root, whole, unreadable - {root.name})
     _check_cycle(root, whole)
     _check_size(root, whole)
 

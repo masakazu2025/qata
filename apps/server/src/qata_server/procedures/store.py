@@ -6,13 +6,23 @@
 
 from __future__ import annotations
 
+import json
 import threading
 import uuid
 from collections.abc import Callable
 from functools import wraps
 from typing import Any, Concatenate, cast
 
-from sqlalchemy import JSON, CursorResult, Engine, delete, select, update
+from sqlalchemy import (
+    JSON,
+    CursorResult,
+    Engine,
+    String,
+    delete,
+    select,
+    type_coerce,
+    update,
+)
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
@@ -83,11 +93,16 @@ class SqlProcedureStore:
         unreadable: set[str] = set()
         with Session(self._engine) as session:
             names = _names(session)
-            for row in session.scalars(select(ProcedureRow)).all():
+            # 操作の並びは文字のまま読み、行ごとに JSON として読む
+            body = type_coerce(ProcedureRow.operations, String)
+            rows = session.execute(
+                select(ProcedureRow.name, ProcedureRow.description, body)
+            )
+            for name, description, text in rows:
                 try:
-                    found[row.name] = _to_procedure(row, names)
-                except ValueError:
-                    unreadable.add(row.name)
+                    found[name] = _build(name, description, json.loads(text), names)
+                except ValueError:  # JSON として読めない・形が違う・呼び出しの先がない
+                    unreadable.add(name)
         return Snapshot(found, frozenset(unreadable))
 
     @_locked
@@ -153,14 +168,18 @@ def _ids(session: Session) -> dict[str, str]:
 
 def _to_procedure(row: ProcedureRow, names: dict[str, str]) -> Procedure:
     """読んだ行を手順にする。形が違えば ValueError（PROC-CAUSE-05）。"""
-    operations = cast("object", row.operations)
+    return _build(row.name, row.description, row.operations, names)
+
+
+def _build(
+    name: str, description: str | None, stored: object, names: dict[str, str]
+) -> Procedure:
+    operations = stored
     if not isinstance(operations, list):
         raise ValueError("保存した操作の並びの形が違う")
     items = cast("list[object]", operations)
     if not all(isinstance(item, dict) for item in items):
         raise ValueError("保存した操作の並びの形が違う")
     return Procedure(
-        row.name,
-        row.description,
-        from_stored(cast("list[dict[str, Any]]", items), names),
+        name, description, from_stored(cast("list[dict[str, Any]]", items), names)
     )
