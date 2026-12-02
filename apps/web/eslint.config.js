@@ -154,7 +154,7 @@ export default defineConfig([
     rules: { "qata/component-file-name": "error" },
   },
   {
-    // shadcn/ui の道具が作る部品は、名前（asChild など）をその道具に合わせる
+    // shadcn/ui のコマンドが作る部品は、名前（asChild など）をそのまま使う
     files: ["src/components/ui/**/*.tsx"],
     rules: { "@typescript-eslint/naming-convention": "off" },
   },
