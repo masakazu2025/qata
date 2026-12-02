@@ -2,7 +2,7 @@
 
 MCP のツール `create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`。名前を付けた操作の並び（手順）を、qata-server の保存先に持つ。再生（`run_procedure`）は [procedure-run.md](procedure-run.md)、保存先の場所と形は [procedure-store.md](procedure-store.md)。
 
-関わる要件：0006（requirements/0006-procedures/qata-server.md）、0007（requirements/0007-wait-and-busy/qata-server.md。`wait`）
+関わる要件：0006（requirements/0006-procedures/qata-server.md）、0007（requirements/0007-wait-and-busy/qata-server.md。`wait`）、0009（requirements/0009-procedure-values/qata-server.md。パラメータは [procedure-values.md](procedure-values.md)）
 関わる契約：contracts/qata-server/mcp.md（手順のツールとエラーの code）、contracts/schemas/procedure.schema.json（手順の形）、contracts/schemas/key-name.schema.json・screen-position.schema.json（操作の引数）
 
 コード：`src/qata_server/mcp/tools/procedures.py`・`procedure_by_name.py`（ツール）、`src/qata_server/procedures/`（`model.py` 値と引数の規則、`schema.py` ツールの `inputSchema`、`service.py` 一つの振る舞い、`store.py` 保存）、`src/qata_server/operations/execute.py`（操作の引数の確かめ）
@@ -87,9 +87,9 @@ sequenceDiagram
 | 番号 | 項目 | 返すもの |
 | --- | --- | --- |
 | PROC-LIST-01 | ツール | 手順のツール七つが、`take_screenshot`・`press_key`・`tap_screen` と並んである。三つの `inputSchema` は変えない（`wait` は、`create_procedure`・`update_procedure` の中だけ。WAIT-LIST） |
-| PROC-LIST-02 | `create_procedure`・`update_procedure` の `inputSchema` | 契約の `procedure.schema.json` の `$ref`（`key-name.schema.json`・`screen-position.schema.json`）を開いて一つの形にしたもの。`$schema`・`$id`・`title`・`description`（契約の説明の欄）は除き、キーの名前の `enum` は契約の一覧と同じ名前を同じ順で入れる。コードに持ち、テストで契約のファイルを開いた形と突き合わせる |
+| PROC-LIST-02 | `create_procedure`・`update_procedure` の `inputSchema` | 契約の `procedure.schema.json` の `$ref`（`key-name.schema.json`・`screen-position.schema.json`）を開いて一つの形にしたもの。`$schema`・`$id`・`title`・`description`（契約の説明の欄）・`$defs`（開いた後は要らない）は除き、キーの名前の `enum` は契約の一覧と同じ名前を同じ順で入れる。コードに持ち、テストで契約のファイルを開いた形と突き合わせる |
 | PROC-LIST-03 | `list_procedures` の `inputSchema` | 引数なし。`take_screenshot` と同じ |
-| PROC-LIST-04 | `get_procedure`・`delete_procedure`・`run_procedure` の `inputSchema` | `{"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"], "additionalProperties": false}` |
+| PROC-LIST-04 | `get_procedure`・`delete_procedure` の `inputSchema` | `{"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"], "additionalProperties": false}`（`run_procedure` は VAL-LIST-02） |
 | PROC-LIST-05 | `description` | 契約が決めた意味のこと。`create_procedure` は、ツールで手順を指すのは名前だけで名前は `rename_procedure` で直せること、書ける操作の名前と引数（`take_screenshot`・`press_key`・`tap_screen`は同じ名前のツールと同じ。`wait` は同じ名前のツールのない手順の中だけの操作で、決めた時間だけ待つ）。`update_procedure` は、名前は変えず（`rename_procedure` で直す）、説明と操作の並びを丸ごと置き換え、説明を省くと説明のない手順になること。`rename_procedure` は、名前だけを直して中身は変えないこと、同じ名前なら何も変えないこと、ない名前・新しい名前がもうあるときのエラー。`run_procedure` は、先頭から順に実行して失敗したらそこで止まること、止まったときはそれまでの操作は実行済みで元に戻さないこと、再生中はほかの `run_procedure` と三つのツールを断ること。`take_screenshot`・`press_key`・`tap_screen` は、再生中は `procedure_running` で断ること（[playback.md](playback.md)）。ほかの手順のツールは再生中も断らない |
 | PROC-LIST-06 | `rename_procedure` の `inputSchema` | 契約の mcp.md のとおり `{"type": "object", "properties": {"name": {"type": "string"}, "new_name": 〈契約の procedure.schema.json の name と同じ形〉}, "required": ["name", "new_name"], "additionalProperties": false}`。コードに持ち、テストで契約のファイルと突き合わせる |
 
@@ -101,7 +101,7 @@ MCP の SDK は引数を `inputSchema` で確かめないので、ツールの�
 
 | 番号 | 条件 | 結果（`invalid_arguments` の二行目） |
 | --- | --- | --- |
-| PROC-ARGS-01 | `name`・`description`・`operations` のほかの引数がある | 「〈ツール名〉 が取らない引数：」に名前を並べたもの（PROC-RANGE-06） |
+| PROC-ARGS-01 | `name`・`description`・`parameters`・`operations` のほかの引数がある | 「〈ツール名〉 が取らない引数：」に名前を並べたもの（PROC-RANGE-06） |
 | PROC-ARGS-02 | `name`・`operations` のどちらか、または両方がない（`arguments` を省く・`null`・`{}` も） | 「〈ツール名〉 には引数 〈名前〉 が要る」 |
 | PROC-ARGS-03 | `name` が文字でない | 「name は、文字で渡す」 |
 | PROC-ARGS-04 | `name` が名前の決まりに合わない（PROC-RANGE-01・02） | 「name は、1〜64 文字で、前後に空白を置かず、制御文字と / を入れない」 |
@@ -117,9 +117,13 @@ MCP の SDK は引数を `inputSchema` で確かめないので、ツールの�
 | PROC-ARGS-14 | `arguments` が、同じ名前のツールの引数の決まりに合わない（取らない引数・ない・型・範囲・キーの名前が一覧にない・`take_screenshot` に引数がある）。`wait` は [wait.md](wait.md) の WAIT-ARGS、`call_procedure` は [procedure-call.md](procedure-call.md) の CALL-ARGS | 「operations の 〈番号〉 番目の操作：」に、同じ名前のツールが返す説明（[press-key.md](press-key.md) の KEY-ARGS・[tap-screen.md](tap-screen.md) の TAP-ARGS）。`take_screenshot` は「take_screenshot は引数を取らない：〈名前〉」 |
 | PROC-ARGS-15 | すべて正しい | 保存する（PROC-STATE-01・06）。`1.0` のように小数の部分が 0 の座標は整数として受ける（TAP-ARGS-05 と同じ） |
 
+`parameters` は `description` の後、`operations` の前に確かめる（VAL-DEF）。操作の中の参照は、PROC-ARGS-13 の後、14 の前に確かめる（VAL-REF）。
+
 操作がいくつも誤っているときは、番号の小さい操作を先に言う。一つの操作の中では、PROC-ARGS-09〜14 の順。
 
 ### `get_procedure`・`delete_procedure`・`run_procedure`
+
+`run_procedure` は、ほかに `values` を取る（[procedure-values.md](procedure-values.md) の「渡す値の形」）。
 
 | 番号 | 条件 | 結果 |
 | --- | --- | --- |
@@ -151,7 +155,7 @@ MCP の SDK は引数を `inputSchema` で確かめないので、ツールの�
 | --- | --- | --- | --- |
 | PROC-FORM-01 | 作れた・直せた・名前を直せた・消せた | `false` | 文字を一つだけ。PROC-STATE-01・06・08・13・14 の文 |
 | PROC-FORM-02 | `list_procedures` | `false` | 文字を一つだけ。JSON `{"procedures": [{"name", "description", "operation_count"}, ...]}`。字下げは 2 文字、日本語はそのまま（`\u` にしない）。`description` は、ないときは空の文字 |
-| PROC-FORM-03 | `get_procedure`（説明あり） | `false` | 文字を一つだけ。`{"name", "description", "operations"}` の JSON。欄の順はこのとおり。操作の中は `operation`・`arguments` の順 |
+| PROC-FORM-03 | `get_procedure`（説明あり） | `false` | 文字を一つだけ。`{"name", "description", "operations"}` の JSON（パラメータがあれば `operations` の前に `parameters`。VAL-SAVE-05）。欄の順はこのとおり。操作の中は `operation`・`arguments` の順 |
 | PROC-FORM-04 | `get_procedure`（説明なしで保存したもの） | `false` | PROC-FORM-03 から `description` の欄を除いたもの。空の文字で保存したものは、`description` を空の文字で出す |
 | PROC-FORM-05 | 失敗した | `true` | 文字を一つだけ。一行目に `code`、二行目から説明（[take-screenshot.md](take-screenshot.md) の SHOT-FORM と同じ） |
 

@@ -1,6 +1,6 @@
 # 手順の再生（run_procedure）
 
-MCP のツール `run_procedure`。保存した手順を名前で読み、中の操作を先頭から順に一つずつ実行し、失敗したらそこで止める。操作は同じ名前のツール（`take_screenshot`・`press_key`・`tap_screen`）と同じ振る舞いで、qata-agent を呼ぶ部品（[agent-client.md](agent-client.md)）に実行させる。`wait` は、qata-agent を呼ばずに決めた時間だけ待つ（[wait.md](wait.md)）。`call_procedure` に来たら、呼ばれる手順の操作を順に実行する（[procedure-call.md](procedure-call.md)）。再生している間は「再生中」で、ほかを断る（[playback.md](playback.md)）。
+MCP のツール `run_procedure`。保存した手順を名前で読み、渡した値 `values` でパラメータの参照を置き換え（[procedure-values.md](procedure-values.md)）、中の操作を先頭から順に一つずつ実行し、失敗したらそこで止める。操作は同じ名前のツール（`take_screenshot`・`press_key`・`tap_screen`）と同じ振る舞いで、qata-agent を呼ぶ部品（[agent-client.md](agent-client.md)）に実行させる。`wait` は、qata-agent を呼ばずに決めた時間だけ待つ（[wait.md](wait.md)）。`call_procedure` に来たら、呼ばれる手順の操作を順に実行する（[procedure-call.md](procedure-call.md)）。再生している間は「再生中」で、ほかを断る（[playback.md](playback.md)）。
 
 関わる要件：0006（requirements/0006-procedures/qata-server.md）、0007（requirements/0007-wait-and-busy/qata-server.md。再生中の断り・`wait`）
 関わる契約：contracts/qata-server/mcp.md（`run_procedure` と `procedure_step_failed`）、contracts/schemas/procedure.schema.json
@@ -54,7 +54,7 @@ sequenceDiagram
 
 | 番号 | 決まり | 振る舞い |
 | --- | --- | --- |
-| RUN-RULE-01 | 手順を読む | 始めに一度だけ読む。再生の途中で `update_procedure`・`delete_procedure` があっても、読んだ中身で最後まで流す |
+| RUN-RULE-01 | 手順を読む | 始めに一度だけ読む（再生中にする前に、間を空けずに読む。PLAY-STATE-02）。再生の途中で `update_procedure`・`delete_procedure` があっても、読んだ中身で最後まで流す |
 | RUN-RULE-02 | 失敗したとき | そこで止める。次の操作は実行しない。呼び直さない。実行済みの操作は元に戻さない |
 | RUN-RULE-03 | 全体の時間の上限 | 置かない。操作ごとの待つ時間（qata-agent を待つ 15 秒。[ADR 0003](../adr/0003-agent-timeout.md)）と、`wait` で決めた時間（一つ 60 秒まで）だけがかかる |
 | RUN-RULE-04 | 再生中のほかの呼び出し | 手順を保存するツールは断らない（再生は始めに読んだ中身で流す）。`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` は `procedure_running` で断る（[playback.md](playback.md) の PLAY-STATE） |
