@@ -1,6 +1,11 @@
 // 応答の本文に、画面が使う欄があるかの確かめ（docs/design/app-shell.md の「要る欄」）
 import { isRecord } from "./apiResult";
-import type { Procedure, ProcedureList, RunResult } from "./types";
+import type {
+  Procedure,
+  ProcedureList,
+  RunResult,
+  SavedProcedure,
+} from "./types";
 
 function isListOf(
   value: unknown,
@@ -35,6 +40,11 @@ export function isProcedure(body: unknown): body is Procedure {
       (item) => typeof item.operation === "string" && isRecord(item.arguments),
     )
   );
+}
+
+/** 作る・直す・名前を直すの応答。画面が使うのは name だけ */
+export function isSavedProcedure(body: unknown): body is SavedProcedure {
+  return isRecord(body) && typeof body.name === "string";
 }
 
 export function isRunResult(body: unknown): body is RunResult {

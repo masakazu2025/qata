@@ -2,7 +2,7 @@
 
 どの画面にも共通する決まり。qata-server が配る画面のファイルだけで動き、配られたオリジンの `/api/` を呼ぶ。画面の中の場所は URL の `#` の後ろで表す。
 
-関わる要件：0010（requirements/0010-web-view-run/qata-web.md）
+関わる要件：0010（requirements/0010-web-view-run/qata-web.md）、0011（requirements/0011-web-edit/qata-web.md）
 関わる契約：contracts/qata-server/openapi.yaml、contracts/schemas/problem.schema.json
 
 コード：`src/main.tsx`・`src/App.tsx`・`src/routes/`（画面の場所）、`src/api/client.ts`（呼び先）、`src/features/procedures/apiResult.ts`（応答の見分け）、`devProxy.ts`（開発の中継）
@@ -34,7 +34,7 @@ sequenceDiagram
 
 ## 画面の場所（条件の組み合わせの表）
 
-`#` の後ろは `/`（一覧）か `/procedures/<手順の名前を encodeURIComponent したもの>`（中身）。
+`#` の後ろは `/`（一覧）、`/new`（作る）、`/procedures/<手順の名前を encodeURIComponent したもの>`（中身）、その後ろに `/edit`（直す）。
 
 | 番号       | `#` の後ろ                                                           | 出る画面                                                                                                                                 |
 | ---------- | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -45,10 +45,12 @@ sequenceDiagram
 | APP-URL-05 | ほかの形（`#/nothing` など）                                         | 「このページはありません」と、一覧に戻るリンク。API は呼ばない                                                                           |
 | APP-URL-06 | パーセントエンコードが壊れた URL（`#/procedures/%E3%81` など）       | 画面が真っ白にならない。手順がない画面か、APP-URL-05 の画面になる                                                                        |
 | APP-URL-07 | 名前が `.`・`..` の手順の中身の URL を手で入れた                     | ほかの手順を開かず、別のパスも呼ばない。画面が真っ白にならない（一覧と呼び出しの中からは、この名前へのリンクを置かない。DETAIL-NAME-01） |
+| APP-URL-08 | `#/new`（開き直しても同じ）                                          | 作る画面（[procedure-edit.md](procedure-edit.md)）。`new` という名前の手順の中身は `#/procedures/new`                                    |
+| APP-URL-09 | `#/procedures/<名前>/edit`（開き直しても同じ）                       | その手順の直す画面。`edit` という名前の手順の中身は `#/procedures/edit`                                                                  |
 
 ## API の応答の見分け（原因ごとの表）
 
-三つの呼び出し（一覧・中身・再生）で共通。見分けた後の出し方は、各画面の表にある。
+どの呼び出し（一覧・中身・再生・作る・直す・名前を直す・消す）でも共通。見分けた後の出し方は、各画面の表にある。
 
 | 番号       | 起きたこと                                                                                                    | 見分けた結果                         | 利用者が分かること                                                     |
 | ---------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------- |
@@ -58,7 +60,7 @@ sequenceDiagram
 | APP-RES-04 | 応答がない：つながらない、途中で接続が切れた、ブラウザが待つ上限を超えた、転送が返った                        | 返らなかった                         | つながらないか、切れたこと                                             |
 | APP-RES-05 | 画面の中で思いがけない例外が出た（描くときなど）                                                              | —                                    | 「画面でエラーが起きました」と、一覧に戻るリンク。例外の中身は出さない |
 
-「要る欄」は、一覧は `procedures` の並びと各手順の `name`・`description`・`operation_count`、中身は `name` と `operations` の並び（各操作に文字の `operation` と object の `arguments`）、再生は `outcome` が `completed`（`images` の並び）か `stopped`（`stopped_at` の並びと文字の `code`）。それより細かい形は確かめない。
+「要る欄」は、一覧は `procedures` の並びと各手順の `name`・`description`・`operation_count`、中身は `name` と `operations` の並び（各操作に文字の `operation` と object の `arguments`）、再生は `outcome` が `completed`（`images` の並び）か `stopped`（`stopped_at` の並びと文字の `code`）、作る・直す・名前を直すは文字の `name`。消すの成功は 204 だけで、本文はない。それより細かい形は確かめない。
 
 ## サーバーのデータの読み方（条件の組み合わせの表）
 
@@ -90,6 +92,7 @@ sequenceDiagram
 
 ## 要件の段への提案
 
+- 作る画面は `#/new`、直す画面は `#/procedures/<encodeURIComponent した名前>/edit` にした
 - `#` の後ろの形は `#/`（一覧）と `#/procedures/<encodeURIComponent した名前>` にした
 - 2xx 以外で Problem でない応答と、2xx で形の違う応答は、要件の四つの結果のどれでもないので、「返った内容を読めませんでした（HTTP <ステータス>）」にした（APP-RES-03）
 - 知らない `#` の後ろは「このページはありません」にした（APP-URL-05）

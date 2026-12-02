@@ -1,8 +1,8 @@
 # 手順の一覧
 
-画面の入口。保存した手順を並べ、名前を選ぶと中身の画面に移る。
+画面の入口。保存した手順を並べ、名前を選ぶと中身の画面に移る。「手順を作る」から作る画面に移る（[procedure-edit.md](procedure-edit.md)）。
 
-関わる要件：0010（requirements/0010-web-view-run/qata-web.md）
+関わる要件：0010（requirements/0010-web-view-run/qata-web.md）、0011（requirements/0011-web-edit/qata-web.md。一覧が空のときの出し方は 0011 が正）
 関わる契約：contracts/qata-server/openapi.yaml（`GET /api/procedures`）
 
 コード：`src/features/procedures/ProcedureListScreen.tsx`
@@ -24,7 +24,7 @@
 | LIST-VIEW-01 | 読み込み中                          | 「読み込んでいます」                                                                                                                           |
 | LIST-VIEW-02 | 一覧                                | `GET /api/procedures` の並びのとおりに（画面で並べ直さない）、名前（中身の画面へのリンク）・説明・操作の個数。説明が空の手順は、説明を出さない |
 | LIST-VIEW-03 | 一覧の中の、名前が `.`・`..` の手順 | 名前はリンクにせず、「この名前の手順は、画面では開けません」を添える。説明と個数は出す                                                         |
-| LIST-VIEW-04 | 空                                  | 保存した手順がないことと、今は Claude Code（MCP のツール `create_procedure`）で作ること                                                        |
+| LIST-VIEW-04 | 空                                  | 保存した手順がないことと、「手順を作る」で作れること。どの状態にも「手順を作る」を置く（EDIT-NAV-01）                                          |
 
 名前と説明は、続く空白と改行を保って出す。
 

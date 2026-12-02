@@ -3,7 +3,8 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 
 import { apiClient } from "@/api/client";
 
-import { type ApiFailure, callApi } from "./apiResult";
+import { type ApiFailure, callApi, callApiForText } from "./apiResult";
+import { formatJson } from "./formatJson";
 import { isProcedure, isProcedureList, isRunResult } from "./shapes";
 import type { Procedure, ProcedureList, RunResult, RunValues } from "./types";
 
@@ -29,6 +30,24 @@ export function useProcedure(name: string) {
             parseAs: "text",
           }),
         isProcedure,
+      ),
+  });
+}
+
+/** 直す画面の入力欄に入れる、字下げした手順の JSON */
+export function useProcedureJson(name: string) {
+  return useQuery<string, ApiFailure>({
+    queryKey: ["procedures", name, "json"],
+    queryFn: async () =>
+      formatJson(
+        await callApiForText(
+          () =>
+            apiClient.GET("/api/procedures/{name}", {
+              params: { path: { name } },
+              parseAs: "text",
+            }),
+          isProcedure,
+        ),
       ),
   });
 }

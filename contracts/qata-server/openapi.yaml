@@ -25,8 +25,9 @@ info:
     受け付けないメソッド（OPTIONS も）は 405（method_not_allowed、Allow 付き）。どちらもアプリ共通の code
     （../README.md）。転送はしない。
 
-    5. POST では、Content-Type のメディアタイプが application/json であること（大文字と小文字は区別せず、
-    charset などのパラメータは見ない）。ほかは 415（unsupported_media_type）。
+    5. 本文を受けるメソッド（POST・PUT・PATCH）では、Content-Type のメディアタイプが application/json である
+    こと（大文字と小文字は区別せず、charset などのパラメータは見ない）。ほかは 415（unsupported_media_type）。
+    DELETE は本文と Content-Type を見ない。
 
     6. 本文の形。
 
@@ -60,6 +61,66 @@ paths:
           $ref: "#/components/responses/HostNotAllowed"
         "500":
           $ref: "#/components/responses/InternalError"
+    post:
+      operationId: createProcedure
+      summary: 手順を作る
+      description: >-
+        MCP の create_procedure と同じ振る舞いで保存する。再生中でも断らない。
+
+
+        確かめる順：Content-Type（415）→ 本文が JSON として読めて、手順の形と操作の引数が正しいか（400）→
+        同じ名前の手順がもうないか（409）→ create_procedure の保存の確かめ（422）→ 保存。断ったときは何も
+        保存しない。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/procedure.schema.json"
+      responses:
+        "201":
+          description: 保存した。Location は付けない
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcedureSummary"
+        "400":
+          description: >-
+            invalid_arguments。本文が JSON として読めない・手順の形や操作の引数が正しくない。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          description: >-
+            procedure_already_exists。同じ名前の手順がもうある。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "415":
+          description: >-
+            unsupported_media_type。Content-Type が application/json でない。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "421":
+          $ref: "#/components/responses/HostNotAllowed"
+        "422":
+          description: >-
+            procedure_not_found（本文の call_procedure の呼ぶ手順がない）・procedure_call_cycle・procedure_too_large・
+            procedure_values_mismatch。detail は MCP の同じ code と同じ中身。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "500":
+          $ref: "#/components/responses/InternalError"
   /api/procedures/{name}:
     parameters:
       - $ref: "#/components/parameters/ProcedureName"
@@ -87,6 +148,160 @@ paths:
                 $ref: "../schemas/problem.schema.json"
         "405":
           $ref: "#/components/responses/MethodNotAllowed"
+        "421":
+          $ref: "#/components/responses/HostNotAllowed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    put:
+      operationId: updateProcedure
+      summary: 名前で指した手順の中身を直す
+      description: >-
+        MCP の update_procedure と同じ振る舞いで、説明・パラメータ・操作の並びを置き換える（description・
+        parameters を省くと、ない手順になる）。本文の name はパスの名前と同じであること（名前は PATCH で直す）。
+        再生中でも断らない。
+
+
+        確かめる順：Content-Type（415）→ 本文の形（400）→ 本文の name がパスの名前と同じか（400）→ パスの
+        名前の手順があるか（404）→ update_procedure の保存の確かめ（422）→ 保存。断ったときは何も変えない。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "../schemas/procedure.schema.json"
+      responses:
+        "200":
+          description: 直した
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcedureSummary"
+        "400":
+          description: >-
+            invalid_arguments。本文の形が正しくない、または本文の name がパスの名前と違う。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: >-
+            procedure_not_found。パスの名前の手順がない（形に合わないパスの名前は、本文の name と同じになれないので 400）。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "415":
+          description: >-
+            unsupported_media_type。Content-Type が application/json でない。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "421":
+          $ref: "#/components/responses/HostNotAllowed"
+        "422":
+          description: >-
+            procedure_not_found（本文の call_procedure の呼ぶ手順がない。パスの名前の手順がないときは 404）・
+            procedure_call_cycle・procedure_too_large・procedure_values_mismatch。detail は MCP の同じ code と同じ中身。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    patch:
+      operationId: renameProcedure
+      summary: 名前で指した手順の名前を直す
+      description: >-
+        MCP の rename_procedure と同じ振る舞いで、名前だけを直す。呼んでいる手順の call_procedure は切れない。
+        新しい名前がパスの名前と同じときは、何も変えずに 200。再生中でも断らない。
+
+
+        確かめる順：Content-Type（415）→ 本文の形（400）→ パスの名前の手順があるか（404）→ 新しい名前の手順が
+        もうないか（409）→ 直す。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RenameRequest"
+      responses:
+        "200":
+          description: 直した（直した後の名前で返す）
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProcedureSummary"
+        "400":
+          description: >-
+            invalid_arguments。本文の形が正しくない・名前が手順の名前の形に合わない。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: >-
+            procedure_not_found。パスの名前の手順がない（名前の形に合わないものも）。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          description: >-
+            procedure_already_exists。新しい名前の手順がもうある。どちらの手順も変えない。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "415":
+          description: >-
+            unsupported_media_type。Content-Type が application/json でない。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "421":
+          $ref: "#/components/responses/HostNotAllowed"
+        "500":
+          $ref: "#/components/responses/InternalError"
+    delete:
+      operationId: deleteProcedure
+      summary: 名前で指した手順を消す
+      description: >-
+        MCP の delete_procedure と同じ振る舞いで消す。本文と Content-Type は見ない。再生中でも断らない。
+
+
+        確かめる順：パスの名前の手順があるか（404）→ ほかの手順から呼ばれていないか（409）→ 消す。
+      responses:
+        "204":
+          description: 消した（本文なし）
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          description: >-
+            procedure_not_found。パスの名前の手順がない（名前の形に合わないものも）。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "405":
+          $ref: "#/components/responses/MethodNotAllowed"
+        "409":
+          description: >-
+            procedure_in_use。ほかの手順から呼ばれている。detail に、直接呼んでいる手順の名前を、名前の
+            Unicode のコードポイントの順で書く。
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
         "421":
           $ref: "#/components/responses/HostNotAllowed"
         "500":
@@ -235,6 +450,14 @@ components:
           type: integer
           minimum: 1
           description: その手順に書いた操作の個数。call_procedure も一つと数える
+    RenameRequest:
+      type: object
+      required: [name]
+      additionalProperties: false
+      properties:
+        name:
+          $ref: "../schemas/procedure.schema.json#/properties/name"
+          description: 新しい名前。MCP の rename_procedure の new_name と同じ
     RunRequest:
       type: object
       additionalProperties: false
