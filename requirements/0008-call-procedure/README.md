@@ -14,7 +14,7 @@
 
 ログオンする・最初の画面に戻すのような、どの手順でも初めに行う操作の並びを、今は手順ごとに同じ操作を書き写すしかない。写した先が多いと、画面が変わったときにすべてを直すことになる。よく使う操作の並びを一つの手順にしておき、ほかの手順の中からその手順を名前で呼べるようにする。
 
-アイディアの「手順は、ほかの手順やテストケースから呼び出せる。よく使う前準備のように、使い回すための手順を『共通手順』と呼ぶ」のうち、手順から呼ぶところにあたる。テストケースから呼ぶのはステップ 20。
+アイディアの「手順は、ほかの手順やテストケースから呼び出せる。よく使う前準備のように、使い回すための手順を『共通手順』と呼ぶ」のうち、手順から呼ぶところにあたる。テストケースから呼ぶのはステップ 20。アイディアの「手順を並べて、大きな手順にまとめられる」も、ほかの手順を順に呼ぶ手順を作ることで、この要件で受ける。
 
 ## 言葉
 
@@ -24,13 +24,13 @@
 | 呼ぶ側の手順 | `call_procedure` を中に書いた手順 |
 | 呼ばれる手順 | `call_procedure` で名前を書かれた手順 |
 | 共通手順 | ほかの手順から呼ばれる手順。特別な種類はなく、保存した手順はどれも呼ばれる手順になれる |
-| 入れ子の深さ | 再生する手順を 1 段目とし、そこから呼ぶ手順を 2 段目、さらにその中から呼ぶ手順を 3 段目…と数えた、一番深い段 |
+| 入れ子の深さ | 起点の手順（再生するときは再生する手順、保存するときは保存する手順や、それを呼んでいる手順）を 1 段目とし、そこから呼ぶ手順を 2 段目、さらにその中から呼ぶ手順を 3 段目…と数えた、一番深い段 |
 
 ## やりたいこと
 
 * 手順の中に、ほかの保存した手順を名前で呼ぶ操作 `call_procedure` を書ける
 * 再生で `call_procedure` に来たら、呼ばれる手順の操作を先頭から順に実行し、終わったら呼ぶ側の次の操作に進む。呼ばれる手順の中にも `call_procedure` を書ける（入れ子）
-* 保存のときに、呼ぶ手順があること・呼び出しが輪にならないこと・入れ子が深すぎないことを確かめる
+* 保存のときに、呼ぶ手順があること・呼び出しが循環しないこと・入れ子が深すぎないことを確かめる
 * ほかの手順から呼ばれている手順は消せない
 * 呼ばれる手順の中で止まったときは、どの手順の何番目の操作で止まったかを、呼び出しをたどった道筋で返す
 
@@ -78,13 +78,14 @@
 | 確かめること | 当たったときの `code` | 説明に入れるもの |
 | --- | --- | --- |
 | `call_procedure` の `name` の手順がある | `procedure_not_found` | 何番目の操作か、呼ぼうとした名前 |
-| 呼び出しが輪にならない（自分を呼ぶ、A が B を呼び B が A を呼ぶ、など。今ある手順をたどって見る） | `procedure_call_cycle` | 何番目の操作か、輪になる手順の名前の並び |
-| 呼び出しを開いても大きすぎない：入れ子の深さが 5 段まで、かつ、呼び出しをすべて開いたときに実行する操作（`call_procedure` を除く）が 1000 個まで | `procedure_too_large` | 超えた手順の名前と、深さか個数のどちらを超えたか |
+| 呼び出しが循環しない（自分を呼ぶ、A が B を呼び B が A を呼ぶ、など。今ある手順をたどって見る） | `procedure_call_cycle` | 何番目の操作か、循環する手順の名前の並び |
+| 呼び出しを展開しても大きすぎない：入れ子の深さが 5 段まで、かつ、呼び出しをすべて展開したときに実行する操作（`call_procedure` を除く）が 1000 個まで | `procedure_too_large` | 超えた手順の名前と、深さか個数のどちらを超えたか |
 
 * `update_procedure` では、直した手順を呼んでいる手順（呼び出しをたどって届くものすべて）も、直した後の中身で大きすぎないかを見る。超えるなら、直す手順を保存しない
 * `create_procedure` で自分の名前を呼ぶ（まだ保存されていない自分）は、`procedure_not_found` でなく `procedure_call_cycle`
-* 一つの手順にいくつも当たるときは、操作の番号の小さいものを先に言う。同じ操作で二つ以上に当たるときは、表の上から順に先に言う
-* 確かめと保存の間に、ほかの保存が入って輪ができることはない（確かめと保存を、ほかの保存と重ねない）
+* 確かめる順は、0006 の確かめ（形と操作の引数の `invalid_arguments`、続けて `create_procedure` の `procedure_already_exists`・`update_procedure` の `procedure_not_found`）→ 上の表の上から順。最初に当たったものだけを返す。たとえば、もうある名前 A で A を呼ぶ手順を `create_procedure` すると、`procedure_already_exists`
+* 同じ確かめでいくつも当たるときは、操作の番号の小さいものを言う。`procedure_too_large` は手順全体の大きさで当たるので、操作の番号は言わない
+* 確かめと保存の間に、ほかの `create_procedure`・`update_procedure`・`delete_procedure` が入って、循環・大きすぎる手順・ない手順への呼び出しができることはない（確かめと保存を、ほかの保存と重ねない）。たとえば、呼ぶ手順を確かめた後、保存するまでの間に、その手順が消されることはない
 
 ## 消すとき
 
@@ -96,7 +97,7 @@
 0006・0007 の再生の振る舞いに足す。
 
 * 再生を始めるときに、再生する手順と、そこから呼び出しをたどって届く手順を、すべて一度だけ読む。再生の途中で直されたり、名前を直されたりしても、その再生は始めに読んだ中身で最後まで流す（0006 の「一度だけ読む」を、呼ばれる手順にも広げる）
-* 始める前の確かめ（0006）を、呼ばれる手順の中の操作にも広げる。すべての操作の引数を今の決まりで確かめ、呼ばれる手順があること・輪にならないこと・大きすぎないことも確かめる。どれかに当たれば一つも実行せずに `procedure_step_failed` で返す。元の `code` は、保存のときの確かめで返る `code`（`invalid_arguments`・`procedure_not_found`・`procedure_call_cycle`・`procedure_too_large`）。保存のときに確かめているので、ふつうは当たらない（キーの名前の一覧が変わったときなど）
+* 始める前の確かめ（0006）を、呼ばれる手順の中の操作にも広げる。すべての操作の引数を今の決まりで確かめ、呼ばれる手順があること・循環しないこと・大きすぎないことも確かめる。どれかに当たれば一つも実行せずに `procedure_step_failed` で返す。元の `code` は、保存のときの確かめで返る `code`（`invalid_arguments`・`procedure_not_found`・`procedure_call_cycle`・`procedure_too_large`）。保存のときに確かめているので、ふつうは当たらない（キーの名前の一覧が変わったときなど）
 * 再生で `call_procedure` に来たら、呼ばれる手順の操作を先頭から順に実行する。終わったら、呼ぶ側の次の操作に進む。qata-agent は、呼ばれる手順の中の操作を実行するときに、今のとおり呼ぶ
 * 呼ばれる手順の中で操作が失敗したら、そこで再生全体を止める。呼ぶ側の残りの操作も実行しない（0006 のとおり）
 * 呼ばれる手順の中の `take_screenshot` で撮った画像も、最後まで実行できたときの結果に、撮った順に入れる（呼ばれる手順の中で撮ったかどうかの区別はしない）
@@ -138,7 +139,7 @@ procedure_step_failed
 
 | アプリ | 受け持つこと | 機能要件 |
 | --- | --- | --- |
-| qata-server | 手順の操作に `call_procedure` を足し、保存のときに呼ぶ手順・輪・大きさを確かめる。呼ばれている手順を消すのを断る。再生で呼ばれる手順を実行し、止まったところを道筋で返す | [qata-server.md](qata-server.md) |
+| qata-server | 手順の操作に `call_procedure` を足し、保存のときに呼ぶ手順・循環・大きさを確かめる。呼ばれている手順を消すのを断る。再生で呼ばれる手順を実行し、止まったところを道筋で返す | [qata-server.md](qata-server.md) |
 
 qata-agent と qata-web は変えない。
 
@@ -151,12 +152,13 @@ qata-agent と qata-web は変えない。
 * `operations` の `items` の `oneOf` に、`call_procedure` の形を一つ足す
   * `{"type": "object", "properties": {"operation": {"const": "call_procedure"}, "arguments": {"type": "object", "properties": {"name": {"$ref": "#/properties/name"}}, "required": ["name"], "additionalProperties": false}}, "required": ["operation", "arguments"], "additionalProperties": false}`
 * 説明（`description`）に、「`call_procedure` は同じ名前のツールのない、手順の中だけの操作で、保存したほかの手順を名前で呼ぶ。保存の中では手順の id で結び、名前を直しても切れない」ことを足す
-* 呼ぶ手順があること・輪にならないこと・大きすぎないことは、形では書けないので、スキーマには入れない（`mcp.md` に書く）
+* 呼ぶ手順があること・循環しないこと・大きすぎないことは、形では書けないので、スキーマには入れない（`mcp.md` に書く）
 
 ### `contracts/qata-server/mcp.md`（手順の中の操作と、エラーの code を足す）
 
 * 「手順のツール」の節の初めの段落の、中に書ける操作に `call_procedure` を足す（同じ名前のツールのない、手順の中だけの操作で、保存したほかの手順を名前で呼ぶ。再生中の断りを通らない）
 * 「手順のツール」の節に、上の「保存のときの確かめ」を書く（確かめること・`code`・説明に入れるもの・入れ子の深さ 5 段・実行する操作 1000 個）
+* `create_procedure`・`update_procedure`・`run_procedure` の文字「（操作 <個数> 個）」と、`list_procedures` の `operation_count` は、その手順に書いた操作の個数（`call_procedure` も一つと数え、呼ばれる手順の中の操作は数えない）であることを、それぞれの節に足す
 * `get_procedure` の節に、`call_procedure` の `name` は、呼ばれる手順の今の名前で返ることを足す
 * `delete_procedure` の節に、ほかの手順から呼ばれているときは `procedure_in_use` で消さないことを足す
 * `run_procedure` の節に足す
@@ -168,8 +170,8 @@ qata-agent と qata-web は変えない。
   | `code` | どんなとき |
   | --- | --- |
   | `procedure_not_found` | （今の行に足す）`create_procedure`・`update_procedure` で、`call_procedure` の `name` の手順がない。説明に、何番目の操作かと、呼ぼうとした名前を書く |
-  | `procedure_call_cycle` | `create_procedure`・`update_procedure` で、呼び出しが輪になる（自分を呼ぶものも）。説明に、何番目の操作かと、輪になる手順の名前の並びを書く |
-  | `procedure_too_large` | `create_procedure`・`update_procedure` で、呼び出しを開くと、入れ子の深さが 5 段を超える、または実行する操作（`call_procedure` を除く）が 1000 個を超える手順ができる。説明に、超えた手順の名前と、どちらを超えたかを書く |
+  | `procedure_call_cycle` | `create_procedure`・`update_procedure` で、呼び出しが循環する（自分を呼ぶものも）。説明に、何番目の操作かと、循環する手順の名前の並びを書く |
+  | `procedure_too_large` | `create_procedure`・`update_procedure` で、呼び出しを展開すると、入れ子の深さが 5 段を超える、または実行する操作（`call_procedure` を除く）が 1000 個を超える手順ができる。説明に、超えた手順の名前と、どちらを超えたかを書く |
   | `procedure_in_use` | `delete_procedure` で、その手順がほかの手順から呼ばれている。消さない。説明に、呼んでいる手順の名前を書く |
 
 ## 受け入れ条件
@@ -190,7 +192,7 @@ qata-server を起動し、Claude Code（か MCP のクライアント）から�
 7. 6 の P2〜P6 がある状態で、P6 を `update_procedure` で、P6 の中から別の手順（`wait` だけ）を呼ぶように直すと、P2 から数えて 6 段になるので `procedure_too_large` が返り、P6 は変わらない
 8. A から呼ばれている B2 を `delete_procedure` で消そうとすると、`procedure_in_use` が返り、説明に A が入る。B2 は消えていない。A を消した後なら、B2 を消せる
 9. qata-agent を止めた状態で、手順 C（`press_key` `KeyA` だけ）と、手順 D（`wait` 1000 → `call_procedure` C）を保存し、`run_procedure` D を呼ぶと、`procedure_step_failed` が返り、二行目が「手順 D の 2 番目の操作（call_procedure）→ 手順 C の 1 番目の操作（press_key）で止まった：agent_unreachable」
-10. 手順 E（`wait` 20000）と、E を呼ぶ手順 F を保存し、`run_procedure` F の再生中に、もう一つのクライアントから `take_screenshot` を呼ぶと `procedure_running` が返り、二行目の名前は F。`update_procedure` E は断られず、`delete_procedure` E は `procedure_in_use` が返る。F の再生は、始めに読んだ E の中身で終わる
+10. 手順 E（`wait` 20000）と、E を呼ぶ手順 F を保存し、`run_procedure` F の再生中に、もう一つのクライアントから `take_screenshot` を呼ぶと `procedure_running` が返り、二行目の名前は F。`update_procedure` で E を `press_key`（`KeyA`）だけに直すと断られずに直り、`delete_procedure` E は `procedure_in_use` が返る。F は、再生を始めてから 20 秒より後に「手順 F を再生した（操作 1 個）」を返し、`procedure_step_failed`（`agent_unreachable`）にならない（始めに読んだ E の中身、`wait` 20000 で流れた）
 11. F を再生して 5 秒ほどで呼ぶ側から取り消すと、すぐ後に `take_screenshot` を呼んで `procedure_running` でなく `agent_unreachable` が返る（呼ばれる手順の `wait` の途中でも、取り消しで再生中が解けている）
 12. qata-server のテストで、次を確かめている（作業者の PR の説明に、どのテストかを書く）
     * 呼ばれる手順の操作が、呼ぶ側の操作の間に、順に実行される（qata-agent をモックにして、呼ばれる順を見る。入れ子が 3 段のものも）
@@ -198,8 +200,8 @@ qata-server を起動し、Claude Code（か MCP のクライアント）から�
     * 呼ばれる手順の中で止まると、呼ぶ側の残りの操作は実行されず、二行目が道筋の形で返る
     * 始める前の確かめで、呼ばれる手順の中に受け付けない操作があると、qata-agent を一度も呼ばずに、道筋の形で `procedure_step_failed`（元の code は `invalid_arguments`）が返る
     * 再生の途中で、呼ばれる手順が直されても、始めに読んだ中身で流れる
-    * 保存のときの確かめ（ない手順・輪・深さ・個数・直したときに呼ぶ側が大きすぎる）と、呼ばれている手順を消すのを断ること
-    * 二つの `update_procedure` を同時に呼んで輪ができそうなとき（A を B を呼ぶように、B を A を呼ぶように）、どちらか一つだけが保存され、もう一つは `procedure_call_cycle`
+    * 保存のときの確かめ（ない手順・循環・深さ・個数・直したときに呼ぶ側が大きすぎる）と、呼ばれている手順を消すのを断ること
+    * 二つの `update_procedure` を同時に呼んで循環ができそうなとき（A を B を呼ぶように、B を A を呼ぶように）、どちらか一つだけが保存され、もう一つは `procedure_call_cycle`
     * 呼ばれる手順の中で取り消されると、次の操作に進まずに止まり、再生中が解ける
 13. どんなときにどのエラーを返すかの一覧が、作業者の PR の説明にある（`procedure_call_cycle`・`procedure_too_large`・`procedure_in_use`、`procedure_not_found` の使う先と、道筋の形を足したもの）
 
@@ -208,5 +210,5 @@ qata-server を起動し、Claude Code（か MCP のクライアント）から�
 ロックしていないデスクトップ（実機でも VM でもよい）で、qata-agent と qata-server を同じ端末で起動し、人が確かめる。リードは、人がいない間はこの確かめを実行せず、手順を `local/pending-checks.md` に残す。
 
 14. メモ帳を開き、本文をタップする手順（`tap_screen` 本文の位置 → `wait` 1000）を「メモ帳の本文をタップする」として保存し、上の「呼び出しの操作」の例の手順を保存して再生する。再生した結果と画像が一つ返り、画像の本文に `a` が入っている（IME を切った状態で）
-15. 14 の呼ばれる手順の最後に `take_screenshot` を足して再生すると、画像が二つ撮った順に返り、一つ目には `a` がなく、二つ目には `a` が入っている
+15. メモ帳を保存せずに閉じて開き直し、本文を空にしてから、14 の呼ばれる手順の最後に `take_screenshot` を足して再生すると、画像が二つ撮った順に返り、一つ目には `a` がなく、二つ目には `a` が入っている
 16. 画面をロックした状態で 14 の手順を再生すると、`procedure_step_failed` で、二行目が「手順 メモ帳に a を入れて撮る の 1 番目の操作（call_procedure）→ 手順 メモ帳の本文をタップする の 1 番目の操作（tap_screen）で止まった：input_failed」
