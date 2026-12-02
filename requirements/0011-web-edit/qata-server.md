@@ -23,7 +23,7 @@
   * どこで断っても、保存せず、今ある手順を変えない
   * `detail` は、MCP の同じツールの同じ `code` の説明と同じ中身（何番目の操作か・何番目のパラメータか・呼ぼうとした名前・循環する名前の並び・合わないパラメータの名前など）
   * `procedure_not_found` の HTTP のステータスは、パスの名前の手順がないときは `404`、本文の `call_procedure` の呼ぶ手順がないときは `422`
-  * パスの名前の形に合わない名前は、0010 の `GET` と同じく `404` の `procedure_not_found`（`detail` に名前を載せない）
+  * パスの名前の形に合わない名前は、0010 の `GET` と同じく `404` の `procedure_not_found`（`detail` に名前を載せない）。ただし `PUT` では、確かめる順のとおり、本文の `name`（形に合うもの）と必ず違うので `400` の `invalid_arguments` になる
   * 予期しないエラーは `500` の `internal_error`（`detail` なし）
 * 保存先を分け合う（仮）
   * MCP の保存のツールと四つのエンドポイントは、同じ保存先を読み書きする。確かめと保存の間に、ほかの保存（MCP からも REST からも）を入れない（0008 の決まりを、インターフェースをまたいで効かせる）
@@ -36,6 +36,11 @@
   * REST の呼び出しは、0010 の REST と同じ形（呼ばれた・返した `code`）で出す。文脈の `operation` は、同じ中身の MCP のツールの名前（`create_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`）。`procedure` は、名前の決まりに合う名前だけ
   * 保存した・直した・名前を直した・消したことは、MCP のツールと同じ出来事で出す
   * 本文の手順の JSON（説明・パラメータ・操作の引数）は、ログに出さない
+* 実装で決めたこと（仮）
+  * 組になっていないサロゲート（`\ud800` など）のある本文は `400` `invalid_arguments`（保存すると、読み出しの応答を作れなくなるため）
+  * 保存先で読めない手順の `PATCH` は、`500` `internal_error` で、名前を直さない（MCP の `rename_procedure` は直せるが、REST は応答の説明と操作の個数を作れないため）
+  * `PATCH` の本文の余分な欄の名前は `detail` に載せない。`POST`・`PUT` は MCP の説明と同じく、余分な欄の名前（40 文字・5 個まで）を載せる
+  * 文面：`PUT` の名前の違いの `detail` は「本文の name は、パスの名前と同じにする（名前は PATCH で直す）」。`title` は `Procedure already exists`・`Procedure in use`・`Procedure call cycle`・`Procedure too large`
 * `/mcp` と MCP のツールの振る舞いは変えない。0010 で足した一覧・中身・再生の REST の振る舞いも変えない（`Allow` の中身と、`POST /api/procedures` が `405` でなくなることを除く）
 
 ### 任せること
@@ -44,7 +49,7 @@
 
 * 四つのエンドポイントを `rest/` のどこに置くかと、`ProcedureService` の関数を MCP と REST から呼ぶ形（0010 の形に合わせて）
 * 本文を手順の形で確かめるところを、`create_procedure`・`update_procedure` の確かめと一つにする形（`detail` の中身が MCP と同じになる範囲で）
-* `PUT` の本文の `name` とパスの名前が違うときの `detail` の文面。Problem の `title` の文面
+* 上で決めたもののほかの、Problem の `title` と `detail` の文面
 * ログの出来事の番号とレベル
 * 契約の `openapi.yaml` を、テストでどう突き合わせるか
 
@@ -58,6 +63,6 @@
 * 名前が `.`・`..` の手順を、パスで指せるようにすること
 * `PATCH` で名前のほかの欄（説明・操作など）を直すこと。JSON Merge Patch などの、ほかの本文の形
 * `201` の `Location`、作った手順の中身を応答で返すこと
-* CORS で別のオリジンを許すこと・認証・ほかの端末から受けること（ステップ 35）
+* CORS で別のオリジンを許すこと・認証・ほかの端末から受けること（ステップ 39）
 * MCP のツールの名前・引数・結果を変えること
 * 0006〜0010 の対象外のまま：断らずに待たせること、再生を止めるエンドポイント、一つずつの操作の REST
