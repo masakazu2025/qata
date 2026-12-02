@@ -7,7 +7,7 @@
 ## 三つのアプリに共通すること
 
 * **口と中身を分ける**：外からの口（HTTP の道・MCP の道具・画面）は薄くし、受け取った値を確かめて中身の関数を呼ぶだけにする。同じ振る舞いを二つの口（MCP と REST）から呼べるようにするため
-* **外とのやり取りは、差し替えられる形にする**：OS・qata-agent・DB・ファイルは、型（Protocol など）の後ろに置き、テストでは偽物に差し替える
+* **外とのやり取りは、差し替えられる形にする**：OS・qata-agent・DB・ファイルは、型（Protocol など）の後ろに置き、テストではモックに差し替える
 * **テストは、ソースと同じ分け方で並べる**。`test_design.py` と契約のテストは、今のまま根に置く
 * **機能（ステップのまとまり）ごとのフォルダにする**。層ごと（routers/・models/・services/ を全部の機能で一つずつ）にはしない。38 段では機能が 15 前後になり、層ごとだと一つの要件が五つのフォルダにまたがるため
 
@@ -52,7 +52,7 @@ src/qata_server/
   rest/                         qata-web 向けの REST の口（ステップ 9 から）
     <機能>.py                   APIRouter を機能ごとに一つ
   <機能>/                       中身。機能ごとに一つのフォルダ
-    model.py                    値と規則（I/O なし。テストは偽物なしで回る）
+    model.py                    値と規則（I/O なし。テストはモックなしで実行できる）
     service.py                  一つの振る舞い（MCP と REST が同じ関数を呼ぶ）
     store.py                    永続化（SQLAlchemy）。要るものだけ
   agent/                        qata-agent を呼ぶ（今の agent.py）。台の一覧（ステップ 36）もここ
@@ -72,7 +72,7 @@ src/qata_agent/
   api/<操作>.py                 HTTP の道。操作ごとに一つ（screenshot・input・command・files・config・process）
   windows/<操作>.py             Windows の API を呼ぶところ。ctypes などはここだけに置く
   session.py  runner.py         画面の状態（ロック中など）と、時間で打ち切る実行（今のまま、操作の間で共有）
-tests/  api/  windows/  （本物の画面が要るテストは windows/ に印を付けて分ける）
+tests/  api/  windows/  （対話できるデスクトップの画面が要るテストは windows/ に置き、マーカーを付けて分ける）
 ```
 
 ## qata-web（3 段で受け持つ。9・10・27）

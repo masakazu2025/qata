@@ -53,7 +53,7 @@ if (flag("--background")) {
   process.exit(0);
 }
 
-// 仕事のセッションと、その中の担当に「人がいない間」と知らせる（本物の画面が要るテストを外して回すため。スキル worker-flow）
+// 仕事のセッションと、その中の担当に「人がいない間」と知らせる（対話できるデスクトップの画面が要るテストを外して回すため。スキル worker-flow）
 process.env.QATA_UNATTENDED = "1";
 
 const log = (msg) => {
