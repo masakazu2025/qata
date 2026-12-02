@@ -8,6 +8,8 @@ MCP のツール `tap_screen`。テストする端末で、座標で指した画
 コード：`src/qata_server/mcp/tools/operations.py`（ツール）、`src/qata_server/operations/model.py`（画面の位置と、引数を確かめる規則）、`src/qata_server/mcp/server.py`（呼び出しとエラーの結果）
 テスト：`tests/mcp/test_operations.py`、`tests/operations/test_model.py`、`tests/test_app.py`（Streamable HTTP を通したもの）、`tests/test_contract.py`
 
+手順の再生中は、引数を確かめたあとで、qata-agent を呼ばずに `procedure_running` で断る（[playback.md](playback.md) の PLAY-STATE-05）。
+
 ## 画面の位置
 
 座標は、`take_screenshot` の画像の画素の位置。左上が `(0, 0)`、`x` は右・`y` は下に増える（契約の `screen-position.schema.json`）。qata-server は画面の大きさを知らないので、上限は確かめない。座標を直さずに、そのまま qata-agent に渡し、画面の外かどうかは qata-agent に任せる。

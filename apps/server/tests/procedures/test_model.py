@@ -116,7 +116,8 @@ CASES: list[Any] = [
     ),
     pytest.param(
         with_ops(op("click", {})),
-        "1 番目の操作：operation は、take_screenshot・press_key・tap_screen",
+        "1 番目の操作：operation は、"
+        "take_screenshot・press_key・tap_screen・wait のどれかにする",
         id="PROC-ARGS-12",
     ),
     pytest.param(

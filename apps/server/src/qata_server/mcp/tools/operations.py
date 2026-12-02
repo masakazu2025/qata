@@ -36,6 +36,7 @@ def press_key_tool() -> Tool:
             "押せなかったときは、一行目にエラーの code、"
             "二行目から説明を書いた文字を返す。"
             "agent_timeout のときは、キーが押されたか分からない。"
+            "手順の再生中は、qata-agent を呼ばずに procedure_running で断る。"
         ),
         input_schema={
             "type": "object",
@@ -73,6 +74,7 @@ def tap_screen_tool() -> Tool:
             "二行目から説明を書いた文字を返す。"
             "agent_timeout のときは、タップされたか分からない。"
             "呼び直すと、二回タップすることがある。"
+            "手順の再生中は、qata-agent を呼ばずに procedure_running で断る。"
         ),
         input_schema={
             "type": "object",

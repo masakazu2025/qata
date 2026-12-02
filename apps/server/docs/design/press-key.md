@@ -8,6 +8,8 @@ MCP のツール `press_key`。テストする端末で、名前で指したキ�
 コード：`src/qata_server/mcp/tools/operations.py`（ツール）、`src/qata_server/operations/`（キーの名前の一覧を読む `key_names.py`、引数を確かめる `model.py`）、`src/qata_server/mcp/server.py`（呼び出しとエラーの結果）
 テスト：`tests/mcp/test_operations.py`、`tests/operations/`、`tests/test_app.py`（Streamable HTTP を通したもの）、`tests/test_contract.py`、`tests/test_main.py`（起動のときに一覧を読む）
 
+手順の再生中は、引数を確かめたあとで、qata-agent を呼ばずに `procedure_running` で断る（[playback.md](playback.md) の PLAY-STATE-05）。
+
 ## やり取り（シーケンス図）
 
 番号：`KEY-SEQ-01`（押せる）、`KEY-SEQ-02`（qata-agent の呼び出しが失敗する）、`KEY-SEQ-03`（引数が誤っている）、`KEY-SEQ-04`（予期しない例外）

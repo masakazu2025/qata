@@ -8,23 +8,23 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Collection
-from typing import Protocol, cast
+from typing import Protocol
 
 import anyio.to_thread
 
 from .. import log
-from ..errors import Code, QataError, to_code
-from ..operations.execute import OperationAgent, Step, execute
-from ..operations.model import names_text
+from ..errors import Code, QataError
+from ..operations.execute import OperationAgent
+from ..operations.wait import Clock, MonotonicClock
 from .model import (
-    OPERATION,
     Procedure,
     RenameResult,
     RunResult,
     Summary,
-    check_operation,
     is_valid_name,
 )
+from .playback import Playback
+from .run import check_all, play
 
 logger = logging.getLogger(__name__)
 
@@ -58,10 +58,15 @@ class ProcedureService:
         store: ProcedureStore,
         agent: OperationAgent,
         key_names: Callable[[], Collection[str]],
+        playback: Playback | None = None,
+        clock: Clock | None = None,
     ) -> None:
         self._store = store
         self._agent = agent
         self._key_names = key_names
+        # 再生中かどうかは qata-server に一つ。ツールの断りも同じものを見る（ADR 0016）
+        self.playback = playback if playback is not None else Playback()
+        self._clock = clock if clock is not None else MonotonicClock()
 
     async def create(self, procedure: Procedure) -> None:
         if not await anyio.to_thread.run_sync(self._store.insert, procedure):
@@ -105,62 +110,8 @@ class ProcedureService:
 
     async def run(self, name: str) -> RunResult:
         """手順を先頭から順に実行する。止まったら procedure_step_failed を投げる。"""
-        procedure = await self.get(name)  # 始めに一度だけ読む（RUN-RULE-01）
-        steps = self._check_all(procedure)
-        with log.add_context(procedure=name):
-            logger.info("手順の再生を始める（操作 %d 個）", len(steps))
-            images: list[bytes] = []
-            for number, step in enumerate(steps, start=1):
-                image = await self._run_step(name, number, step)
-                if image is not None:
-                    images.append(image)
-            logger.info("手順の再生が終わった")
-        return RunResult(name, len(steps), tuple(images))
-
-    def _check_all(self, procedure: Procedure) -> list[Step]:
-        """すべての操作を今の決まりで確かめ直す。一つも実行する前に（RUN-CHECK）。"""
-        names = self._key_names()
-        steps: list[Step] = []
-        for number, operation in enumerate(procedure.operations, start=1):
-            try:
-                steps.append(check_operation(operation, names)[0])
-            except QataError as exc:
-                raise step_failed(
-                    procedure.name, number, shown(operation), exc.code, exc.message
-                ) from exc
-        return steps
-
-    async def _run_step(self, name: str, number: int, step: Step) -> bytes | None:
-        with log.add_context(step=number, operation=step.name):
-            logger.info("操作を実行する")
-            try:
-                image = await execute(step, self._agent)
-            except Exception as exc:  # どの失敗も、止まった操作の結果にする
-                code, message = to_code(exc)
-                with log.add_context(code=code):
-                    if isinstance(exc, QataError):
-                        logger.error("手順の再生が途中で止まった")
-                    else:
-                        logger.error("操作で予期しないエラー", exc_info=exc)
-                raise step_failed(name, number, step.name, code, message) from exc
-            logger.info("操作を実行した")
-            return image
-
-
-def shown(operation: object) -> str:
-    """止まった操作の名前。保存した中身が決まりから外れていても、短く出す。"""
-    if isinstance(operation, dict):
-        fields = cast("dict[str, object]", operation)
-        value = fields.get(OPERATION)
-        if isinstance(value, str):
-            return names_text([value])
-    return "不明"
-
-
-def step_failed(
-    name: str, number: int, operation: str, code: Code, message: str
-) -> QataError:
-    text = f"手順 {name} の {number} 番目の操作（{operation}）で止まった：{code}"
-    if message:
-        text += f"\n{message}"
-    return QataError(Code.PROCEDURE_STEP_FAILED, text)
+        # 再生中なら、手順を読む前に procedure_running で断る（PLAY-STATE-07）
+        with self.playback.begin(name):
+            procedure = await self.get(name)  # 始めに一度だけ読む（RUN-RULE-01）
+            steps = check_all(procedure, self._key_names())
+            return await play(name, steps, self._agent, self._clock)

@@ -17,6 +17,10 @@ KEY = "key"
 TAP_SCREEN = "tap_screen"
 X = "x"
 Y = "y"
+WAIT = "wait"
+MILLISECONDS = "milliseconds"
+MIN_WAIT_MILLISECONDS = 1
+MAX_WAIT_MILLISECONDS = 60000
 
 # 説明に載せる、取らない引数の名前の上限（TAP-RANGE-01・02）
 MAX_NAME_CHARS = 40
@@ -92,6 +96,28 @@ def parse_position_arguments(arguments: Mapping[str, Any] | None) -> ScreenPosit
     if negative:
         raise _invalid(f"{', '.join(negative)} は、0 以上で渡す（画像の左上が 0）")
     return ScreenPosition(values[X], values[Y])
+
+
+def parse_wait_arguments(arguments: Mapping[str, Any] | None) -> int:
+    """引数から、待つ時間（ミリ秒）を取り出す。誤っていれば invalid_arguments。
+
+    上の行から順に見る（WAIT-ARGS-01〜04）。渡した値は、説明に載せない。
+    """
+    args = arguments or {}
+    others = sorted(name for name in args if name != MILLISECONDS)
+    if others:
+        raise _invalid(f"{WAIT} が取らない引数：{names_text(others)}")
+    if MILLISECONDS not in args:
+        raise _invalid(f"{WAIT} には引数 {MILLISECONDS} が要る")
+    value = as_integer(args[MILLISECONDS])
+    if value is None:
+        raise _invalid(f"{MILLISECONDS} は、整数で渡す（ミリ秒）")
+    if not MIN_WAIT_MILLISECONDS <= value <= MAX_WAIT_MILLISECONDS:
+        raise _invalid(
+            f"{MILLISECONDS} は、{MIN_WAIT_MILLISECONDS}〜{MAX_WAIT_MILLISECONDS} "
+            "の整数で渡す（ミリ秒）"
+        )
+    return value
 
 
 def as_integer(value: object) -> int | None:

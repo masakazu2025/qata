@@ -4,9 +4,13 @@ from __future__ import annotations
 
 from typing import Any
 
+import anyio
+import anyio.lowlevel
+
 from qata_server.app import Backend
 from qata_server.db import open_database
 from qata_server.operations.key_names import key_names
+from qata_server.operations.wait import Clock
 from qata_server.procedures.model import Procedure
 from qata_server.procedures.service import ProcedureService
 from qata_server.procedures.store import SqlProcedureStore
@@ -49,19 +53,62 @@ class FakeAgent:
         self._record(("tap", x, y))
 
 
+class FakeClock:
+    """時間を進めるだけの偽の時計。最初の眠りだけ early 秒早く起きる。"""
+
+    def __init__(self, early: float = 0.0, error: Exception | None = None) -> None:
+        self.time = 0.0
+        self.slept: list[float] = []
+        self.early = early
+        self.error = error
+
+    def now(self) -> float:
+        return self.time
+
+    async def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        if self.error is not None:
+            raise self.error
+        await anyio.lowlevel.checkpoint()  # ここで取り消される
+        self.time += max(seconds - self.early, 0.0)
+        self.early = 0.0
+
+
+class GateClock(FakeClock):
+    """眠りに入ったら waiting を立て、release が立つまで起きない時計。"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.waiting = anyio.Event()
+        self.release = anyio.Event()
+
+    async def sleep(self, seconds: float) -> None:
+        self.slept.append(seconds)
+        self.waiting.set()
+        await self.release.wait()
+        self.time += seconds
+
+
 def make_store() -> SqlProcedureStore:
     return SqlProcedureStore(open_database(None))
 
 
 def make_service(
-    agent: FakeAgent | None = None, store: Any = None, names: Any = key_names
+    agent: FakeAgent | None = None,
+    store: Any = None,
+    names: Any = key_names,
+    clock: Clock | None = None,
 ) -> ProcedureService:
-    return ProcedureService(store or make_store(), agent or FakeAgent(), names)
+    return ProcedureService(
+        store or make_store(), agent or FakeAgent(), names, clock=clock
+    )
 
 
-def make_backend(agent: FakeAgent | None = None, store: Any = None) -> Backend:
+def make_backend(
+    agent: FakeAgent | None = None, store: Any = None, clock: Clock | None = None
+) -> Backend:
     agent = agent or FakeAgent()
-    return Backend(agent, make_service(agent, store))
+    return Backend(agent, make_service(agent, store, clock=clock))
 
 
 def procedure(

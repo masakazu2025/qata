@@ -21,6 +21,7 @@ class Code(StrEnum):
     PROCEDURE_NOT_FOUND = "procedure_not_found"
     PROCEDURE_ALREADY_EXISTS = "procedure_already_exists"
     PROCEDURE_STEP_FAILED = "procedure_step_failed"
+    PROCEDURE_RUNNING = "procedure_running"
     # 担当が仮に足したもの（docs/adr/0002-error-codes.md）
     AGENT_TIMEOUT = "agent_timeout"
     AGENT_ERROR = "agent_error"

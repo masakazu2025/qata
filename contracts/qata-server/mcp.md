@@ -33,6 +33,7 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
   ```
 
 * 撮れなかったとき：結果の `isError` を `true` にし、`content` に文字を一つ入れる。文字は、一行目にエラーの `code`、二行目から人が読める説明にする
+* 手順の再生中は、qata-agent を呼ばずに `procedure_running` で断る
 
   ```json
   { "type": "text", "text": "agent_unreachable\nqata-agent（http://127.0.0.1:8000）につながらない" }
@@ -57,7 +58,7 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 
 * 押せたとき：`isError` は `false`。`content` に文字を一つ入れる。文字は「キー <名前> を押した」
 
-* 押せなかったとき：`take_screenshot` と同じく、`isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、qata-agent を呼ばずに `invalid_arguments` で断る
+* 押せなかったとき：`take_screenshot` と同じく、`isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、qata-agent を呼ばずに `invalid_arguments` で断る。手順の再生中は、qata-agent を呼ばずに `procedure_running` で断る（引数の確かめが先）
 
 ### `tap_screen`
 
@@ -69,11 +70,11 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 
 * タップできたとき：`isError` は `false`。`content` に文字を一つ入れる。文字は「位置 (<x>, <y>) をタップした」
 
-* タップできなかったとき：`take_screenshot` と同じく、`isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、qata-agent を呼ばずに `invalid_arguments` で断る
+* タップできなかったとき：`take_screenshot` と同じく、`isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、qata-agent を呼ばずに `invalid_arguments` で断る。手順の再生中は、qata-agent を呼ばずに `procedure_running` で断る（引数の確かめが先）
 
 ### 手順のツール
 
-操作を並べて名前を付けた手順を、qata-server に保存して持ち、名前で再生する。手順の形は [../schemas/procedure.schema.json](../schemas/procedure.schema.json) だけを正とし、ここには写さない。中に書ける操作は `take_screenshot`・`press_key`・`tap_screen` で、操作の名前と引数は同じ名前のツールと同じ。どのツールも、失敗したときは `isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、保存も再生もせずに `invalid_arguments` で断る。手順の中の操作の誤りは、説明に何番目の操作かを入れる。
+操作を並べて名前を付けた手順を、qata-server に保存して持ち、名前で再生する。手順の形は [../schemas/procedure.schema.json](../schemas/procedure.schema.json) だけを正とし、ここには写さない。中に書ける操作は `take_screenshot`・`press_key`・`tap_screen`・`wait` で、操作の名前と引数は、同じ名前のツールがあるものはそのツールと同じ。`wait`（引数は `milliseconds`、1〜60000 の整数）は、同じ名前のツールのない手順の中だけの操作で、qata-agent を呼ばずに、少なくとも決めた時間だけ待ってから次の操作に進む。手順の再生中は、テストする端末を操作するツール（`take_screenshot`・`press_key`・`tap_screen`）とほかの `run_procedure` を断り、手順を保存するツール（`create_procedure`・`list_procedures`・`get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`）は断らない。どのツールも、失敗したときは `isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。引数がおかしいときは、保存も再生もせずに `invalid_arguments` で断る。手順の中の操作の誤りは、説明に何番目の操作かを入れる。
 
 #### `create_procedure`
 
@@ -123,6 +124,8 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 * 引数：`get_procedure` と同じ
 * 再生の振る舞い：始めに手順を一度だけ読み、再生の途中で直されたり消されたりしても、読んだ中身で最後まで流す。始める前に、すべての操作の引数を今の決まりで確かめ直し、受け付けない操作があれば一つも実行せずに止める。操作は、同じ名前のツールを呼んだときと同じ振る舞いで実行する。失敗したらそこで止め、次の操作は実行しない。呼び直しもしない
 * 最後まで実行できたとき：`isError` は `false`。`content` の先頭に文字「手順 <名前> を再生した（操作 <個数> 個）」。その後ろに、手順の中の `take_screenshot` で撮った画像を、撮った順に一つずつ入れる（形は `take_screenshot` と同じ `image/png`）
+* 再生中に呼んだとき：`procedure_running`。引数の確かめの後、手順を読む前に見るので、ない名前でも `procedure_running` になる。二行目に、再生中の手順の名前を書く
+* 再生の振る舞い（足し）：`wait` に来たら、決めた時間だけ待ってから次の操作に進む。待っている間も再生中。呼ぶ側が切れたり取り消したりしたら、次の操作に進まずに止める
 * ないとき：`procedure_not_found`
 * 途中で止まったとき：`procedure_step_failed`。`content` は文字一つだけで、画像は入れない。文字は次の形
 
@@ -146,6 +149,7 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 | `agent_error` | qata-agent が `screenshot_failed` 以外のエラーを返した、応答が PNG でない、など qata-agent の応答がおかしい。`press_key` では、qata-agent が `input_failed` 以外のエラーを返した、応答の形が契約と違う、など。`tap_screen` では、qata-agent が `input_failed`・`position_out_of_screen` 以外のエラーを返した、応答の形が契約と違う、など |
 | `procedure_not_found` | `get_procedure`・`update_procedure`・`rename_procedure`・`delete_procedure`・`run_procedure` で、その名前の手順がない |
 | `procedure_already_exists` | `create_procedure` で、同じ名前の手順がもうある。`rename_procedure` で、`new_name` の手順がもうある |
+| `procedure_running` | 手順の再生中に、`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` を呼んだ。何もせずに断る。二行目に、再生中の手順の名前を書く（文字は `procedure_running` の次の行に「手順 <名前> を再生している。再生が終わってから呼び直す」） |
 | `procedure_step_failed` | `run_procedure` で、中の操作が失敗して止まった。二行目に、何番目のどの操作で、どの `code` で止まったかを書く |
 | `invalid_arguments` | 道具に、受け付けない引数を渡した。手順のツールでは、`procedure.schema.json` の形に合わないとき（手順の中の操作の誤りは、何番目の操作かを説明に書く） |
 | `internal_error` | ほかのどれでもない、予期しないエラー。中の様子が漏れないよう、説明は付けない |

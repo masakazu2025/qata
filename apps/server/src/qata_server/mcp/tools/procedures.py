@@ -32,8 +32,11 @@ UPDATE_PROCEDURE = "update_procedure"
 
 WRITABLE = (
     "手順に書ける操作は、take_screenshot（引数なし）、"
-    "press_key（key：キーの名前）、tap_screen（x・y：画面の位置）で、"
-    "操作の名前と引数は同じ名前のツールと同じ。"
+    "press_key（key：キーの名前）、tap_screen（x・y：画面の位置）と、"
+    "wait（milliseconds：待つ時間。1〜60000 ミリ秒の整数）で、"
+    "wait 以外の操作の名前と引数は同じ名前のツールと同じ。"
+    "wait は同じ名前のツールのない手順の中だけの操作で、qata-agent を呼ばずに、"
+    "少なくとも決めた時間だけ待ってから次の操作に進む。"
 )
 FAILED = "失敗したときは、一行目にエラーの code、二行目から説明を書いた文字を返す。"
 

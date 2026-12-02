@@ -18,6 +18,7 @@ TAKE_SCREENSHOT_TOOL = Tool(
     description=(
         "テストする端末の、全モニターを一枚に撮ったスクリーンショットを返す。"
         "撮れなかったときは、一行目にエラーの code、二行目から説明を書いた文字を返す。"
+        "手順の再生中は、qata-agent を呼ばずに procedure_running で断る。"
     ),
     input_schema={"type": "object", "properties": {}, "additionalProperties": False},
 )

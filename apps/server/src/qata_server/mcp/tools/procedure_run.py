@@ -28,6 +28,9 @@ RUN_TOOL = Tool(
         "最後まで実行できたときは、先頭に文字、そのあとに手順の中の "
         "take_screenshot で撮った画像を撮った順に返す。"
         "ない名前は procedure_not_found になる。"
+        "手順の再生中は、再生を始めずに procedure_running で断る（ない名前でも）。"
+        "手順の中の wait に来たら、決めた時間だけ待ってから次の操作に進む。"
+        "再生の途中で呼ぶ側が切れたり取り消したりしたら、次の操作に進まずに止める。"
     ),
     input_schema=NAME_ONLY_SCHEMA,
 )
