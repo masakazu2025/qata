@@ -16,7 +16,7 @@ from mcp.types import CallToolResult, TextContent, Tool
 from ...operations.key_names import key_names
 from ...procedures.definition import parse_procedure
 from ...procedures.lookup import parse_no_arguments
-from ...procedures.model import Procedure, Summary
+from ...procedures.model import Procedure, Summary, list_document
 from ...procedures.schema import (
     NO_ARGUMENTS_SCHEMA,
     procedure_input_schema,
@@ -123,15 +123,7 @@ async def list_procedures(
 ) -> CallToolResult:
     parse_no_arguments(LIST_PROCEDURES, arguments)
     found = await backend.procedures.list()
-    items = [
-        {
-            "name": one.name,
-            "description": one.description,
-            "operation_count": one.operation_count,
-        }
-        for one in found
-    ]
-    return text_result(json_text({"procedures": items}))
+    return text_result(json_text(list_document(found)))
 
 
 def update_tool() -> Tool:
