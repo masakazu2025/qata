@@ -46,3 +46,5 @@
 | 直している間に、ほかの画面や MCP で同じ手順が直されたことを見つける（版の確かめ。今は後から保存したものが残る） | [0011](0011-web-edit/README.md) の対象外 |
 | qata-web で、保存していない書きかけがあるときに、画面を移る・読み直す前に確かめる | [0011](0011-web-edit/README.md) の対象外 |
 | 手順を写して、別の名前で作る（コピー） | [0011](0011-web-edit/README.md) の対象外 |
+| qata-server の REST の本文の UTF-8 の扱いで、設計の表（REST-JSON-01・REST-BODY-03。UTF-8 でなければ `400`）とコード（UTF-16・UTF-32・BOM 付きも読める）が食い違っている。どちらかにそろえる | PR #116 のレビューの「軽い」1 |
+| `PUT` の `422` のテスト（REST-PUT-06）に、`procedure_values_mismatch` と `procedure_too_large` の行がない | PR #116 のレビューの「軽い」2 |
