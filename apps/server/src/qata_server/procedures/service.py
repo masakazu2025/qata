@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Callable, Collection, Mapping
-from typing import Any, Protocol
+from typing import Any
 
 import anyio
 import anyio.to_thread
@@ -21,30 +21,15 @@ from ..operations.execute import OperationAgent
 from ..operations.wait import Clock, MonotonicClock
 from .calls import check_calls, direct_callers
 from .failures import already_exists, in_use, not_found
-from .model import Procedure, RenameResult, RunResult, Summary, is_valid_name
+from .model import Procedure, RunResult, Summary, is_valid_name
 from .plan import RunStoppedError, StepFailedError, build_plan
 from .playback import Playback
 from .run import play
+from .storage import ProcedureStore
 from .stored_calls import Snapshot
 from .values import mismatch, mismatch_message, value_types
 
 logger = logging.getLogger(__name__)
-
-
-class ProcedureStore(Protocol):
-    def insert(self, procedure: Procedure) -> bool: ...
-
-    def get(self, name: str) -> Procedure | None: ...
-
-    def snapshot(self) -> Snapshot: ...
-
-    def summaries(self) -> list[Summary]: ...
-
-    def replace(self, procedure: Procedure) -> bool: ...
-
-    def rename(self, name: str, new_name: str) -> RenameResult: ...
-
-    def remove(self, name: str) -> bool: ...
 
 
 def _warned(snapshot: Snapshot) -> Snapshot:
