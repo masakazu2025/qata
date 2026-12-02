@@ -1,6 +1,6 @@
-# qata-server の MCP の口
+# qata-server の MCP のインターフェース
 
-Claude Code などの MCP クライアントから、qata-server の道具（MCP の tool）を使うための取り決め。qata-web のための REST のインターフェースは [openapi.yaml](openapi.yaml) にある。
+Claude Code などの MCP クライアントから、qata-server のツール（MCP の tool）を使うための取り決め。qata-web のための REST のインターフェースは [openapi.yaml](openapi.yaml) にある。
 
 ## つなぎ方
 
@@ -10,17 +10,17 @@ Claude Code などの MCP クライアントから、qata-server の道具（MCP
 
 * 認証：なし（同じ端末からだけ受けるため）
 
-* 相手が同じ端末（ループバックのアドレス）でないときは、MCP に入る前に HTTP で断る。形は Problem Details（[../schemas/problem.schema.json](../schemas/problem.schema.json)）で、`code` は `client_not_allowed`、HTTP は `403`
+* 接続元が同じ端末（ループバックのアドレス）でないときは、MCP に入る前に HTTP で断る。形は Problem Details（[../schemas/problem.schema.json](../schemas/problem.schema.json)）で、`code` は `client_not_allowed`、HTTP は `403`
 
 * ブラウザを通した、ほかのサイトからの呼び出しと DNS リバインディングは、次で断る。確かめる順は、`POST` の `Content-Type` → `Host` → `Origin`
   * `Host` が `127.0.0.1`・`localhost`・`[::1]`（ポートは問わない）でなければ `421`（本文は `Invalid Host header`）
   * `Origin` があり、`http://127.0.0.1`・`http://localhost`・`http://[::1]`（ポートは問わない）のどれでもなければ `403`（本文は `Invalid Origin header`）
-  * `POST` の `Content-Type` が `application/json` でなければ `400`（本文は `Invalid Content-Type header`）。道具は呼ばない
+  * `POST` の `Content-Type` が `application/json` でなければ `400`（本文は `Invalid Content-Type header`）。ツールは呼ばない
   * `OPTIONS` は `405`（JSON-RPC のエラー）で、CORS の許可を付けない
 
 * 手順の再生中は qata-server 全体で一つで、REST のインターフェース（[openapi.yaml](openapi.yaml)）の再生も再生中に入る。REST で再生している間は、`procedure_running` の二行目は、REST で再生している手順の名前になる
 
-## 道具
+## ツール
 
 ### `take_screenshot`
 

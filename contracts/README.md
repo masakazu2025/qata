@@ -6,27 +6,27 @@
 contracts/
 ├── schemas/            アプリ共通のデータの形（JSON Schema）
 └── <アプリ>/
-    ├── openapi.yaml    そのアプリの HTTP の口（OpenAPI 3.1）
-    └── mcp.md          そのアプリの MCP の口と道具（MCP の口を持つアプリだけ）
+    ├── openapi.yaml    そのアプリの HTTP のインターフェース（OpenAPI 3.1）
+    └── mcp.md          そのアプリの MCP のインターフェースとツール（MCP を持つアプリだけ）
 ```
 
 ## 形式
 
-* 名前（道具・欄・エラーのコード・REST の道）は、[コーディングの決まり](../.claude/skills/worker-flow/coding-rules.md)の「命名」に従う
+* 名前（ツール・欄・エラーのコード・REST のパス）は、[コーディングの決まり](../.claude/skills/worker-flow/coding-rules.md)の「命名」に従う
 
-* HTTP の口は OpenAPI 3.1 で書く。データの形は JSON Schema（2020-12）で書き、OpenAPI から `$ref` で指す
+* HTTP のインターフェースは OpenAPI 3.1 で書く。データの形は JSON Schema（2020-12）で書き、OpenAPI から `$ref` で指す
 
-* MCP の口は、つなぎ方・道具の名前・引数（JSON Schema）・結果の形を Markdown で書く。MCP の道具のエラーは、結果の `isError` を `true` にし、文字の一行目に `code` を書く
+* MCP のインターフェースは、つなぎ方・ツールの名前・引数（JSON Schema）・結果の形を Markdown で書く。MCP のツールのエラーは、結果の `isError` を `true` にし、文字の一行目に `code` を書く
 
 * HTTP のエラーは、RFC 9457 の Problem Details に、qata のエラーコード（`code`）を足した形で返す（[schemas/problem.schema.json](schemas/problem.schema.json)）。どの `code` を返すかは各アプリの担当が仮に決め、PR の説明に一覧で書く
 
 ### アプリ共通の決まり
 
-* エラーの文（`detail`・道具の結果の説明）とログに、秘密を出さない。URL のユーザー名・パスワード、問い合わせの文字列（`?` から後ろ）、設定に入った値などは、伏せるか外す
+* エラーの文（`detail`・ツールの結果の説明）とログに、秘密を出さない。URL のユーザー名・パスワード、問い合わせの文字列（`?` から後ろ）、設定に入った値などは、伏せるか外す
 
 ### アプリ共通の code
 
-どのアプリも、HTTP の口（MCP の口の中を除く）で次の場合は、この `code` と HTTP のステータスで返す。MCP の口の中は、MCP の決まりに従う。アプリごとの `code` は、これと重ならない名前にする。
+どのアプリも、HTTP のインターフェース（MCP の中を除く）で次の場合は、この `code` と HTTP のステータスで返す。MCP の中は、MCP の決まりに従う。アプリごとの `code` は、これと重ならない名前にする。
 
 | `code` | HTTP | どんなとき |
 | --- | --- | --- |
