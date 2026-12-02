@@ -21,3 +21,4 @@
 | [0013](0013-tool-registry.md) | MCP のツールは、登録の表に各ファイルが自分を登録する | 決めた |
 | [0014](0014-procedure-storage.md) | 手順は SQLite に保存し、同期の保存を別のスレッドで呼ぶ | 決めた（仮） |
 | [0015](0015-backend-for-tools.md) | ツールに渡す中身を Backend にまとめる | 決めた（仮） |
+| [0016](0016-playback-state-and-cancel.md) | 再生中かどうかは Playback に持ち、取り消しは run_procedure の POST を ASGI で見る | 決めた（仮） |

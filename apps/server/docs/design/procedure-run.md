@@ -1,8 +1,8 @@
 # 手順の再生（run_procedure）
 
-MCP のツール `run_procedure`。保存した手順を名前で読み、中の操作を先頭から順に一つずつ実行し、失敗したらそこで止める。操作は同じ名前のツール（`take_screenshot`・`press_key`・`tap_screen`）と同じ振る舞いで、qata-agent を呼ぶ部品（[agent-client.md](agent-client.md)）に実行させる。
+MCP のツール `run_procedure`。保存した手順を名前で読み、中の操作を先頭から順に一つずつ実行し、失敗したらそこで止める。操作は同じ名前のツール（`take_screenshot`・`press_key`・`tap_screen`）と同じ振る舞いで、qata-agent を呼ぶ部品（[agent-client.md](agent-client.md)）に実行させる。`wait` は、qata-agent を呼ばずに決めた時間だけ待つ（[wait.md](wait.md)）。再生している間は「再生中」で、ほかを断る（[playback.md](playback.md)）。
 
-関わる要件：0006（requirements/0006-procedures/qata-server.md）
+関わる要件：0006（requirements/0006-procedures/qata-server.md）、0007（requirements/0007-wait-and-busy/qata-server.md。再生中の断り・`wait`）
 関わる契約：contracts/qata-server/mcp.md（`run_procedure` と `procedure_step_failed`）、contracts/schemas/procedure.schema.json
 
 コード：`src/qata_server/mcp/tools/procedure_run.py`（ツール）、`src/qata_server/procedures/service.py`（`run`）、`src/qata_server/operations/execute.py`（操作を確かめて実行する）
@@ -56,8 +56,8 @@ sequenceDiagram
 | --- | --- | --- |
 | RUN-RULE-01 | 手順を読む | 始めに一度だけ読む。再生の途中で `update_procedure`・`delete_procedure` があっても、読んだ中身で最後まで流す |
 | RUN-RULE-02 | 失敗したとき | そこで止める。次の操作は実行しない。呼び直さない。実行済みの操作は元に戻さない |
-| RUN-RULE-03 | 全体の時間の上限 | 置かない。操作ごとの待つ時間（qata-agent を待つ 15 秒。[ADR 0003](../adr/0003-agent-timeout.md)）だけがかかる |
-| RUN-RULE-04 | 再生中のほかの呼び出し | 断らない。再生中に呼ばれたツールは、今のとおりそれぞれ qata-agent を呼ぶ（要件の対象外。ステップ 5） |
+| RUN-RULE-03 | 全体の時間の上限 | 置かない。操作ごとの待つ時間（qata-agent を待つ 15 秒。[ADR 0003](../adr/0003-agent-timeout.md)）と、`wait` で決めた時間（一つ 60 秒まで）だけがかかる |
+| RUN-RULE-04 | 再生中のほかの呼び出し | 手順を保存するツールは断らない（再生は始めに読んだ中身で流す）。`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` は `procedure_running` で断る（[playback.md](playback.md) の PLAY-STATE） |
 | RUN-RULE-05 | 画像 | `take_screenshot` で撮った画像は、撮った順に覚えておき、最後まで実行できたときだけ返す。保存はしない |
 
 ## 始める前の確かめ（条件の組み合わせの表）
@@ -76,8 +76,9 @@ sequenceDiagram
 | RUN-STEP-01 | `take_screenshot` | `AgentClient.get_screenshot()` | PNG を覚える。画像として結果に入れる |
 | RUN-STEP-02 | `press_key` | `AgentClient.press_key(key)` | 何も覚えない |
 | RUN-STEP-03 | `tap_screen` | `AgentClient.tap(x, y)` | 何も覚えない |
+| RUN-STEP-04 | `wait` | 呼ばない（時計で、決めた時間より短くは待たずに待つ。[wait.md](wait.md) の WAIT-RUN-01） | 何も覚えない |
 
-呼び出しは、ツールとして呼ぶときと同じ部品の同じ関数。待つ時間の上限・`code` の分け方・qata-agent の応答の確かめ方は、[agent-client.md](agent-client.md) のとおり同じ。
+RUN-STEP-01〜03 の呼び出しは、ツールとして呼ぶときと同じ部品の同じ関数（再生中の断りは通らない。再生の中の呼び出しなので）。待つ時間の上限・`code` の分け方・qata-agent の応答の確かめ方は、[agent-client.md](agent-client.md) のとおり同じ。
 
 ## 結果の形（条件の組み合わせの表）
 
@@ -113,13 +114,13 @@ procedure_step_failed
 | RUN-CAUSE-07 | 手順がない | 読むとき | `procedure_not_found`（`procedure_step_failed` ではない。操作は始まっていない） | [procedures.md](procedures.md) の PROC-CAUSE-02 |
 | RUN-CAUSE-08 | 保存先から読めない・中身が読めない | 読むとき | `internal_error`（`procedure_step_failed` ではない。操作は始まっていない） | なし |
 
-RUN-CAUSE-06・08 は、要件にも契約にもなく、作り方を選んだことで生まれた原因。ログ：LOG-EVENT-12〜17（[logging.md](logging.md)）。引数（キーの名前・画面の位置）はログに出してよいが、操作の誤りの値は出さない。
+RUN-CAUSE-06 は `wait` の中でも起きる（WAIT-CAUSE-03）。RUN-CAUSE-06・08 は、要件にも契約にもなく、作り方を選んだことで生まれた原因。ログ：LOG-EVENT-12〜17（[logging.md](logging.md)）。引数（キーの名前・画面の位置）はログに出してよいが、操作の誤りの値は出さない。
 
 ## 要件の段への提案
 
 * RUN-CAUSE-06：操作の中で予期しない例外が起きたときは、`internal_error` を元の `code` にして、`procedure_step_failed` で返すと仮に決めた（ツールを直接呼んだときの `internal_error` と同じ分け方）
 * RUN-RULE-05：撮った画像は最後まで実行できたときだけ返し、止まったときは前に撮れたものも入れない（契約のとおり）。画像は、再生の間メモリに持つ。`take_screenshot` が最大 100 個ある手順では、PNG 100 枚分（一枚は最大 64 MB まで受ける。[ADR 0005](../adr/0005-agent-response-limit.md)）のメモリが要りうる。手順あたりの画像の数や大きさの上限は置かない（制限事項）
-* RUN-RULE-04：再生中に別の呼び出しが同じ qata-agent を使うと、操作が混ざる。断るのはステップ 5
+* RUN-RULE-04：0006 では、再生中に別の呼び出しが同じ qata-agent を使うと操作が混ざった。0007 で、再生中は断る（[playback.md](playback.md)）
 
 ## 未決
 

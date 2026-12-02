@@ -8,6 +8,8 @@ MCP の道具 `take_screenshot`。呼ばれたら、qata-agent を呼ぶ部品�
 コード：`src/qata_server/mcp/tools/screenshot.py`（ツール）、`src/qata_server/mcp/server.py`（呼び出しとエラーの結果）、`src/qata_server/errors.py`
 テスト：`tests/mcp/test_screenshot.py`、`tests/test_app.py`（Streamable HTTP を通したもの）、`tests/test_contract.py`
 
+手順の再生中は、引数を確かめたあとで、qata-agent を呼ばずに `procedure_running` で断る（[playback.md](playback.md) の PLAY-STATE-05）。
+
 ## やり取り（シーケンス図）
 
 番号：`SHOT-SEQ-01`（撮れる）、`SHOT-SEQ-02`（qata-agent の呼び出しが失敗する）、`SHOT-SEQ-03`（引数を渡した）、`SHOT-SEQ-04`（予期しない例外）
