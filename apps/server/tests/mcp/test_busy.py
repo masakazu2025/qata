@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import anyio
@@ -136,3 +137,20 @@ async def test_bad_run_arguments_do_not_start_playback():
     assert result.is_error is True
     assert not backend.procedures.playback.is_running
     assert (await call(backend, "take_screenshot")).is_error is False
+
+
+async def test_refusal_log_names_the_tool(log_lines: Callable[[], list[str]]):
+    """LOG-EVENT-19
+
+    断ったログに、ツールの名前と、再生中の手順の名前と code が出る。
+    """
+    clock = GateClock()
+    backend = await playing(clock, FakeAgent())
+    async with anyio.create_task_group() as tg:
+        tg.start_soon(call, backend, "run_procedure", {"name": "p"})
+        await clock.waiting.wait()
+        await call(backend, "take_screenshot")
+        clock.release.set()
+    text = "\n".join(log_lines())
+    expected = "再生中なので断った operation=take_screenshot procedure=p"
+    assert expected in text

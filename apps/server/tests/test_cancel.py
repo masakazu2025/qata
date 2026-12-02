@@ -107,7 +107,31 @@ async def test_cancel_notification_stops_playback(url: str):
         reply = await http.post(url, json=note, headers=ACCEPT)
     assert reply.status_code == 202
     assert await wait_until(url, "ok", 5)
+    # 取り消した呼び出しには、SDK と同じ取り消しのエラーを返す（PLAY-STOP-10）
+    sock.settimeout(5)
+    reply = b""
+    while b'"error"' not in reply:
+        reply += sock.recv(4096)
     sock.close()
+    assert reply.startswith(b"HTTP/1.1 200")
+    assert json.loads(reply.split(b"\r\n\r\n", 1)[1])["error"]["code"] == -32800
+
+
+@pytest.mark.anyio
+async def test_disconnect_before_body_is_read_starts_nothing(url: str):
+    """PLAY-STOP-11
+
+    本文を読み終える前に切れた POST は、何もせずに終わり、再生は始まらない。
+    """
+    host, port = host_port(url)
+    sock = socket.create_connection((host, port))
+    sock.sendall(
+        f"POST /mcp HTTP/1.1\r\nHost: {host}:{port}\r\n"
+        "Content-Type: application/json\r\nContent-Length: 500\r\n\r\n{".encode()
+    )
+    sock.close()
+    await anyio.sleep(0.3)
+    assert await first_line(url) == "ok"
 
 
 @pytest.mark.anyio

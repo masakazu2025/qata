@@ -48,6 +48,8 @@ async def play(
         finished = 0
         try:
             for number, step in enumerate(steps, start=1):
+                # 手順を読む間に取り消されていたら、一つ目の前でも止まる（PLAY-STOP-09）
+                await anyio.lowlevel.checkpoint_if_cancelled()
                 image = await _run_step(name, number, step, agent, clock)
                 if image is not None:
                     images.append(image)
@@ -86,8 +88,13 @@ async def _do(step: Step, agent: OperationAgent, clock: Clock) -> bytes | None:
         await wait_at_least(step.milliseconds, clock)  # 取り消されたら、やめる
         return None
     # qata-agent を呼ぶ途中は、取り消されても切らず、終わるのを待つ（PLAY-STOP-02）
-    with anyio.CancelScope(shield=True):
-        return await execute(step, agent)
+    try:
+        with anyio.CancelScope(shield=True):
+            return await execute(step, agent)
+    except Exception:
+        # 取り消し済みなら、失敗ではなく取り消しとして止める（PLAY-STOP-12）
+        await anyio.lowlevel.checkpoint_if_cancelled()
+        raise
 
 
 def shown(operation: object) -> str:

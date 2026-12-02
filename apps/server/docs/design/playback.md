@@ -5,7 +5,7 @@
 関わる要件：0007（requirements/0007-wait-and-busy/qata-server.md）
 関わる契約：contracts/qata-server/mcp.md（`procedure_running`、`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` の再生中の断り）
 
-コード：`src/qata_server/procedures/playback.py`（再生中かどうか）、`src/qata_server/app.py`（`Backend`。三つのツールの断り）、`src/qata_server/procedures/service.py`（`run`。始めと終わり・取り消し）、`src/qata_server/mcp/cancel.py`（呼ぶ側が切れた・取り消した、を知る）
+コード：`src/qata_server/procedures/playback.py`（再生中かどうか）、`src/qata_server/app.py`（`Backend`。三つのツールの断り）、`src/qata_server/procedures/service.py`（`run`。始めと終わり）、`src/qata_server/procedures/run.py`（操作を順に実行する・取り消し）、`src/qata_server/mcp/cancel.py`（呼ぶ側が切れた・取り消した、を知る）
 テスト：`tests/procedures/test_playback.py`、`tests/mcp/test_busy.py`、`tests/test_cancel.py`
 
 ## 状態と出来事（状態遷移表）
@@ -84,7 +84,7 @@ sequenceDiagram
 
 ## 取り消し（条件の組み合わせの表）
 
-呼ぶ側が再生の返りを待たずに切れた、または `notifications/cancelled` を送ってきたとき。qata-server は MCP の口を、セッションを持たない形で置く（[ADR 0001](../adr/0001-mcp-lowlevel-server.md)）。この形では、SDK は切断も取り消しの通知も再生に伝えない（作りながら確かめた）ので、`run_procedure` の POST だけを、自分で見る（[ADR 0016](../adr/0016-playback-state-and-cancel.md)）。
+呼ぶ側が再生の返りを待たずに切れた、または `notifications/cancelled` を送ってきたとき。qata-server は MCP のインターフェースを、セッションを持たない形で置く（[ADR 0001](../adr/0001-mcp-lowlevel-server.md)）。この形では、SDK は切断も取り消しの通知も再生に伝えない（作りながら確かめた）ので、`run_procedure` の POST だけを、自分で見る（[ADR 0016](../adr/0016-playback-state-and-cancel.md)）。
 
 | 番号 | 状況 | 結果 |
 | --- | --- | --- |
@@ -95,6 +95,10 @@ sequenceDiagram
 | PLAY-STOP-05 | `run_procedure` を送った接続が、返りを待たずに切れた | PLAY-STOP-01〜04 のとおり止める |
 | PLAY-STOP-06 | 取り消しの通知の `requestId` が、再生中の `run_procedure` の番号と同じ | PLAY-STOP-01〜04 のとおり止める |
 | PLAY-STOP-07 | 取り消しの通知の `requestId` が、再生中のどの `run_procedure` の番号にも当たらない | 何もしない（再生を続ける） |
+| PLAY-STOP-09 | 再生を始める前（手順を読む間）に取り消された | 一つ目の操作に進まず、qata-agent を呼ばずに止める。ログは「0 番目の操作の後」 |
+| PLAY-STOP-10 | 取り消した `run_procedure` の POST に、まだ何も返していない（取り消しの通知のとき。接続が開いている） | JSON-RPC のエラー `-32800`（`Request cancelled`）を HTTP 200 で返す（SDK が取り消した呼び出しに返すものと同じ） |
+| PLAY-STOP-11 | 本文を読み終える前に、接続が切れた POST | 何もせずに終わる。再生は始まらない |
+| PLAY-STOP-12 | 取り消されたあとに、守られた qata-agent の呼び出しが失敗した | 取り消しとして止める（LOG-EVENT-21 を出す。`procedure_step_failed` にはしない。結果は届かないため） |
 | PLAY-STOP-08 | `run_procedure` でないツールの呼び出しの接続が切れた・取り消された（`procedure_running` で断られたものも含む） | 再生は止めない（そのツールの扱いは今のまま） |
 
 ## 失敗の原因

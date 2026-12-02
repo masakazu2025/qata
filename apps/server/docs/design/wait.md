@@ -5,7 +5,7 @@
 関わる要件：0007（requirements/0007-wait-and-busy/qata-server.md）
 関わる契約：contracts/schemas/procedure.schema.json（`wait` の形）、contracts/qata-server/mcp.md（手順のツール）
 
-コード：`src/qata_server/operations/model.py`（`parse_wait_arguments`）、`src/qata_server/operations/wait.py`（待つ・時計）、`src/qata_server/operations/execute.py`（操作の名前の一覧と確かめ）、`src/qata_server/procedures/service.py`（再生）、`src/qata_server/procedures/schema.py`（`inputSchema`）
+コード：`src/qata_server/operations/model.py`（`parse_wait_arguments`）、`src/qata_server/operations/wait.py`（待つ・時計）、`src/qata_server/operations/execute.py`（操作の名前の一覧と確かめ）、`src/qata_server/procedures/run.py`（再生）、`src/qata_server/procedures/schema.py`（`inputSchema`）
 テスト：`tests/operations/test_wait.py`、`tests/procedures/test_wait_run.py`、`tests/mcp/test_wait_tools.py`、`tests/test_contract_procedures.py`
 
 ## `milliseconds` の範囲（値の範囲の表）

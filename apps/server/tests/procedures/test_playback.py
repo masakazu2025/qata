@@ -309,3 +309,75 @@ async def test_logs(log_lines: Callable[[], list[str]]):
     assert "取り消しにより再生を止めた（0 番目の操作の後） procedure=p" in text
     # 取り消しでは、再生が終わったログを出さない
     assert "手順の再生が終わった" not in text
+
+
+async def test_cancel_while_reading_does_not_start_first_operation(
+    log_lines: Callable[[], list[str]],
+):
+    """PLAY-STOP-09、PLAY-STOP-04
+
+    手順を読む間に取り消されたら、一つ目の操作の前で止まり、qata-agent を呼ばない。
+    """
+    agent = FakeAgent()
+    backend = make_backend(agent, clock=FakeClock())
+    await backend.procedures.create(procedure("p", [OPS[1]]))
+    reading, release = anyio.Event(), anyio.Event()
+    real_get = backend.procedures.get
+
+    async def slow_get(name: str):
+        found = await real_get(name)
+        reading.set()
+        with anyio.CancelScope(shield=True):  # 読みは取り消しから守られたまま戻る
+            await release.wait()
+        return found
+
+    backend.procedures.get = slow_get  # type: ignore[method-assign]
+    scopes: list[anyio.CancelScope] = []
+
+    async def play() -> None:
+        with anyio.CancelScope() as scope:
+            scopes.append(scope)
+            await backend.procedures.run("p")
+
+    async with anyio.create_task_group() as tg:
+        tg.start_soon(play)
+        await reading.wait()
+        scopes[0].cancel()
+        release.set()
+    assert agent.calls == []
+    assert not backend.procedures.playback.is_running
+    assert "取り消しにより再生を止めた（0 番目の操作の後）" in "\n".join(log_lines())
+
+
+class FailingAfterCancel(GatedAgent):
+    async def press_key(self, key: str) -> None:
+        self.entered.set()
+        await self.release.wait()
+        raise QataError(Code.AGENT_UNREACHABLE, "つながらない")
+
+
+async def test_failure_after_cancel_is_logged_as_cancel(
+    log_lines: Callable[[], list[str]],
+):
+    """PLAY-STOP-12
+
+    取り消されたあとに、守られた呼び出しが失敗しても、取り消しとして止める。
+    """
+    agent = FailingAfterCancel()
+    backend = make_backend(agent, clock=FakeClock())
+    await backend.procedures.create(procedure("p", [OPS[1]]))
+    scopes: list[anyio.CancelScope] = []
+
+    async def play() -> None:
+        with anyio.CancelScope() as scope:
+            scopes.append(scope)
+            await backend.procedures.run("p")
+
+    async with anyio.create_task_group() as tg:
+        tg.start_soon(play)
+        await agent.entered.wait()
+        scopes[0].cancel()
+        agent.release.set()
+    text = "\n".join(log_lines())
+    assert "取り消しにより再生を止めた（0 番目の操作の後）" in text
+    assert "手順の再生が途中で止まった" not in text

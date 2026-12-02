@@ -138,6 +138,6 @@ def _replay(body: bytes, receive: Receive | None) -> Receive:
             return {"type": "http.request", "body": body, "more_body": False}
         if receive is None:
             await anyio.sleep_forever()
-        return await receive()  # pyright: ignore[reportOptionalCall]
+        return await receive()  # pyright: ignore[reportOptionalCall]  # None なら上で待ち続け、ここへは来ない
 
     return replay

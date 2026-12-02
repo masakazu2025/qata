@@ -39,15 +39,15 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 | LOG-EVENT-10 | 手順を直した（`update_procedure`） | `procedures/service.py` | info | 手順を直した | `operation`、`procedure` |
 | LOG-EVENT-11 | 手順を消した（`delete_procedure`） | `procedures/service.py` | info | 手順を消した | `operation`、`procedure` |
 | LOG-EVENT-19 | 再生中なので、ツールを断った（`procedure_running`。引数の確かめのあと） | `procedures/playback.py` | info | 再生中なので断った | `operation=<断ったツールの名前>`、`procedure=<再生中の手順の名前>`、`code=procedure_running`。名前は、名前の決まりに合うものだけ（PLAY-FORM-03）。続けて、口が LOG-EVENT-03 も出す |
-| LOG-EVENT-20 | 手順の中の `wait` で待つ（待ち始めるとき） | `procedures/service.py` | info | 待つ（〈ミリ秒〉 ミリ秒） | LOG-EVENT-13 と同じ（`operation=wait`、`procedure`、`step`） |
-| LOG-EVENT-21 | 呼ぶ側が切れた・取り消したので、再生を止めた | `procedures/service.py` | info | 取り消しにより再生を止めた（〈番号〉 番目の操作の後。0 は、一つも終わらないうち） | `operation=run_procedure`、`procedure`。結果は返さない（届かないため）ので、LOG-EVENT-02・03 は出ない |
+| LOG-EVENT-20 | 手順の中の `wait` で待つ（待ち始めるとき） | `procedures/run.py` | info | 待つ（〈ミリ秒〉 ミリ秒） | LOG-EVENT-13 と同じ（`operation=wait`、`procedure`、`step`） |
+| LOG-EVENT-21 | 呼ぶ側が切れた・取り消したので、再生を止めた | `procedures/run.py` | info | 取り消しにより再生を止めた（〈番号〉 番目の操作の後。0 は、一つも終わらないうち） | `operation=run_procedure`、`procedure`。結果は返さない（届かないため）ので、LOG-EVENT-02・03 は出ない |
 | LOG-EVENT-18 | 手順の名前を直した（`rename_procedure`） | `procedures/service.py` | info | 手順の名前を直した | `operation`、`procedure=<新しい名前>` |
-| LOG-EVENT-12 | 手順の再生を始める（読んで、確かめ直したあと） | `procedures/service.py` | info | 手順の再生を始める（操作 〈個数〉 個） | `operation=run_procedure`、`procedure` |
-| LOG-EVENT-13 | 手順の中の操作を実行する | `procedures/service.py` | info | 操作を実行する | `operation=<操作の名前>`、`procedure`、`step=<番号>` |
-| LOG-EVENT-14 | 手順の中の操作が成功した | `procedures/service.py` | info | 操作を実行した | LOG-EVENT-13 と同じ |
-| LOG-EVENT-15 | 手順の再生が途中で止まった（操作が `QataError` で失敗した） | `procedures/service.py` | error | 手順の再生が途中で止まった | LOG-EVENT-13 と同じに、`code=<元の code>`。始める前の確かめで止まるとき（RUN-CHECK-02）は、操作を実行していないのでログを出さず、ツールのエラー（LOG-EVENT-03）だけ |
-| LOG-EVENT-16 | 手順の再生が最後まで終わった | `procedures/service.py` | info | 手順の再生が終わった | `operation=run_procedure`、`procedure` |
-| LOG-EVENT-17 | 手順の中の操作で予期しない例外が起きた | `procedures/service.py` | error | 操作で予期しないエラー。例外のスタックを付ける（この一回だけ） | LOG-EVENT-15 と同じに、`code=internal_error` |
+| LOG-EVENT-12 | 手順の再生を始める（読んで、確かめ直したあと） | `procedures/run.py` | info | 手順の再生を始める（操作 〈個数〉 個） | `operation=run_procedure`、`procedure` |
+| LOG-EVENT-13 | 手順の中の操作を実行する | `procedures/run.py` | info | 操作を実行する | `operation=<操作の名前>`、`procedure`、`step=<番号>` |
+| LOG-EVENT-14 | 手順の中の操作が成功した | `procedures/run.py` | info | 操作を実行した | LOG-EVENT-13 と同じ |
+| LOG-EVENT-15 | 手順の再生が途中で止まった（操作が `QataError` で失敗した） | `procedures/run.py` | error | 手順の再生が途中で止まった | LOG-EVENT-13 と同じに、`code=<元の code>`。始める前の確かめで止まるとき（RUN-CHECK-02）は、操作を実行していないのでログを出さず、ツールのエラー（LOG-EVENT-03）だけ |
+| LOG-EVENT-16 | 手順の再生が最後まで終わった | `procedures/run.py` | info | 手順の再生が終わった | `operation=run_procedure`、`procedure` |
+| LOG-EVENT-17 | 手順の中の操作で予期しない例外が起きた | `procedures/run.py` | error | 操作で予期しないエラー。例外のスタックを付ける（この一回だけ） | LOG-EVENT-15 と同じに、`code=internal_error` |
 
 秘密：ログに出す値は、ツールの名前・手順の名前（決まりに合うもの）・操作の番号と名前・`code`・qata-agent の応答の型や状態・httpx の例外の `repr`・一覧の中のキーの名前・確かめたあとの座標の整数だけ。qata-agent の場所は起動のときに `@`・`?`・`#` を断る（[startup.md](startup.md)）ので、出しても秘密は入らないが、ログには出さない。
 
