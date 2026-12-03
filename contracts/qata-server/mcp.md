@@ -176,6 +176,36 @@ Claude Code などの MCP クライアントから、qata-server のツール（
   `<番号>` は 1 から数える。`<元の code>` は、その操作を同じ名前のツールで呼んだときに返る `code`。始める前の確かめで止まったときは、`invalid_arguments`・`procedure_not_found`・`procedure_call_cycle`・`procedure_too_large`・`procedure_values_mismatch` のどれかで、操作は一つも実行していない
   * 呼び出しをたどった先で止まったときの二行目は、`run_procedure` で指した手順から止まった操作までの道筋で、一段ごとに「手順 <名前> の <番号> 番目の操作（<操作の名前>）」を書き、` → ` でつなぎ、最後に「で止まった：<元の code>」を付ける。番号は手順ごとに 1 から数え、名前は再生を始めたときに読んだ名前。呼び出しのない手順で止まったときは一段だけで、上の形と同じ。始める前の確かめで止まったときも、当たった操作（再生したときに実行する順で一番先のもの）までの道筋を書く
 
+### 位置の表のツール
+
+利用者が作った位置の表を、qata-server に読み込み、構成ごとに版をつけて持ち、引く。ファイルの形は [../schemas/position-table.schema.json](../schemas/position-table.schema.json) だけを正とし、ここには写さない。どのツールもテストする端末を操作しないので、手順の再生中でも `procedure_running` で断らない。失敗したときは `isError` を `true` にし、一行目にエラーの `code`、二行目から説明にする。ファイルの場所とファイルの中身（名前・位置・キーの値）は、エラーの説明とログに出さない。
+
+* 版：読み込むたびに、その構成で一番大きい番号の次（初めては 1）の版にする。構成ごとに別に数える。中身が前の版と同じでも新しい版にする。読み込めなかったときは、何も保存せず、番号も使わない。同時に読み込んでも番号は重ならず抜けない。書きかけの版は引けない。前の版は消さない
+* 保存先：手順と同じ保存先（`--db-file`）。起動し直しても残り、読み込んだ後に元のファイルが変わっても、保存した版は変わらない
+
+#### `import_position_table`
+
+* 説明：「qata-server と同じ端末にある位置の表のファイル（JSON）を、場所を指して読み込み、構成の新しい版として保存する」という意味のことと、形は `position-table.schema.json` であること
+* 引数：`path`（必須）。`inputSchema` は `{"type": "object", "properties": {"path": {"type": "string", "minLength": 1}}, "required": ["path"], "additionalProperties": false}`
+* `path`：qata-server が動く端末の絶対の場所。絶対の場所とみなすのは、ドライブ文字と `:\` か `:/` で始まる場所だけ（区切りの `\` と `/` はまぜてよい）。ネットワークの場所（`\\` か `//` で始まる）、ドライブのない場所、`C:a.json` の形は `invalid_arguments` で断る
+* 確かめる順：引数の形（`invalid_arguments`）→ ファイルを読めるか（`position_table_file_unreadable`）→ 形に合うか（`invalid_position_table`）→ 保存。最初に当たったものだけを返す
+* 読み込めたとき：文字「位置の表 <構成> の版 <番号> を読み込んだ（画面の状態 <個数> 個、UI 要素 <個数> 個）」。UI 要素の個数は、すべての画面の状態の `elements` の数の和
+* `invalid_position_table` の説明：どこが合わないか（何番目の画面の状態の、何番目の UI 要素か、どの欄か。JSON として読めないときは何行目か）と、どの決まりに外れたか。同じ名前が二つあるときは、二つ目が何番目か。番号は 1 から数える
+
+#### `list_position_tables`
+
+* 説明：「読み込んだ位置の表を、構成ごとに版の一覧で返す」
+* 引数：なし。`inputSchema` は `take_screenshot` と同じ
+* 返すもの：文字一つ。中身は JSON の `{"position_tables": [{"configuration": <構成>, "versions": [{"version": <番号>, "description": <説明。ないときは空の文字>, "screen_state_count": <個数>, "element_count": <個数>}, ...]}, ...]}`。構成は名前の Unicode のコードポイントの順、版は番号の小さい順。一つもないときは `{"position_tables": []}`
+
+#### `look_up_position_table`
+
+* 説明：「構成・画面の状態・UI 要素の名前で位置の表を引き、画面の位置とキーの名前を返す。版を省けば一番新しい版を引く」
+* 引数：`configuration`・`screen_state`・`element`（必須）と `version`（省いてよい）。`inputSchema` は `{"type": "object", "properties": {"configuration": <名前の形>, "screen_state": <名前の形>, "element": <名前の形>, "version": {"type": "integer", "minimum": 1}}, "required": ["configuration", "screen_state", "element"], "additionalProperties": false}`。名前の形は `position-table.schema.json` の `$defs.name` と同じで、qata-server は `$ref` を開いて出す
+* 確かめる順：引数の形（`invalid_arguments`）→ 構成と版があるか（`position_table_not_found`）→ 画面の状態があるか（`screen_state_not_found`）→ UI 要素があるか（`element_not_found`）。最初に当たったものだけを返す
+* 引けたとき：文字一つ。中身は JSON の `{"configuration": <構成>, "version": <引いた版の番号>, "screen_state": <画面の状態>, "element": <UI 要素>, "position": {"x": <x>, "y": <y>}, "key": <キーの名前>}`。`position` と `key` は、位置の表に書いたものだけを出す（書いていないほうは欄ごと出さない）。`version` を省いたときも、引いた版の番号を出す
+* 引けないときの説明：構成・版の番号（省いたときは一番新しい版の番号）・画面の状態・UI 要素の名前のうち、当たったところまで
+
 ## エラーの code
 
 | `code` | どんなとき |
@@ -194,7 +224,12 @@ Claude Code などの MCP クライアントから、qata-server のツール（
 | `procedure_values_mismatch` | `create_procedure`・`update_procedure` で、`call_procedure` の `values` が呼ぶ手順のパラメータと合わない（説明に、何番目の操作か・呼ぶ手順の名前・合わないパラメータの名前と、足りない・余る・種類が違うのどれか）。`run_procedure` で、`values` が再生する手順のパラメータと合わない（説明に、合わないパラメータの名前と、どれか）。渡した値は書かない |
 | `procedure_running` | 手順の再生中に、`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` を呼んだ。何もせずに断る。二行目に、再生中の手順の名前を書く（文字は `procedure_running` の次の行に「手順 <名前> を再生している。再生が終わってから呼び直す」） |
 | `procedure_step_failed` | `run_procedure` で、中の操作が失敗して止まった。二行目に、何番目のどの操作で、どの `code` で止まったかを書く |
-| `invalid_arguments` | ツールに、受け付けない引数を渡した。手順のツールでは、`procedure.schema.json` の形に合わないとき（手順の中の操作の誤りは、何番目の操作かを説明に書く）。パラメータの形の誤り（何番目のパラメータか）と、参照の誤り（何番目の操作か）も含む |
+| `position_table_file_unreadable` | `import_position_table` で、ファイルがない・フォルダ・読む権限がない・10 MiB を超える・UTF-8 として読めない。説明に理由を書き、場所は書かない |
+| `invalid_position_table` | `import_position_table` で、ファイルが JSON として読めない、位置の表の形に合わない、同じ名前の画面の状態や UI 要素が二つある。説明に、どこがどの決まりに外れたかを書く |
+| `position_table_not_found` | `look_up_position_table` で、その構成の位置の表を読み込んでいない、または `version` の版がない |
+| `screen_state_not_found` | `look_up_position_table` で、引く版に、その画面の状態がない |
+| `element_not_found` | `look_up_position_table` で、その画面の状態に、その UI 要素がない（別の画面の状態にあっても） |
+| `invalid_arguments` | ツールに、受け付けない引数を渡した。手順のツールでは、`procedure.schema.json` の形に合わないとき（手順の中の操作の誤りは、何番目の操作かを説明に書く）。パラメータの形の誤り（何番目のパラメータか）と、参照の誤り（何番目の操作か）も含む。位置の表のツールの引数の誤りも含む |
 | `internal_error` | ほかのどれでもない、予期しないエラー。中の様子が漏れないよう、説明は付けない |
 
 ここにないエラーを足すときは、担当が仮に決めて PR の説明に書き、リードが契約に足す。
