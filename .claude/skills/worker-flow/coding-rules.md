@@ -1,6 +1,6 @@
 # コーディングの決まり
 
-38 段を人がいない間に回し続けても、コードが崩れないための決まり。作業者はスキル worker-flow からこのファイルを読み、レビュアーはこれと突き合わせる。構造（フォルダの分け方・import の向き・設計の型）は [app-structure.md](app-structure.md) にある。リードが持ち主として直す。
+人がいない間に段を重ねても、コードが崩れないための決まり。作業者はスキル worker-flow からこのファイルを読み、レビュアーはこれと突き合わせる。構造（フォルダの分け方・import の向き・設計の型）は [app-structure.md](app-structure.md) にある。リードが持ち主として直す。
 
 * 数（行数・複雑さ・引数・差分の目安）は [.github/rule-limits.json](../../../.github/rule-limits.json) の `code` にだけ書く。ここには写さない
 * 機械で確かめられるものは、lint・型チェック・CI（worker-rules）に入れる。ここに書くのは、その考え方と、機械で確かめられないもの
@@ -20,7 +20,7 @@
 ## lint と型
 
 * 規則の組は、各アプリの設定（Python は pyproject の ruff と pyright、web は eslint の設定）にある。CI が落とすので、ここには写さない。規則の組を減らすときは、報告に書く（リードが決める）
-* `S`（セキュリティ）は外さない。とくに `subprocess` の `shell=True`（ステップ 30 でコマンドを実行する）。テストの `assert`（`S101`）のように、場所ごとに外すのは pyproject の `per-file-ignores` に、理由のコメントを添えて書く
+* `S`（セキュリティ）は外さない。とくに `subprocess` の `shell=True`（ステップ 34 でコマンドを実行する）。テストの `assert`（`S101`）のように、場所ごとに外すのは pyproject の `per-file-ignores` に、理由のコメントを添えて書く
 * 一行だけ外すときは、規則の番号と理由を書く（`# noqa: PLR0913  契約の引数をそのまま受ける`、`// eslint-disable-next-line max-params -- 理由`）。番号だけ・理由なしの外し方はしない（CI の code-size が、理由のない行を知らせる）
 
 ## 大きさ
