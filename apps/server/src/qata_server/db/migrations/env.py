@@ -12,6 +12,7 @@ from qata_server.db.base import Base
 
 # 表を Base に載せる（新しい機能の表は、ここに足す）
 importlib.import_module("qata_server.procedures.store")
+importlib.import_module("qata_server.translation.store")
 
 connection = context.config.attributes.get("connection")
 if connection is None:

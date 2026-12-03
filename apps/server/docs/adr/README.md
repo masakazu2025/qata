@@ -28,3 +28,4 @@
 | [0020](0020-rest-interface.md) | REST は rest/ に置き、MCP と同じ ProcedureService を呼ぶ。切断は REST の側で見る | 決めた（仮） |
 | [0021](0021-browser-guard-and-web-files.md) | ブラウザの確かめは ASGI のミドルウェアにし、画面のファイルは名前を一覧して探すパスで配る | 決めた（仮） |
 | [0022](0022-rest-writes.md) | REST の保存は MCP と同じ中身を呼び、HTTP の状態・名前を直す応答・405 の違いだけを足す | 決めた（仮） |
+| [0023](0023-position-table-storage.md) | 位置の表は、版と UI 要素の二つの表に持ち、版の番号は入れる文の中で決める | 決めた（仮） |

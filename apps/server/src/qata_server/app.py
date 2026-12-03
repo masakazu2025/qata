@@ -34,6 +34,8 @@ from .procedures.store import SqlProcedureStore
 from .rest import procedure_writes as rest_writes
 from .rest import procedures as rest_procedures
 from .rest.methods import MethodNotAllowedRoute
+from .translation.service import PositionTableService
+from .translation.store import SqlPositionTableStore
 from .web_files import WebFilesRoute, warn_if_not_built
 
 MCP_PATH = "/mcp"
@@ -44,14 +46,20 @@ class Agent(ScreenshotSource, KeyPresser, ScreenTapper, Protocol):
 
 
 class Backend:
-    """ツールに渡す中身。qata-agent を呼ぶ部品と、手順を持つ部品を一つにまとめる。
+    """ツールに渡す中身。qata-agent を呼ぶ部品、手順と位置の表を持つ部品をまとめる。
 
     ツールは、自分の Protocol で要るものだけを使う（docs/adr/0013・0015）。
     """
 
-    def __init__(self, agent: Agent, procedures: ProcedureService) -> None:
+    def __init__(
+        self,
+        agent: Agent,
+        procedures: ProcedureService,
+        position_tables: PositionTableService,
+    ) -> None:
         self._agent = agent
         self.procedures = procedures
+        self.position_tables = position_tables
 
     # 三つの関数は、ツールが引数を確かめたあとに呼ぶ。再生中なら、qata-agent を呼ばずに
     # procedure_running で断る（docs/design/playback.md の PLAY-STATE-05、ADR 0016）
@@ -98,12 +106,16 @@ def _add_web_interfaces(
         app.router.routes.append(WebFilesRoute(web_dir))
 
 
+def _position_tables(engine: Engine) -> PositionTableService:
+    return PositionTableService(SqlPositionTableStore(engine), key_names)
+
+
 def create_app(
     agent: Agent | None = None,
     engine: Engine | None = None,
     web_dir: Path | None = None,
 ) -> FastAPI:
-    """agent は qata-agent を呼ぶ部品、engine は手順の保存先（なければメモリ）。
+    """agent は qata-agent を呼ぶ部品、engine は保存先（なければメモリ）。
 
     web_dir は画面のファイルの場所（なければ配らない）。
     """
@@ -114,7 +126,7 @@ def create_app(
         agent,
         key_names,
     )
-    server = create_mcp_server(Backend(agent, procedures))
+    server = create_mcp_server(Backend(agent, procedures, _position_tables(engine)))
     # 道具は一回呼んで一回返すだけなので、セッションを持たず、JSON で返す
     # （docs/adr/0001-mcp-lowlevel-server.md）
     mcp_app = server.streamable_http_app(

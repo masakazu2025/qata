@@ -13,7 +13,7 @@ from sqlalchemy import Engine, text
 from qata_server.app import Backend
 from qata_server.mcp.tools import load_tools
 
-from ..procedures.fakes import FakeAgent
+from ..procedures.fakes import FakeAgent, make_tables
 from .helpers import JSON, SHOT, build, client, op, save, service
 
 BASE_PATH = "/api/procedures"
@@ -64,7 +64,7 @@ def stored_rows(engine: Engine) -> list[tuple[Any, ...]]:
 
 async def tool(app: FastAPI, name: str, arguments: dict[str, Any]) -> str:
     """同じ app の中身を、MCP のツールで呼んだ結果の文字。断りは QataError。"""
-    backend = Backend(FakeAgent(), service(app))
+    backend = Backend(FakeAgent(), service(app), make_tables())
     result = await load_tools()[name].call(backend, arguments)
     content = result.content[0]
     assert isinstance(content, TextContent)

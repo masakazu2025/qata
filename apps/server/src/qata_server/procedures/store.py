@@ -7,7 +7,6 @@
 from __future__ import annotations
 
 import json
-import threading
 import uuid
 from collections.abc import Callable
 from functools import wraps
@@ -27,6 +26,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Mapped, Session, mapped_column
 
 from ..db.base import Base
+from ..db.lock import engine_lock
 from .model import Procedure, RenameResult, Summary
 from .stored_calls import Snapshot, build_procedure, to_stored
 
@@ -60,7 +60,7 @@ class SqlProcedureStore:
     def __init__(self, engine: Engine) -> None:
         self._engine = engine
         # メモリの SQLite は接続が一つなので、スレッドをまたいで同時に使わせない
-        self.lock = threading.Lock()
+        self.lock = engine_lock(engine)
 
     @_locked
     def insert(self, procedure: Procedure) -> bool:

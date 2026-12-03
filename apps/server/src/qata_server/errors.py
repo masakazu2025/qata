@@ -26,6 +26,11 @@ class Code(StrEnum):
     PROCEDURE_TOO_LARGE = "procedure_too_large"
     PROCEDURE_IN_USE = "procedure_in_use"
     PROCEDURE_VALUES_MISMATCH = "procedure_values_mismatch"
+    POSITION_TABLE_FILE_UNREADABLE = "position_table_file_unreadable"
+    INVALID_POSITION_TABLE = "invalid_position_table"
+    POSITION_TABLE_NOT_FOUND = "position_table_not_found"
+    SCREEN_STATE_NOT_FOUND = "screen_state_not_found"
+    ELEMENT_NOT_FOUND = "element_not_found"
     # 担当が仮に足したもの（docs/adr/0002-error-codes.md）
     AGENT_TIMEOUT = "agent_timeout"
     AGENT_ERROR = "agent_error"

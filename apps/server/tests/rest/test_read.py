@@ -17,7 +17,7 @@ from qata_server.app import Backend
 from qata_server.db import open_database
 from qata_server.mcp.tools import load_tools
 
-from ..procedures.fakes import FakeAgent
+from ..procedures.fakes import FakeAgent, make_tables
 from .helpers import SHOT, break_stored, build, client, op, ref, save, service
 
 ODD_NAME = "メモ帳 #1 ?50%"
@@ -27,7 +27,7 @@ ONE_ALLOW = "GET, PUT, PATCH, DELETE"
 
 async def mcp_text(app: Any, tool: str, arguments: dict[str, Any]) -> Any:
     """同じ app の中身を、MCP のツールで呼んだ結果の文字（JSON）。"""
-    backend = Backend(FakeAgent(), service(app))
+    backend = Backend(FakeAgent(), service(app), make_tables())
     result = await load_tools()[tool].call(backend, arguments)
     content = result.content[0]
     assert isinstance(content, TextContent)

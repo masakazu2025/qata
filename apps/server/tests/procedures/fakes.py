@@ -15,6 +15,8 @@ from qata_server.operations.wait import Clock
 from qata_server.procedures.model import Procedure
 from qata_server.procedures.service import ProcedureService
 from qata_server.procedures.store import SqlProcedureStore
+from qata_server.translation.service import PositionTableService
+from qata_server.translation.store import SqlPositionTableStore
 
 OPS: list[dict[str, Any]] = [
     {"operation": "tap_screen", "arguments": {"x": 200, "y": 300}},
@@ -105,11 +107,16 @@ def make_service(
     )
 
 
+def make_tables() -> PositionTableService:
+    """位置の表を持つ部品（メモリの SQLite）。"""
+    return PositionTableService(SqlPositionTableStore(open_database(None)), key_names)
+
+
 def make_backend(
     agent: FakeAgent | None = None, store: Any = None, clock: Clock | None = None
 ) -> Backend:
     agent = agent or FakeAgent()
-    return Backend(agent, make_service(agent, store, clock=clock))
+    return Backend(agent, make_service(agent, store, clock=clock), make_tables())
 
 
 def procedure(
