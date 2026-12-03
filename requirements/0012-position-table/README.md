@@ -28,6 +28,7 @@
 | 引く | 構成・画面の状態・UI 要素の名前（と、省けば一番新しい版）を指して、位置の表から、その UI 要素の画面の位置とキーの名前を得ること |
 
 * 「位置の表」「構成」「画面の状態」はアイディアの言葉で、用語集にはまだない（用語集は更新を止めているので、ここに書く）。用語集の「変換ルール」の行は、UI 要素の名前だけで変える書き方のままで、画面の状態と構成を入れていない（アイディアの「今の qata との関係」のとおり、用語集は後で合わせる）
+* 位置の表は、用語集（domain）の「オブジェクトリポジトリ」（アプリごとの UI 要素の名前の一覧）の UI 要素ごとに、画面の状態と構成で画面の位置とキーの名前を持つもの。UI 自動化ツールでいうオブジェクトリポジトリ（オブジェクトマップ）に近いが、qata の用語集ではオブジェクトリポジトリに探し方を持たせないので、アイディアの言葉の「位置の表」のまま使う。用語集の更新を再開したときに、言葉を選び直す
 * アイディアとステップの「ボタン」は、この要件では UI 要素と書く。位置の表に書けるのはボタンに限らないため（キーで操作するものも入る）
 
 ## やりたいこと
@@ -110,7 +111,9 @@
 
 ### `import_position_table`
 
-* 引数：`path`（必須）。位置の表のファイルの場所。qata-server が動く端末の、絶対の場所（`C:\...` など）
+* 引数：`path`（必須）。位置の表のファイルの場所。qata-server が動く端末の、絶対の場所
+  * 絶対の場所とみなすのは、ドライブ文字と `:\` か `:/` で始まる場所だけ（`C:\...`・`C:/...`。区切りの `\` と `/` はまぜてよい）（仮）
+  * `\\` か `//` で始まるネットワークの場所、`\` か `/` で始まるドライブのない場所、`C:a.json` のようなドライブ文字の後に区切りのない場所は、絶対の場所とみなさず `invalid_arguments` で断る（仮）。ネットワークの場所は、読むのに長く待つことがあり、同じ端末のファイルを読むというツールの範囲を越えるため
 * 確かめる順：引数の形（`invalid_arguments`。`path` がない・空・絶対の場所でない、ほかの引数がある）→ ファイルを読めるか（`position_table_file_unreadable`。ない・フォルダ・読む権限がない・10 MiB を超える・UTF-8 として読めない）→ 位置の表の形に合うか（`invalid_position_table`。JSON として読めない・上の「位置の表の形」に合わない・同じ名前が二つある）→ 保存。最初に当たったものだけを返す
 * 読み込めたとき：文字「位置の表 <構成> の版 <番号> を読み込んだ（画面の状態 <個数> 個、UI 要素 <個数> 個）」。UI 要素の個数は、すべての画面の状態の `elements` の数を足したもの
 * `invalid_position_table` の説明には、どこが合わないか（何番目の画面の状態の、何番目の UI 要素か、どの欄か。JSON として読めないときは何行目か）と、どの決まりに外れたかを書く。同じ名前が二つあるときは、二つ目が何番目かを書く。番号は 1 から数える
@@ -153,7 +156,7 @@ qata-agent と qata-web は変えない。
 
 steps.md の「並べた理由」で、位置の表を qata-web で見る段は今は足さず、要るかはこの要件で見るとしていた。この要件では足さないことにした（仮）。
 
-* 位置の表を作るのは利用者の変換モジュールで、読み込むのは、それを流す人が Claude Code（MCP のツール）から行う。読み込んだものは `list_position_tables` で確かめられ、元のファイルは利用者の手元にある
+* 位置の表を作るのは利用者の変換モジュールで、読み込むのは、それを流す人が Claude Code（MCP のツール）から行う。読み込んだものは `list_position_tables` で確かめられ、元のファイルは利用者の端末にある
 * 画面から位置の表を見たくなるのは、意味のある指示を手順に書くとき（ステップ 12・13）に、使える画面の状態と UI 要素の名前を知りたい場面と見込む。そのときに、qata-web の手順の画面と一緒に見るのがよいかを決められるよう、[要件の候補](../candidates.md) に足した
 
 ## 契約
@@ -203,14 +206,17 @@ qata-server を、空の保存先（`--db-file` で、まだないファイル�
 7. `list_position_tables` が、`sample-config-a`（版 1・2。どちらも `description` は例の文、`screen_state_count` 2・`element_count` 3）、`sample-config-b`（版 1。`description` は空の文字、`screen_state_count` 1・`element_count` 1）の順で返す
 8. 置き場のファイル A2 の `menu` の `ok` の `position` を `{"x": 999, "y": 999}` に書き換え、qata-server を起動し直しても、`list_position_tables` が 7 と同じものを返し、`look_up_position_table`（`sample-config-a`・`menu`・`ok`）が `version` 2・`{"x": 110, "y": 210}` を返す
 9. `look_up_position_table` を次で呼ぶと、どれも `isError` で、一行目が行ごとに次の `code` の結果が返る
-   * `configuration` `no-such-config`：`position_table_not_found`
-   * `sample-config-a`・`version` 3：`position_table_not_found`
-   * `sample-config-a`・`screen_state` `no-such-screen`：`screen_state_not_found`
-   * `sample-config-a`・`menu`・`element` `no-such-element`：`element_not_found`
-   * `sample-config-a`・`input`・`cancel`（`menu` にだけある UI 要素）：`element_not_found`
-   * `version` 0・`element` がない・`element` が空の文字：`invalid_arguments`
+   行には、基本の引数（`configuration` `sample-config-a`・`screen_state` `menu`・`element` `ok`。`version` は省く）から変えるものだけを書く。行に書いていない引数は、基本の値のまま渡す
+   * `configuration` を `no-such-config`：`position_table_not_found`
+   * `version` を 3：`position_table_not_found`
+   * `screen_state` を `no-such-screen`：`screen_state_not_found`
+   * `element` を `no-such-element`：`element_not_found`
+   * `screen_state` を `input`・`element` を `cancel`（`menu` にだけある UI 要素）：`element_not_found`
+   * `version` を 0：`invalid_arguments`
+   * `element` を渡さない：`invalid_arguments`
+   * `element` を空の文字：`invalid_arguments`
 10. `import_position_table` を次で呼ぶと、どれも `isError` で、一行目が行ごとに次の `code` の結果が返る。どの結果の文字にも、渡した場所が入らない
-    * `path` が空の文字・`local\a.json` のような絶対でない場所：`invalid_arguments`
+    * `path` が空の文字・`local\a.json` のような絶対でない場所・`\a.json`（ドライブのない場所）・`\\server\share\a.json`（ネットワークの場所）：`invalid_arguments`
     * 置き場の、ないファイルの場所・置き場のフォルダそのもの・10 MiB を超えるファイル・Shift_JIS で書いた（UTF-8 として読めない）ファイル：`position_table_file_unreadable`
     * JSON として読めないファイル：`invalid_position_table`（説明に何行目か）
     * A を次のように変えたファイル：どれも `invalid_position_table`（説明に、何番目の画面の状態の、何番目の UI 要素か、どの欄か）
@@ -222,7 +228,9 @@ qata-server を、空の保存先（`--db-file` で、まだないファイル�
       * 一番外に欄 `hints` を足す
       * `screen_states` を空の並びにする
 11. 10 の後、`list_position_tables` は 7 と同じものを返す（読み込めなかったものは保存されない）。続けて A を読み込むと、`sample-config-a` の版 3 になる
-12. 先頭に BOM の付いた UTF-8 で書いた A を読み込むと、読み込める（版 4 になる）
+12. 次のどちらも、読み込める
+    * 先頭に BOM の付いた UTF-8 で書いた A：版 4 になる
+    * A の場所を、区切りを `/` にして（`C:/.../a.json` の形で）渡す：版 5 になる
 13. 手順 L（`wait` 20000 だけ）を保存して再生している間に、もう一つのクライアントから `import_position_table`（A）・`list_position_tables`・`look_up_position_table` を呼ぶと、どれも `procedure_running` で断られず、すぐに結果が返る（0007 と同じく、MCP のクライアントを二つ使う）
 14. qata-server のテストで、次を確かめている（作業者の PR の説明に、どのテストかを書く）
     * 同じ構成を同時に何度か読み込んでも、版の番号が重ならず、抜けない
