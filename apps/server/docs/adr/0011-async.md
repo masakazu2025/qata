@@ -5,7 +5,7 @@
 
 ## 背景
 
-設計の型（`.claude/skills/worker-flow/app-structure.md` の「設計の型」）で、qata-server は非同期（`async def`）、qata-agent は同期と決まった。qata-server は、一つのツールの呼び出しの中で qata-agent を待つ。これから手順の再生（ステップ 3）で、待つ相手が増える。
+設計の型（`.claude/skills/worker-flow/app-structure.md` の「設計の型」）で、qata-server は非同期（`async def`）、qata-agent は同期と決まった。qata-server は、一つのツールの呼び出しの中で qata-agent を待つ。これから手順の再生（ステップ 4）で、待つ相手が増える。
 
 ## 決めたこと
 
