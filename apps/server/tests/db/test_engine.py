@@ -15,11 +15,17 @@ from sqlalchemy import create_engine
 from qata_server.db import Base, DatabaseError, open_database
 from qata_server.db.engine import MIGRATIONS
 from qata_server.procedures.store import ProcedureRow, SqlProcedureStore
+from qata_server.translation.store import (
+    ElementRow,
+    SqlPositionTableStore,
+    VersionRow,
+)
 
 
 def test_migrations_match_models():
     """STORE-DATA-01：空から最新まで上げると、モデルと差がない。"""
-    assert ProcedureRow.__tablename__ in Base.metadata.tables
+    for row in (ProcedureRow, VersionRow, ElementRow):
+        assert row.__tablename__ in Base.metadata.tables
     engine = open_database(None)
     with engine.connect() as connection:
         diff = compare_metadata(MigrationContext.configure(connection), Base.metadata)
@@ -104,3 +110,25 @@ def test_upgrade_keeps_procedures_without_parameters(tmp_path: Path):
     assert found is not None
     assert found.parameters == ()
     assert len(found.operations) == 1
+
+
+def test_upgrade_adds_position_tables(tmp_path: Path):
+    """PTBL-VER-10：位置の表のない形の保存先は表を足し、今ある手順はそのまま。"""
+    path = tmp_path / "old.db"
+    old = create_engine(f"sqlite:///{path.as_posix()}")
+    config = Config()
+    config.set_main_option("script_location", str(MIGRATIONS))
+    with old.begin() as connection:
+        config.attributes["connection"] = connection
+        command.upgrade(config, "0002")
+        connection.exec_driver_sql(
+            "insert into procedures values ('id1', 'a', null,"
+            ' \'[{"operation": "take_screenshot", "arguments": {}}]\', null)'
+        )
+    old.dispose()
+    engine = open_database(path)
+    found = SqlProcedureStore(engine).get("a")
+    tables = SqlPositionTableStore(engine).summaries()
+    engine.dispose()
+    assert found is not None
+    assert tables == []

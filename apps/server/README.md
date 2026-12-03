@@ -17,7 +17,7 @@ qata の全体はルートの [README.md](../../README.md) に、決まりは [C
 
 Claude を server から直接呼ぶ道具は、まだ決めていない。
 
-手順の保存先は SQLite のファイル（[ADR 0014](docs/adr/0014-procedure-storage.md)）。
+手順と位置の表の保存先は SQLite のファイル（[ADR 0014](docs/adr/0014-procedure-storage.md)・[ADR 0023](docs/adr/0023-position-table-storage.md)）。
 
 機能ごとの振る舞い（シーケンス図・条件の組み合わせの表・原因ごとの表・値の範囲の表）は [docs/design/](docs/design/) に、設計の判断の理由は [docs/adr/](docs/adr/) にある。
 
@@ -30,7 +30,7 @@ uv sync
 uv run qata-server                                     # http://127.0.0.1:8100/ で待ち受ける（MCP は /mcp）
 uv run qata-server --port 8123                         # ポートを変える
 uv run qata-server --agent-url http://127.0.0.1:8001   # qata-agent の場所を変える
-uv run qata-server --db-file C:/qata/procedures.db     # 手順の保存先を変える
+uv run qata-server --db-file C:/qata/procedures.db     # 手順と位置の表の保存先を変える
 ```
 
 * 待ち受けるのは `127.0.0.1` だけで、同じ端末からだけ呼べる（[ADR 0004](docs/adr/0004-loopback-only.md)）。止めるときは Ctrl+C
@@ -39,7 +39,7 @@ uv run qata-server --db-file C:/qata/procedures.db     # 手順の保存先を�
 
 * 場所が URL として使えない（ポートが数字でない・範囲の外、`?`・`#`・空白がある、`@` がある（`ユーザー名:パスワード@` も、道の `@` も）など）ときは、起動のときに止まる。エラーの文には、何が誤りかと、どの設定（`--agent-url` か `QATA_AGENT_URL`）から来たかだけを書き、入れた URL は出さない（秘密が入っていても漏らさないため）
 
-* 手順の保存先は、`--db-file` か環境変数 `QATA_DB_FILE` で変えられる（両方あれば `--db-file` が勝ち、環境変数が空なら設定していないものとして扱う）。既定は利用者のホームの下の `.qata/qata-server.db`（リポジトリの外。手順に画面の位置などが入るため）。フォルダがなければ作り、起動のときに形を最新にする。開けない・SQLite のファイルでないなら、待ち受ける前に止まる（文に場所は出さない。[procedure-store.md](docs/design/procedure-store.md)）
+* 手順と位置の表の保存先は、`--db-file` か環境変数 `QATA_DB_FILE` で変えられる（両方あれば `--db-file` が勝ち、環境変数が空なら設定していないものとして扱う）。既定は利用者のホームの下の `.qata/qata-server.db`（リポジトリの外。手順に画面の位置などが入るため）。フォルダがなければ作り、起動のときに形を最新にする。開けない・SQLite のファイルでないなら、待ち受ける前に止まる（文に場所は出さない。[procedure-store.md](docs/design/procedure-store.md)）
 
 * `--port` は半角の数字だけを受け付ける
 
@@ -106,13 +106,41 @@ claude mcp add --transport http qata-server http://127.0.0.1:8100/mcp
 
 `wait`（`{"milliseconds": 1〜60000 の整数}`）は、手順の中だけの操作で、qata-agent を呼ばずに、少なくとも決めた時間だけ待って次に進む（`wait` というツールはない）。
 
-再生中（`run_procedure` が再生を始めてから終わるまで。qata-server 全体で一つ）は、`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` を、qata-agent を呼ばずにすぐ `procedure_running`（二行目に再生中の手順の名前）で断る。手順を保存するツールは断らない。呼ぶ側が切れた・取り消した（`notifications/cancelled`）ときは、次の操作に進まずに止めて、再生中を解く（[playback.md](docs/design/playback.md)）。
+再生中（`run_procedure` が再生を始めてから終わるまで。qata-server 全体で一つ）は、`take_screenshot`・`press_key`・`tap_screen`・`run_procedure` を、qata-agent を呼ばずにすぐ `procedure_running`（二行目に再生中の手順の名前）で断る。手順を保存するツールと位置の表のツールは断らない。呼ぶ側が切れた・取り消した（`notifications/cancelled`）ときは、次の操作に進まずに止めて、再生中を解く（[playback.md](docs/design/playback.md)）。
 
 再生は、始めに手順（呼び出しをたどって届く手順も）を一度だけ読み、すべての操作の引数を今の決まりで確かめ直してから実行する。再生の全体にかける時間の上限はない（操作ごとに qata-agent を待つ 15 秒と、`wait` で決めた時間だけ）。撮った画像は、再生の間メモリに持つ。
 
+### 位置の表のツール
+
+利用者が作った位置の表（画面の状態ごとの、UI 要素の画面の位置とキーの名前）を読み込み、構成ごとに版をつけて持ち、引く。ファイルの形は `contracts/schemas/position-table.schema.json`（UTF-8 の JSON。10 MiB まで）。引いた結果は返すだけで、操作はしない。qata-agent を呼ばないので、止まっていても使える。
+
+| ツール | 引数 | 返すもの |
+| --- | --- | --- |
+| `import_position_table` | `path`（必須）：qata-server が動く端末の、ドライブ文字で始まる絶対の場所 | 「位置の表 〈構成〉 の版 〈番号〉 を読み込んだ（画面の状態 〈個数〉 個、UI 要素 〈個数〉 個）」。読むたびに新しい版になる |
+| `list_position_tables` | なし | `{"position_tables": [{"configuration", "versions": [...]}]}` の JSON の文字 |
+| `look_up_position_table` | `configuration`・`screen_state`・`element`（必須）、`version` | `{"configuration", "version", "screen_state", "element", "position", "key"}` の JSON の文字。`position` と `key` は表に書いたものだけ。`version` を省けば一番新しい版 |
+
+```json
+{
+  "configuration": "sample-config-a",
+  "description": "見本の構成 A",
+  "screen_states": [
+    {
+      "name": "menu",
+      "elements": [
+        { "name": "ok", "position": { "x": 100, "y": 200 }, "key": "Enter" },
+        { "name": "cancel", "key": "Escape" }
+      ]
+    }
+  ]
+}
+```
+
+振る舞いは [position-tables.md](docs/design/position-tables.md)。
+
 ### エラー
 
-撮れなかった・押せなかった・タップできなかった・手順を扱えなかったときは、ツールの結果を `isError` にし、文字の一行目に `code`、二行目から説明を書く。
+撮れなかった・押せなかった・タップできなかった・手順や位置の表を扱えなかったときは、ツールの結果を `isError` にし、文字の一行目に `code`、二行目から説明を書く。
 
 ```
 agent_unreachable
@@ -124,6 +152,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 * ツールの結果で返すエラー：[take-screenshot.md の「失敗の原因」](docs/design/take-screenshot.md#失敗の原因)、[press-key.md の「失敗の原因」](docs/design/press-key.md#失敗の原因)、[tap-screen.md の「失敗の原因」](docs/design/tap-screen.md#失敗の原因)、[agent-client.md の「応答の見分け」](docs/design/agent-client.md#応答の見分け)・[「キーを押す応答の見分け」](docs/design/agent-client.md#キーを押す応答の見分け)・[「タップする応答の見分け」](docs/design/agent-client.md#タップする応答の見分け)と[「つなぐ・読むときの失敗」](docs/design/agent-client.md#つなぐ読むときの失敗)
 * 手順のツールで返すエラー：[procedures.md の「失敗の原因」](docs/design/procedures.md#失敗の原因)、[procedure-run.md の「失敗の原因」](docs/design/procedure-run.md#失敗の原因)、[playback.md の「失敗の原因」](docs/design/playback.md#失敗の原因)、[wait.md の「失敗の原因」](docs/design/wait.md#失敗の原因)、[procedure-call.md の「失敗の原因」](docs/design/procedure-call.md#失敗の原因)、[procedure-values.md の「失敗の原因」](docs/design/procedure-values.md#失敗の原因)
 * HTTP の口で返すエラー（ほかの端末から呼んだとき、`/mcp` のほかの道を呼んだときなど）：[mcp-endpoint.md の「HTTP の口の失敗」](docs/design/mcp-endpoint.md#http-の口の失敗)
+* 位置の表のツールで返すエラー：[position-tables.md の「失敗の原因」](docs/design/position-tables.md#失敗の原因)
 * REST のインターフェースと画面のファイルで返すエラー：[rest-api.md の「失敗の原因」](docs/design/rest-api.md#失敗の原因)、[rest-write.md の「失敗の原因」](docs/design/rest-write.md#失敗の原因)、[browser-guard.md の「失敗の原因」](docs/design/browser-guard.md#失敗の原因)、[web-files.md の「失敗の原因」](docs/design/web-files.md#失敗の原因)
 * 起動のときに止まる原因：[procedure-store.md の「起動の失敗」](docs/design/procedure-store.md#起動の失敗)と、[startup.md の「起動の失敗」](docs/design/startup.md#起動の失敗)と、[press-key.md の KEY-CAUSE-05](docs/design/press-key.md#失敗の原因)
 
@@ -140,6 +169,7 @@ qata-agent（http://127.0.0.1:8000）につながらない
 * [contracts/qata-server/mcp.md](../../contracts/qata-server/mcp.md)：MCP の口と道具
 * [contracts/qata-server/openapi.yaml](../../contracts/qata-server/openapi.yaml)：qata-web 向けの REST のインターフェース
 * [contracts/schemas/procedure.schema.json](../../contracts/schemas/procedure.schema.json)：手順の形
+* [contracts/schemas/position-table.schema.json](../../contracts/schemas/position-table.schema.json)：位置の表の形
 * [contracts/qata-agent/openapi.yaml](../../contracts/qata-agent/openapi.yaml)：qata-agent を呼ぶ口
 
 契約を読むのは、テスト（`tests/conftest.py` の `CONTRACTS`）と、起動のときのキーの名前の一覧（`src/qata_server/operations/key_names.py`。[ADR 0012](docs/adr/0012-key-names-from-contract.md)）だけ。アプリもテストも、リポジトリ全体を checkout したうえで動かす。

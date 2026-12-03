@@ -13,8 +13,8 @@ from starlette.responses import Response
 
 from .. import log
 from ..errors import HTTP_PROBLEMS, Code, http_status, to_code
+from ..names import is_valid_name
 from ..problem import problem_response
-from ..procedures.names import is_valid_name
 
 logger = logging.getLogger(__name__)
 

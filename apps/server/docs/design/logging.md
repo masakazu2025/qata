@@ -51,6 +51,8 @@ qata-server が出すログの形と、どの出来事をどのレベルで出�
 | LOG-EVENT-16 | 手順の再生が最後まで終わった | `procedures/run.py` | info | 手順の再生が終わった | `operation=run_procedure`、`procedure` |
 | LOG-EVENT-17 | 手順の中の操作で予期しない例外が起きた | `procedures/run.py` | error | 操作で予期しないエラー。例外のスタックを付ける（この一回だけ） | LOG-EVENT-15 と同じに、`code=internal_error` |
 
+位置の表の出来事は [position-tables.md の「ログ」](position-tables.md#ログ)。
+
 値を置き換えた手順の操作では、LOG-EVENT-07・08・17 に値も例外の文も出さない（VAL-HIDE-03〜05）。
 
 REST の呼び出しの出来事は [rest-api.md の「ログ」](rest-api.md#ログ条件の組み合わせの表)と [rest-write.md の「ログ」](rest-write.md#ログ条件の組み合わせの表)（保存の出来事 LOG-EVENT-09〜11・18 は、REST から呼んでも同じ）、ブラウザからの呼び出しを断った出来事は [browser-guard.md](browser-guard.md) の GUARD-FORM-03、画面のファイルの出来事は [web-files.md](web-files.md) の WEB-STATE と「失敗の原因」。

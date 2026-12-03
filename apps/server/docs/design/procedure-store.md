@@ -1,6 +1,6 @@
 # 手順の保存先
 
-手順を、qata-server の外のファイル（SQLite）に持つ。起動のときに保存先を決めて開き、形を最新にしてから待ち受ける。手順のツールの振る舞いは [procedures.md](procedures.md)。
+手順と位置の表を、qata-server の外のファイル（SQLite）に持つ。位置の表の表と版は [position-tables.md](position-tables.md)。起動のときに保存先を決めて開き、形を最新にしてから待ち受ける。手順のツールの振る舞いは [procedures.md](procedures.md)。
 
 関わる要件：0006（requirements/0006-procedures/qata-server.md の「保存先」）
 関わる契約：なし（保存先の形は qata-server の中のもの。外へ出る形は contracts/schemas/procedure.schema.json）
