@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from ..errors import Code, QataError
-from .names import is_valid_name
+from ..names import is_valid_name
 
 
 def not_found(name: str) -> QataError:

@@ -11,8 +11,8 @@ from dataclasses import dataclass
 from typing import Any, Literal, cast
 
 from ..errors import Code, QataError
+from ..names import MAX_NAME_CHARS, is_valid_name
 from ..operations.execute import OPERATION_NAMES
-from .names import MAX_NAME_CHARS, is_valid_name
 from .parameters import Parameter
 
 NAME = "name"

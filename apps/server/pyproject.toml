@@ -64,7 +64,7 @@ root_package = "qata_server"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "中身（agent・operations・procedures・db・errors・log）は、口（mcp・rest・loopback・browser_guard・web_files）と、problem・組み立て（app・__main__）を import しない"
+name = "中身（agent・operations・procedures・db・errors・names・log）は、口（mcp・rest・loopback・browser_guard・web_files）と、problem・組み立て（app・__main__）を import しない"
 type = "forbidden"
 source_modules = [
     "qata_server.agent",
@@ -72,6 +72,7 @@ source_modules = [
     "qata_server.procedures",
     "qata_server.db",
     "qata_server.errors",
+    "qata_server.names",
     "qata_server.log",
 ]
 forbidden_modules = [

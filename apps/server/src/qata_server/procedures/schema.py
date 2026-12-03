@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import Any
 
+from ..names import NAME_SCHEMA
 from ..operations.model import (
     KEY,
     MAX_WAIT_MILLISECONDS,
@@ -33,11 +34,6 @@ from .value_schema import (
     values_schema,
 )
 
-NAME_PATTERN = (
-    r"^[^\u0000-\u001f\u007f/\s]([^\u0000-\u001f\u007f/]*[^\u0000-\u001f\u007f/\s])?$"
-)
-
-
 # 引数なし。take_screenshot・list_procedures と、手順の中の take_screenshot の arguments
 NO_ARGUMENTS_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -45,14 +41,6 @@ NO_ARGUMENTS_SCHEMA: dict[str, Any] = {
     "additionalProperties": False,
 }
 
-
-# 手順の名前の形（契約の procedure.schema.json の name と同じ）
-NAME_SCHEMA: dict[str, Any] = {
-    "type": "string",
-    "minLength": 1,
-    "maxLength": 64,
-    "pattern": NAME_PATTERN,
-}
 
 # rename_procedure の inputSchema（契約の mcp.md）
 RENAME_SCHEMA: dict[str, Any] = {
