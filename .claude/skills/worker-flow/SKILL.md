@@ -52,7 +52,7 @@ description: アプリの作業者（qata-agent・qata-server・qata-web）が�
 * PR を出す前に、決まりを確かめる CI（worker-rules）の分もローカルで通す。リポジトリの根で `node .github/scripts/check-design-ids.mjs <アプリ>`、環境変数 `PR_BODY` に PR の説明の下書き・`PR_BRANCH` にブランチの名前を入れて `node .github/scripts/check-pr-body.mjs`。避ける言い方は、`PR_BODY` を入れて `node .github/scripts/check-wording.mjs` で出し、直してから出す
 * PR はマージしない。PR を出したら、CI を待たずに報告して終わる（`gh pr checks --watch` などで待たない）。CI が落ちたら、リードが直しを頼む
 * 作業の途中も、終わるのを見張って待たない（`sleep`・見張るループ）。応答の間が 5 分を超えると、次の応答はそれまでの文脈を丸ごと読み込み直すところから始まり、文脈が大きいほど重い。テストは変えたところに絞って回し、全部を回すのは PR を出す前にする
-* レビューの「直す」と CI の落ちの手直しは、新しく立った作業者が、PR の番号と直す番号（「PR #N のレビューの『直す』の 1, 3」）で頼まれる。前の作業の文脈はないので、PR の説明・レビューのコメント（`gh pr view <番号> --comments`）・差分（`gh pr diff <番号>`）を入口にし、要る分だけ読む。PR のブランチは前の作業者の worktree が持っているので、`git fetch origin <ブランチ>` と `git switch --detach FETCH_HEAD` で始め、`git push origin HEAD:<ブランチ>` で同じ PR に積む
+* レビューの「直す」と CI の落ちの手直しは、新しく立った作業者が、PR の番号と直す番号（「PR #N のレビューの『直す』の 1, 3」）で頼まれる。前の作業の文脈はないので、PR の説明・レビューのコメント（`gh pr view <番号> --comments`）・差分（`gh pr diff <番号>`）を入口にし、要る分だけ読む。PR のブランチは前の作業者の worktree が持っているので、`git fetch origin <ブランチ>` と `git switch --detach FETCH_HEAD` で始め、`git push origin HEAD:<ブランチ>` で同じ PR にコミットを足す
 
 ## 終わったときの報告
 
