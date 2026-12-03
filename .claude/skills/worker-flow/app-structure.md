@@ -1,6 +1,6 @@
 # アプリの中の構造（目指す形）
 
-[steps.md](../../../ideas/0001-legacy-app-testing/steps.md) の段をすべて終えたときの量から逆算した、各アプリのフォルダの分け方。見積もりは [notes/2026-11-29-scale.md](../../../notes/2026-11-29-scale.md)。命名・lint・大きさ・エラーとログは [coding-rules.md](coding-rules.md) にある。作業者はスキル worker-flow からこのファイルを読み、レビュアーはこの形と突き合わせる。リードが持ち主として直す。
+[steps.md](../../../ideas/0001-legacy-app-testing/steps.md) の段をすべて終えたときの量から逆算した、各アプリのフォルダの分け方。見積もりは [notes/2026-11-29-scale.md](../../../notes/2026-11-29-scale.md)（2026-11-29 の段の並びでのもの）。どの段をどのアプリが受け持つかは、steps.md の「受け持つアプリ」の欄を見る。命名・lint・大きさ・エラーとログは [coding-rules.md](coding-rules.md) にある。作業者はスキル worker-flow からこのファイルを読み、レビュアーはこの形と突き合わせる。リードが持ち主として直す。
 
 一度に移さない。「移すとき」の節の表にある要件で、その要件で触るところだけを移す。移すだけの PR は出さず、振る舞いを足す PR の中で、移すコミットを先に分けて置く（レビュアーが差分を読みやすいため）。
 
@@ -67,7 +67,7 @@ tests/  mcp/  rest/  <機能>/  agent/  db/  test_design.py  test_contract.py
 
 機能のフォルダの見込み：`operations`（キー・タッチ・コマンド・設定の操作）、`procedures`（手順の保存と再生、同時に動くときの決め方）、`translation`（位置の表・画面の状態の手がかり・見分ける・探す）、`testcases`（テストケース・結果・まとめて流す・戻し・人を待つ）、`evidence`。
 
-## qata-agent（9 段で受け持つ）
+## qata-agent
 
 ```
 src/qata_agent/
@@ -81,7 +81,7 @@ src/qata_agent/
 tests/  api/  windows/  （対話できるデスクトップの画面が要るテストは windows/ に置き、マーカーを付けて分ける）
 ```
 
-## qata-web（受け持つ段は 9・10・23・24・28・30・33）
+## qata-web
 
 ```
 src/
