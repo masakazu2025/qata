@@ -41,4 +41,4 @@ import の向きは `eslint.config.js` で確かめる。`api/` を使うのは 
 ## 影響
 
 - 保存するエンドポイント（ステップ 10）を足すときは、mutation の後で `["procedures"]` の query を読み直させる
-- 結果を後から見る（ステップ 27）ときは `features/results/` を足す
+- 結果を後から見る（ステップ 30）ときは `features/results/` を足す
