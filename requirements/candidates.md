@@ -48,3 +48,4 @@
 | 手順を写して、別の名前で作る（コピー） | [0011](0011-web-edit/README.md) の対象外 |
 | qata-server の REST の本文の UTF-8 の扱いで、設計の表（REST-JSON-01・REST-BODY-03。UTF-8 でなければ `400`）とコード（UTF-16・UTF-32・BOM 付きも読める）が食い違っている。どちらかにそろえる | PR #116 のレビューの「軽い」1 |
 | `PUT` の `422` のテスト（REST-PUT-06）に、`procedure_values_mismatch` と `procedure_too_large` の行がない | PR #116 のレビューの「軽い」2 |
+| qata-web の画面で、`/` 以外の URL（`/new`・`/procedures/<名前>`・`/procedures/<名前>/edit`）を直接開く・再読み込みする・ブックマークから開くと、qata-server が `404` を返して画面が出ない（画面の中から移ったときは出る）。ないパスを `index.html` に読み替えないため（[画面のファイルを配る](../apps/server/docs/design/web-files.md) の WEB-PATH-03）。画面のパスだけを `index.html` に読み替えるかを、要件にするときに決める（`/api/`・`/mcp` の `404` は変えない） | 画面を使って気づいたこと（2026-12-03） |
