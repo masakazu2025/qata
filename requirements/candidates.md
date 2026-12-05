@@ -55,3 +55,5 @@
 | 大きい位置の表を保存している間に `run_procedure` を呼ぶと、保存先の鍵を待って qata-server のすべての呼び出しが数秒止まる（鍵を分け合うのをメモリの SQLite だけにするなど。[ADR 0023](../apps/server/docs/adr/0023-position-table-storage.md)） | PR #132 のレビューの「軽い」の 1 |
 | 位置の表の設計の表の PTBL-CHECK-04（同じ欄が二つ）の順がコードと食い違う。表を「その object を見るとき、ほかの決まりより先に」の形に直す | PR #132 のレビューの「軽い」の 2 |
 | 今のツール（`take_screenshot`・`press_key`・`tap_screen`）と、中継の `call_agent_function` の重なりを一つにする（今は並べて残している。今のツールは手順の操作の名前と引数の正でもあるので、まとめるなら手順の形と一緒に決める） | [0013](0013-agent-call-relay/README.md) の対象外 |
+| qata-agent で、ブラウザからのほかのサイトの呼び出しと DNS リバインディングを断る（`Content-Type`・`Origin`・`Host` を確認する。今の弱点は[仕様書の制約事項](../docs/spec/agent/README.md)）。入れるときは、本文の大きさの上限（[ADR 0015](../apps/agent/docs/adr/0015-no-body-size-limit.md)）も決め直す。この ADR の理由は、ブラウザからの呼び出しを踏まえていない | PR #142 の「要件の段への提案」の 1、2 回目のレビューの「軽い」の 1 |
+| qata-agent の設計の表の TAP-POS-06 が、拡大率の違う複数モニターで位置が合うと言い切っている（仕様書と OS との境目の対応表では未確認）。「見込み（未確認）」に直す | PR #142 の 2 回目のレビューの「軽い」の 2 |
