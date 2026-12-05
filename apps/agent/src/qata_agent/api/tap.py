@@ -1,4 +1,4 @@
-"""POST /tap のパス。docs/design/tap.md（TAP-ROUTE・TAP-BODY）。"""
+"""POST /tap のパス。仕様書は docs/spec/agent/functions/tap.md。"""
 
 from __future__ import annotations
 
@@ -60,27 +60,27 @@ def parts(request: Request) -> Tap:
 
 
 def coordinate(fields: dict[str, object], name: str) -> int:
-    """x か y を、0 以上の整数として取り出す（TAP-BODY-04〜10）。"""
-    if name not in fields:  # TAP-BODY-04・05
+    """x か y を、0 以上の整数として取り出す。"""
+    if name not in fields:
         raise InvalidRequestError(f"要求の本文に {name} がない")
     value = fields[name]
-    # bool は int の子だが、JSON の true・false なので整数にしない（TAP-BODY-06・08）
+    # bool は int の子だが、JSON の true・false なので整数にしない
     if isinstance(value, float) and math.isfinite(value) and value.is_integer():
-        value = int(value)  # TAP-BODY-10
-    if isinstance(value, bool) or not isinstance(value, int):  # TAP-BODY-06・08
+        value = int(value)
+    if isinstance(value, bool) or not isinstance(value, int):
         raise InvalidRequestError(f"{name} が整数でない")
-    if value < 0:  # TAP-BODY-07・09
+    if value < 0:
         raise InvalidRequestError(f"{name} が負の数")
     return value
 
 
 def position_from_body(body: bytes) -> tuple[int, int]:
-    """本文からタップする位置を取り出す。上から順に確かめる（TAP-BODY）。
+    """本文からタップする位置を取り出す。上から順に確かめる。
 
-    文には、受けた値（欄の名前・x と y の値）を入れない（ERR-SECRET-02）。
+    文には、受けた値（欄の名前・x と y の値）を入れない。
     """
-    fields = json_object(body)  # TAP-BODY-01・02
-    if fields.keys() - {"x", "y"}:  # TAP-BODY-03
+    fields = json_object(body)
+    if fields.keys() - {"x", "y"}:
         raise InvalidRequestError(
             "要求の本文に、受け付けない欄がある（受け付けるのは x と y だけ）"
         )
@@ -111,9 +111,9 @@ def position_from_body(body: bytes) -> tuple[int, int]:
 async def tap(
     request: Request, tapping: Annotated[Tap, Depends(parts)]
 ) -> JSONResponse:
-    with log.context(operation="tap"):  # LOG-CTX-07
+    with log.context(operation="tap"):
         x, y = position_from_body(await request.body())
-        logger.info("位置 (%d, %d) をタップする", x, y)  # LOG-LEVEL-09
+        logger.info("位置 (%d, %d) をタップする", x, y)
         # タップする処理は別のスレッドで回し、上限までだけ待つ（TAP-WAIT）
         await tapping.runner.run(lambda: tapping.tap(x, y))
         logger.info("位置 (%d, %d) をタップした", x, y)

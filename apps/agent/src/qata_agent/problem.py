@@ -32,14 +32,14 @@ class AgentError(Exception):
     """中身が投げる例外の基底。契約のコードを code に持つ。HTTP の形は知らない。
 
     文（str(exc)）は detail になる（internal_error のときは付けない）。
-    受けた要求の中身を入れない（ERR-SECRET-02）。
+    受けた要求の中身を入れない。
     """
 
     code: ClassVar[Code] = Code.INTERNAL_ERROR
 
 
 class InvalidRequestError(AgentError):
-    """要求の本文が契約と違う。文には、受けた値を入れない（ERR-SECRET-02）。"""
+    """要求の本文が契約と違う。文には、受けた値を入れない。"""
 
     code = Code.INVALID_REQUEST
 
@@ -51,7 +51,7 @@ class ErrorKind:
 
 
 # code ごとの HTTP のステータスと title。同じ code なら同じ title を返す。
-# 違う code が同じステータスのこともある（ERR-FORM-03）
+# 違う code が同じステータスのこともある
 KINDS: dict[Code, ErrorKind] = {
     Code.INVALID_REQUEST: ErrorKind(400, "Invalid request"),
     Code.POSITION_OUT_OF_SCREEN: ErrorKind(400, "Position out of screen"),
@@ -64,7 +64,7 @@ KINDS: dict[Code, ErrorKind] = {
 }
 
 # フレームワークが出す HTTP のエラーの、ステータスごとの code。
-# ほかは internal_error（ERR-CAUSE-13）
+# ほかは internal_error
 _STATUS_CODES: dict[int, Code] = {404: Code.NOT_FOUND, 405: Code.METHOD_NOT_ALLOWED}
 
 
@@ -98,7 +98,7 @@ def error_response(error: AgentError) -> JSONResponse:
     """中身が投げた例外を、その code の形にする。文を detail にする。
 
     code を決めていない例外（internal_error）は、中の様子を出さないよう
-    detail を付けない（ERR-CAUSE-12・ERR-FORM-04）。
+    detail を付けない。
     """
     if error.code is Code.INTERNAL_ERROR:
         return problem_response(Code.INTERNAL_ERROR)

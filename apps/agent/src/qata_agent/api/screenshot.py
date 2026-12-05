@@ -51,7 +51,7 @@ def parts(request: Request) -> Screenshot:
     responses=RESPONSES,
 )
 async def get_screenshot(screenshot: Annotated[Screenshot, Depends(parts)]) -> Response:
-    with log.context(operation="screenshot"):  # LOG-CTX-01
+    with log.context(operation="screenshot"):
         # 撮る処理は別のスレッドで回し、上限までだけ待つ（SHOT-WAIT）
         png = await screenshot.runner.run(screenshot.capture)
         return Response(png, media_type="image/png")

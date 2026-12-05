@@ -68,7 +68,7 @@ def add_error_handlers(app: FastAPI) -> None:
 
     @app.exception_handler(AgentError)
     async def agent_error(request: Request, exc: AgentError) -> Response:
-        with log.context(operation=operation_of(request), code=exc.code):  # LOG-CTX-03
+        with log.context(operation=operation_of(request), code=exc.code):
             logger.warning("%s", exc)
         return error_response(exc)
 
@@ -87,13 +87,13 @@ def create_app(
 ) -> FastAPI:
     """組み立てる。input_timeout は、キーを押す処理とタップする処理の上限の秒数。
 
-    二つで同じ値を使う（TAP-RANGE-02）。
+    二つで同じ値を使う。
     """
     app = FastAPI(
         title="qata-agent",
         version=__version__,
         description="Windows 上で操作を実行し、結果とスクリーンショットを返す。",
-        # /screenshot/ などを 307 で送り直さず、404 にする（SHOT-ROUTE-06）
+        # /screenshot/ などを 307 で送り直さず、404 にする
         redirect_slashes=False,
     )
     # パスが使うものは、ここで組み立てて app.state に置く（docs/adr/0010）

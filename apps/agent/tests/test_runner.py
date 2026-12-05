@@ -1,4 +1,4 @@
-"""待つ時間の上限と、残っている撮る処理。docs/design/screenshot.md（SHOT-WAIT・SHOT-RANGE-02）。"""
+"""待つ時間の上限と、残っている撮る処理。docs/design/screenshot.md（SHOT-WAIT）。"""
 
 from __future__ import annotations
 
@@ -79,7 +79,7 @@ def wait_until(condition: Callable[[], bool], limit: float = 10.0) -> None:
 
 
 def test_timeout_is_shorter_than_server():
-    """SHOT-RANGE-02：上限は 10 秒で、qata-server が待つ 15 秒より短い。"""
+    """上限は 10 秒で、qata-server が待つ 15 秒より短い。"""
     assert CAPTURE_TIMEOUT == 10.0
     assert CAPTURE_TIMEOUT < 15
     state: TimedRunner = create_app().state.screenshot.runner
@@ -87,7 +87,7 @@ def test_timeout_is_shorter_than_server():
 
 
 def test_capture_within_timeout_returns_result():
-    """SHOT-WAIT-01・SHOT-WAIT-03・SHOT-RANGE-02：上限のうちに終われば、待って結果を返す。"""
+    """SHOT-WAIT-01・SHOT-WAIT-03：上限のうちに終われば、待って結果を返す。"""
     data = png_bytes(7, 7)
 
     def slow() -> bytes:
@@ -133,7 +133,7 @@ def test_timeout_then_busy_then_recovers(
     gates: Gates,
     caplog: pytest.LogCaptureFixture,
 ):
-    """SHOT-SEQ-05・SHOT-SEQ-06・SHOT-WAIT-05・SHOT-WAIT-02・SHOT-WAIT-08・ERR-CAUSE-14・ERR-CAUSE-15：
+    """SHOT-SEQ-05・SHOT-SEQ-06・SHOT-WAIT-05・SHOT-WAIT-02・SHOT-WAIT-08：
     上限を過ぎたら 503。残っている間はすぐ 503。終われば次は撮れる。"""
     client, state = client_and_runner(gates)
 
@@ -165,7 +165,7 @@ def test_timeout_then_busy_then_recovers(
 
 
 def test_late_error_is_logged_with_type_and_message(caplog: pytest.LogCaptureFixture):
-    """SHOT-WAIT-08・ERR-SECRET-02：上限を過ぎた撮る処理が例外で終わったら、型と文をログに。"""
+    """SHOT-WAIT-08：上限を過ぎた撮る処理が例外で終わったら、型と文をログに。"""
     gate = threading.Event()
     finished = threading.Event()
 

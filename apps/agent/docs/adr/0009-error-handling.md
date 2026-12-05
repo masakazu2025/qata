@@ -22,7 +22,7 @@ app-structure.md の「設計の型」で、エラーの扱いは「中身は例
 
 * 中身は HTTP のステータスを知らない。新しい失敗のしかたを足すときは、`AgentError` の子を足し、契約にない code なら `Code` と `KINDS` に足す（[contracts/README.md](../../../../contracts/README.md) の手順で、PR の説明に書く）
 
-* 握りつぶさない。捕まえて決めた値に倒すときは、ログに残してから倒す（今は `screenshot.ensure_visible` が、画面の状態を調べられないときに警告を出して撮る側に倒す。[screen-state.md](../design/screen-state.md) の STATE-READ-07）
+* 握りつぶさない。捕まえて決めた値に倒すときは、ログに残してから倒す（今は `screenshot.ensure_visible` が、画面の状態を調べられないときに警告を出して撮る側に倒す。[OS との境目の対応表](../os-boundary.md#wtsquerysessioninformationw)）
 
 ## 理由
 

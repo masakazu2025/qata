@@ -1,4 +1,4 @@
-"""キーを押す処理。docs/design/key-press.md（KEY-COMB・KEY-SEND・KEY-RANGE）。"""
+"""キーを押す処理。docs/design/key-press.md（KEY-COMB）。"""
 
 from __future__ import annotations
 
@@ -52,9 +52,9 @@ A = ScanCode(0x1E)
 @pytest.mark.parametrize(
     "state",
     [
-        pytest.param(ScreenState.LOCKED, id="ERR-CAUSE-22"),
-        pytest.param(ScreenState.DISCONNECTED, id="ERR-CAUSE-23"),
-        pytest.param(ScreenState.LOGGED_OFF, id="ERR-CAUSE-24"),
+        pytest.param(ScreenState.LOCKED, id="locked"),
+        pytest.param(ScreenState.DISCONNECTED, id="disconnected"),
+        pytest.param(ScreenState.LOGGED_OFF, id="logged-off"),
     ],
 )
 def test_not_deliverable_is_error_without_sending(
@@ -69,7 +69,7 @@ def test_not_deliverable_is_error_without_sending(
 
 
 def test_press_and_release_in_one_call(monkeypatch: pytest.MonkeyPatch):
-    """KEY-COMB-02・KEY-RANGE-03：押す入力と離す入力を、一回で続けて送る。"""
+    """KEY-COMB-02：押す入力と離す入力を、一回で続けて送る。"""
     sender = fake(monkeypatch, ScreenState.AVAILABLE, (2, 0))
     press_key("KeyA")
     assert sender.calls == [[(A, False), (A, True)]]
@@ -87,7 +87,7 @@ def test_state_check_failure_still_presses(
 
 
 def test_nothing_accepted_is_input_failed(monkeypatch: pytest.MonkeyPatch):
-    """KEY-COMB-04・ERR-CAUSE-25：一つも受け付けなければ input_failed。離し直さない。"""
+    """KEY-COMB-04：一つも受け付けなければ input_failed。離し直さない。"""
     sender = fake(monkeypatch, ScreenState.AVAILABLE, (0, 5))
     with pytest.raises(InputError) as info:
         press_key("KeyA")
@@ -101,7 +101,7 @@ def test_nothing_accepted_is_input_failed(monkeypatch: pytest.MonkeyPatch):
 def test_only_press_accepted_releases_again(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ):
-    """KEY-COMB-05・ERR-CAUSE-25：押す入力だけ受け付けたら、離す入力をもう一度送る。"""
+    """KEY-COMB-05：押す入力だけ受け付けたら、離す入力をもう一度送る。"""
     sender = fake(monkeypatch, ScreenState.AVAILABLE, (1, 0), (1, 0))
     with pytest.raises(InputError, match="送った 2 件のうち 1 件"):
         press_key("KeyA")
@@ -112,7 +112,7 @@ def test_only_press_accepted_releases_again(
 def test_release_not_accepted_is_logged(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ):
-    """KEY-COMB-06・LOG-LEVEL-07：離し直しも受け付けなければ、押されたままかもと警告。"""
+    """KEY-COMB-06：離し直しも受け付けなければ、押されたままかもと警告。"""
     sender = fake(monkeypatch, ScreenState.AVAILABLE, (1, 0), (0, 0))
     with pytest.raises(InputError, match="送った 2 件のうち 1 件"):
         press_key("KeyA")
@@ -122,7 +122,7 @@ def test_release_not_accepted_is_logged(
 
 
 def test_not_windows_cannot_send(monkeypatch: pytest.MonkeyPatch):
-    """KEY-COMB-07・ERR-CAUSE-28：Windows でなければ送らずに input_failed。"""
+    """KEY-COMB-07：Windows でなければ送らずに input_failed。"""
     monkeypatch.setattr(win_input, "screen_state", lambda: ScreenState.AVAILABLE)
     monkeypatch.setattr(win_input.sys, "platform", "linux")
     with pytest.raises(InputError) as info:
@@ -136,7 +136,7 @@ win = cast(Any, win_input)
 
 @windows_only
 def test_input_struct_size():
-    """KEY-RANGE-03：SendInput に渡す INPUT の大きさが、Windows の形と同じ。"""
+    """SendInput に渡す INPUT の大きさが、Windows の形と同じ。"""
     expected = 40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28
     assert ctypes.sizeof(win._Input) == expected
 
@@ -145,14 +145,14 @@ def test_input_struct_size():
 @pytest.mark.parametrize(
     ("scan", "up", "flags"),
     [
-        pytest.param(ScanCode(0x1E), False, 0x0008, id="KEY-SEND-01-down"),
-        pytest.param(ScanCode(0x1E), True, 0x0008 | 0x0002, id="KEY-SEND-01-up"),
-        pytest.param(ScanCode(0x1C, True), False, 0x0008 | 0x0001, id="KEY-SEND-06"),
-        pytest.param(ScanCode(0x4B, True), True, 0x000B, id="KEY-SEND-08-up"),
+        pytest.param(ScanCode(0x1E), False, 0x0008, id="letter-down"),
+        pytest.param(ScanCode(0x1E), True, 0x0008 | 0x0002, id="letter-up"),
+        pytest.param(ScanCode(0x1C, True), False, 0x0008 | 0x0001, id="numpad-enter"),
+        pytest.param(ScanCode(0x4B, True), True, 0x000B, id="arrow-up"),
     ],
 )
 def test_key_input_uses_scan_code(scan: ScanCode, up: bool, flags: int):
-    """KEY-SEND-01・KEY-SEND-06・KEY-SEND-08：スキャンコードで送り、E0 に拡張の印。"""
+    """スキャンコードで送り、E0 に拡張の印。"""
     event = win._key_input(scan, up)
     assert event.type == 1  # INPUT_KEYBOARD
     assert (event.u.ki.wVk, event.u.ki.wScan, event.u.ki.dwFlags) == (
@@ -164,7 +164,7 @@ def test_key_input_uses_scan_code(scan: ScanCode, up: bool, flags: int):
 
 @windows_only
 def test_send_windows_reports_count_and_error(monkeypatch: pytest.MonkeyPatch):
-    """ERR-CAUSE-25：受け付けた数と、Windows のエラーの番号を返す。"""
+    """受け付けた数と、Windows のエラーの番号を返す。"""
     seen: list[tuple[int, int]] = []
 
     def send(count: int, inputs: object, size: int) -> int:
@@ -197,7 +197,7 @@ def windows_calls(
 
 @windows_only
 def test_send_call_raising_is_input_failed(monkeypatch: pytest.MonkeyPatch):
-    """KEY-COMB-08・ERR-CAUSE-29：送る呼び出しが例外なら input_failed。"""
+    """KEY-COMB-08：送る呼び出しが例外なら input_failed。"""
     windows_calls(monkeypatch, OSError("access denied"))
     with pytest.raises(InputError) as info:
         press_key("KeyA")

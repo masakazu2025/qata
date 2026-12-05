@@ -1,4 +1,4 @@
-"""POST /key-press のパス。docs/design/key-press.md（KEY-ROUTE・KEY-BODY）。"""
+"""POST /key-press のパス。仕様書は docs/spec/agent/functions/press-key.md。"""
 
 from __future__ import annotations
 
@@ -53,21 +53,21 @@ def parts(request: Request) -> KeyPress:
 
 
 def key_from_body(body: bytes) -> str:
-    """本文から押すキーの名前を取り出す。上から順に確かめる（KEY-BODY）。
+    """本文から押すキーの名前を取り出す。上から順に確かめる。
 
-    文には、受けた値（欄の名前・key の値）を入れない（ERR-SECRET-02）。
+    文には、受けた値（欄の名前・key の値）を入れない。
     """
-    fields = json_object(body)  # KEY-BODY-01・02
-    if fields.keys() - {"key"}:  # KEY-BODY-03
+    fields = json_object(body)
+    if fields.keys() - {"key"}:
         raise InvalidRequestError(
             "要求の本文に、受け付けない欄がある（受け付けるのは key だけ）"
         )
-    if "key" not in fields:  # KEY-BODY-04
+    if "key" not in fields:
         raise InvalidRequestError("要求の本文に key がない")
     key = fields["key"]
-    if not isinstance(key, str):  # KEY-BODY-05
+    if not isinstance(key, str):
         raise InvalidRequestError("key が文字列でない")
-    if key not in SCAN_CODES:  # KEY-BODY-06
+    if key not in SCAN_CODES:
         raise InvalidRequestError(
             "key が、受け付けるキーの名前の一覧"
             "（contracts/schemas/key-name.schema.json）にない"
@@ -98,9 +98,9 @@ def key_from_body(body: bytes) -> str:
 async def press_key(
     request: Request, key_press: Annotated[KeyPress, Depends(parts)]
 ) -> JSONResponse:
-    with log.context(operation="key_press"):  # LOG-CTX-06
+    with log.context(operation="key_press"):
         key = key_from_body(await request.body())
-        logger.info("キー %s を押す", key)  # LOG-LEVEL-06
+        logger.info("キー %s を押す", key)
         # 押す処理は別のスレッドで回し、上限までだけ待つ（KEY-WAIT）
         await key_press.runner.run(lambda: key_press.press(key))
         logger.info("キー %s を押した", key)

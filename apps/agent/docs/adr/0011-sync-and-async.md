@@ -17,7 +17,7 @@ app-structure.md の「設計の型」で、qata-agent は同期（`def`。FastA
 
 * ミドルウェアとエラーの受けは `async def` にする（Starlette の形）。中で待つ処理は呼ばない
 
-* 専用のスレッドには、呼んだ口のログの文脈（`contextvars`）を写して渡す（[logging.md](../design/logging.md) の LOG-CTX-02）
+* 専用のスレッドには、呼んだ口のログの文脈（`contextvars`）を写して渡す（仕様書の [ログ](../../../../docs/spec/agent/operation.md#ログ)）
 
 ## 理由
 

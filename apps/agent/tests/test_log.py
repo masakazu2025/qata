@@ -1,4 +1,4 @@
-"""ログの形と文脈。docs/design/logging.md（LOG-FORM・LOG-CTX・LOG-OUT・LOG-LEVEL）。"""
+"""ログの形と文脈。仕様書は docs/spec/agent/operation.md の「ログ」。"""
 
 from __future__ import annotations
 
@@ -29,7 +29,7 @@ def record(
 
 
 def test_one_line_head():
-    """LOG-FORM-01：時刻（ミリ秒とタイムゾーンまで）・レベル・アプリ・ロガー・文の一行。"""
+    """時刻（ミリ秒とタイムゾーンまで）・レベル・アプリ・ロガー・文の一行。"""
     line = log.Formatter().format(record("撮れなかった: %s", "x"))
     match = HEAD.match(line)
     assert match, line
@@ -40,7 +40,7 @@ def test_one_line_head():
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n"])
 def test_newline_in_message_stays_one_line(newline: str):
-    """LOG-FORM-02：文の中の改行は \\n の二文字にし、一行のまま出す。"""
+    """文の中の改行は \\n の二文字にし、一行のまま出す。"""
     line = log.Formatter().format(record(f"一行目{newline}二行目"))
     assert "\n" not in line
     assert "\r" not in line
@@ -49,7 +49,7 @@ def test_newline_in_message_stays_one_line(newline: str):
 
 @pytest.mark.parametrize("newline", ["\n", "\r\n", "\n\n"])
 def test_trailing_newline_is_dropped(newline: str):
-    """LOG-FORM-02：文の終わりの改行は落とし、文脈がすぐあとに続く。"""
+    """文の終わりの改行は落とし、文脈がすぐあとに続く。"""
     with log.context(operation="screenshot"):
         line = log.Formatter().format(record(f"Exception in ASGI application{newline}"))
     assert line.endswith(" Exception in ASGI application operation=screenshot")
@@ -71,14 +71,14 @@ def test_trailing_newline_is_dropped(newline: str):
 def test_context_follows_message_in_key_order(
     values: dict[str, str | int | None], tail: str
 ):
-    """LOG-FORM-03：文脈は文のあとに決まった順で並べ、入っていない key は出さない。"""
+    """文脈は文のあとに決まった順で並べ、入っていない key は出さない。"""
     with log.context(**values):
         line = log.Formatter().format(record("文"))
     assert line.endswith(f"qata_agent.x {tail}")
 
 
 def test_stack_follows_the_head_line():
-    """LOG-FORM-04：スタックは一行目のあとの行に出し、一行目だけで分かるようにする。"""
+    """スタックは一行目のあとの行に出し、一行目だけで分かるようにする。"""
     try:
         raise OSError("query failed")
     except OSError:
@@ -93,7 +93,7 @@ def test_stack_follows_the_head_line():
 
 
 def test_nested_context_adds_and_restores():
-    """LOG-CTX-04：内側が足し（同じ key は内側が勝つ）、抜けたら外側に戻る。"""
+    """内側が足し（同じ key は内側が勝つ）、抜けたら外側に戻る。"""
     with log.context(operation="screenshot", run=1):
         with log.context(run=2, step=3):
             assert log.current() == {"operation": "screenshot", "step": "3", "run": "2"}
@@ -102,7 +102,7 @@ def test_nested_context_adds_and_restores():
 
 
 def test_unknown_key_is_refused():
-    """LOG-CTX-05：決まった五つのほかの key は ValueError。文脈は変えない。"""
+    """決まった五つのほかの key は ValueError。文脈は変えない。"""
     with (
         pytest.raises(ValueError, match="使えない key: path, user"),
         log.context(user="x", path="/screenshot"),
@@ -112,7 +112,7 @@ def test_unknown_key_is_refused():
 
 
 def test_route_sets_operation_for_capture_thread():
-    """LOG-CTX-01・LOG-CTX-02：口で operation を入れ、撮る処理のスレッドに引き継ぐ。"""
+    """エンドポイントで operation を入れ、撮る処理のスレッドに引き継ぐ。"""
     seen: list[dict[str, str]] = []
 
     def capture() -> bytes:
@@ -126,7 +126,7 @@ def test_route_sets_operation_for_capture_thread():
 
 
 def test_screenshot_failed_warning_has_operation_and_code(lines: Lines):
-    """LOG-CTX-03・LOG-LEVEL-01：screenshot_failed の警告に operation と code。"""
+    """screenshot_failed の警告に operation と code。"""
 
     def fail() -> bytes:
         raise ScreenshotError("画面を撮れなかった: x")
@@ -144,7 +144,7 @@ def test_screenshot_failed_warning_has_operation_and_code(lines: Lines):
 
 
 def test_late_capture_warning_keeps_operation(lines: Lines):
-    """LOG-CTX-02・LOG-LEVEL-03：口を出たあとに終わった撮る処理の警告にも operation。"""
+    """応答を返したあとに終わった撮る処理の警告にも operation。"""
     gate = threading.Event()
     finished = threading.Event()
 
@@ -168,7 +168,7 @@ def test_late_capture_warning_keeps_operation(lines: Lines):
 
 
 def test_main_passes_log_config(monkeypatch: pytest.MonkeyPatch):
-    """LOG-OUT-01：起動すると、uvicorn に log.py の設定を渡す。"""
+    """起動すると、uvicorn に log.py の設定を渡す。"""
     seen: list[object] = []
 
     def run(
@@ -205,7 +205,7 @@ def restore_logging() -> Iterator[None]:
 
 @pytest.mark.usefixtures("restore_logging")
 def test_config_formats_every_logger():
-    """LOG-OUT-01：設定を入れると、qata-agent と uvicorn のどのログも LOG-FORM の形。"""
+    """設定を入れると、qata-agent と uvicorn のどのログも一行の同じ形。"""
     buffer = io.StringIO()
     config = log.config()
     config["handlers"]["stderr"]["stream"] = buffer
@@ -233,7 +233,7 @@ def test_config_formats_every_logger():
 
 
 def test_config_sends_everything_through_formatter():
-    """LOG-OUT-01：qata-agent と uvicorn（アクセスのログも）を同じ形で標準エラーに。"""
+    """qata-agent と uvicorn（アクセスのログも）を同じ形で標準エラーに。"""
     config = log.config()
     assert config["formatters"]["qata"]["()"] is log.Formatter
     assert config["handlers"]["stderr"]["stream"] == "ext://sys.stderr"
@@ -247,7 +247,7 @@ def test_config_sends_everything_through_formatter():
 
 
 def test_access_line_hides_query():
-    """LOG-OUT-02・ERR-SECRET-01：アクセスのログも LOG-FORM の形で、? から後ろを外す"""
+    """アクセスのログも同じ形で、? から後ろを外す"""
     rec = logging.LogRecord(
         "uvicorn.access",
         logging.INFO,

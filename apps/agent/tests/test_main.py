@@ -1,4 +1,4 @@
-"""起動の設定。docs/design/startup.md（BOOT-RANGE・BOOT-CAUSE）。"""
+"""起動の設定。仕様書は docs/spec/agent/operation.md。"""
 
 from __future__ import annotations
 
@@ -18,19 +18,19 @@ from .conftest import no_logging_config
 
 
 def test_default_port():
-    """BOOT-RANGE-01：ポートを省くと 8000。"""
+    """ポートを省くと 8000。"""
     assert cli.parse_args([]).port == 8000
 
 
 @pytest.mark.parametrize("value", ["1", "8123", "65535"])
 def test_port_can_be_changed(value: str):
-    """BOOT-RANGE-01：1〜65535 は受け付ける（境界の 1 と 65535 も）。"""
+    """1〜65535 は受け付ける（境界の 1 と 65535 も）。"""
     assert cli.parse_args(["--port", value]).port == int(value)
 
 
 @pytest.mark.parametrize("value", ["0", "65536", "-1", "abc", "8000.5", ""])
 def test_invalid_port(capsys: pytest.CaptureFixture[str], value: str):
-    """BOOT-CAUSE-01・BOOT-RANGE-01：範囲の外や整数でないポートは、終了コード 2。"""
+    """範囲の外や整数でないポートは、終了コード 2。"""
     with pytest.raises(SystemExit) as info:
         cli.parse_args(["--port", value])
     assert info.value.code == 2
@@ -38,7 +38,7 @@ def test_invalid_port(capsys: pytest.CaptureFixture[str], value: str):
 
 
 def test_out_of_range_port_message(capsys: pytest.CaptureFixture[str]):
-    """BOOT-CAUSE-01：範囲の外なら、受け付ける範囲を伝える。"""
+    """範囲の外なら、受け付ける範囲を伝える。"""
     with pytest.raises(SystemExit):
         cli.parse_args(["--port", "0"])
     assert "ポートは 1〜65535" in capsys.readouterr().err
@@ -50,7 +50,7 @@ def test_out_of_range_port_message(capsys: pytest.CaptureFixture[str]):
 def test_unknown_arguments_are_refused(
     capsys: pytest.CaptureFixture[str], argv: list[str]
 ):
-    """BOOT-CAUSE-02・BOOT-RANGE-02：知らない引数（--host など）は終了コード 2。"""
+    """知らない引数（--host など）は終了コード 2。"""
     with pytest.raises(SystemExit) as info:
         cli.parse_args(argv)
     assert info.value.code == 2
@@ -66,7 +66,7 @@ def free_port() -> int:
 def test_listens_only_on_loopback(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ):
-    """BOOT-RANGE-02・LOG-LEVEL-04：127.0.0.1 だけで待ち受け、場所を info で出す。"""
+    """127.0.0.1 だけで待ち受け、場所を info で出す。"""
     # uvicorn のログの設定は root に伝えないので、設定を入れさせずに受け手を直接付ける
     monkeypatch.setattr(cli.uvicorn.Config, "configure_logging", no_logging_config)
     error_logger = logging.getLogger("uvicorn.error")
@@ -106,7 +106,7 @@ def run_agent(port: int, cwd: Path) -> subprocess.CompletedProcess[bytes]:
 
 
 def test_port_in_use_stops(tmp_path: Path):
-    """BOOT-CAUSE-03：ポートをほかが使っていたら、日本語の文を出して終了コード 1。"""
+    """ポートをほかが使っていたら、日本語の文を出して終了コード 1。"""
     with socket.socket() as taken:
         taken.bind(("127.0.0.1", 0))
         taken.listen()
@@ -130,7 +130,7 @@ def test_port_in_use_stops(tmp_path: Path):
     ],
 )
 def test_other_bind_error_stops(monkeypatch: pytest.MonkeyPatch, error: OSError):
-    """BOOT-CAUSE-04：ほかの理由で待ち受けられないときも、日本語の文で終了コード 1。"""
+    """ほかの理由で待ち受けられないときも、日本語の文で終了コード 1。"""
 
     def bind(self: socket.socket, address: object) -> None:
         raise error
@@ -146,7 +146,7 @@ def test_other_bind_error_stops(monkeypatch: pytest.MonkeyPatch, error: OSError)
 
 
 def test_addr_in_use_errno_is_recognized(monkeypatch: pytest.MonkeyPatch):
-    """BOOT-CAUSE-03：EADDRINUSE（Windows の 10048 も）は、使われているときの文。"""
+    """EADDRINUSE（Windows の 10048 も）は、使われているときの文。"""
     codes = {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", errno.EADDRINUSE)}
     for code in codes:
 
@@ -181,14 +181,14 @@ def access_record(path: str) -> logging.LogRecord:
     ],
 )
 def test_access_log_hides_query(path: str, shown: str):
-    """ERR-SECRET-01：アクセスのログの行から、? から後ろを外す。"""
+    """アクセスのログの行から、? から後ろを外す。"""
     record = access_record(path)
     assert cli.HideQuery().filter(record) is True
     assert record.getMessage() == f'127.0.0.1:50000 - "GET {shown} HTTP/1.1" 200'
 
 
 def test_access_log_filter_is_installed(monkeypatch: pytest.MonkeyPatch):
-    """ERR-SECRET-01：起動すると、uvicorn のアクセスのログに一度だけ掛かる。"""
+    """起動すると、uvicorn のアクセスのログに一度だけ掛かる。"""
 
     def run(
         server: cli.uvicorn.Server, sockets: list[socket.socket] | None = None

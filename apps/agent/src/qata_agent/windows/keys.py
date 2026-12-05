@@ -3,7 +3,7 @@
 名前は契約の contracts/schemas/key-name.schema.json（KeyboardEvent.code の値）。
 受け付ける名前の一覧は、この表のキーにする。表のキーが契約の enum と同じ組かは、
 テスト（tests/windows/test_keys.py）が契約を読んで確かめる（docs/adr/0013）。
-送り方は docs/design/key-press.md の KEY-SEND。
+送り方は docs/os-boundary.md の SendInput。
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ class ScanCode(NamedTuple):
 
 
 # fmt: off
-# KEY-SEND-01〜03・04・05・07：拡張の印なし
+# 拡張の印なし
 _PLAIN: dict[str, int] = {
     "KeyA": 0x1E, "KeyB": 0x30, "KeyC": 0x2E, "KeyD": 0x20, "KeyE": 0x12, "KeyF": 0x21,
     "KeyG": 0x22, "KeyH": 0x23, "KeyI": 0x17, "KeyJ": 0x24, "KeyK": 0x25, "KeyL": 0x26,
@@ -39,7 +39,7 @@ _PLAIN: dict[str, int] = {
     "Enter": 0x1C, "Tab": 0x0F, "Space": 0x39, "Backspace": 0x0E, "Escape": 0x01,
 }
 
-# KEY-SEND-06・08：E0 の付くキー。拡張の印を付ける
+# E0 の付くキー。拡張の印を付ける
 _EXTENDED: dict[str, int] = {
     "NumpadEnter": 0x1C, "NumpadDivide": 0x35,
     "Insert": 0x52, "Delete": 0x53, "Home": 0x47, "End": 0x4F,
@@ -52,4 +52,4 @@ SCAN_CODES: dict[str, ScanCode] = {
     **{name: ScanCode(code) for name, code in _PLAIN.items()},
     **{name: ScanCode(code, extended=True) for name, code in _EXTENDED.items()},
 }
-"""名前ごとの送る値。キーの組が、受け付ける名前の一覧（KEY-RANGE-01）。"""
+"""名前ごとの送る値。キーの組が、受け付ける名前の一覧。"""

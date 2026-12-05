@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import ctypes
 import sys
+from ctypes import wintypes
 from typing import Any, cast
 
 import pytest
@@ -53,14 +55,14 @@ def test_inside_is_converted(screen: Screen, x: int, y: int, expected: tuple[int
     ],
 )
 def test_outside_bounds_is_out_of_screen(x: int, y: int):
-    """TAP-POS-02・TAP-POS-03・ERR-CAUSE-39：幅か高さの外。detail に範囲だけ。"""
+    """TAP-POS-02・TAP-POS-03：幅か高さの外。detail に範囲だけ。"""
     with pytest.raises(PositionOutOfScreenError) as info:
         SINGLE.to_windows(x, y)
     assert str(info.value) == f"位置が画面の外: {RANGE_SINGLE}"
 
 
 def test_gap_between_monitors_is_out_of_screen():
-    """TAP-POS-04・ERR-CAUSE-40：四角の中でも、モニターのない隙間は画面の外。"""
+    """TAP-POS-04：四角の中でも、モニターのない隙間は画面の外。"""
     with pytest.raises(PositionOutOfScreenError) as info:
         LEFT.to_windows(0, 720)
     assert str(info.value) == (
@@ -114,7 +116,7 @@ def test_dpi_context_failure_is_warned(
 
 @windows_only
 def test_read_screen_matches_system_metrics():
-    """TAP-POS-01：仮想画面とモニターの四角を読む。モニターは仮想画面の中にある。"""
+    """TAP-POS-01・TAP-POS-09：仮想画面とモニターの四角を読む。モニターは仮想画面の中にある。"""
     with win_screen.per_monitor_dpi():
         screen = win_screen.read_screen()
     assert screen.width > 0
@@ -127,10 +129,63 @@ def test_read_screen_matches_system_metrics():
 @pytest.mark.real_screen
 @windows_only
 def test_read_screen_has_same_size_as_screenshot():
-    """TAP-RANGE-01・TAP-POS-06：読んだ幅と高さが、撮った画像の大きさと同じ。
+    """TAP-POS-06：読んだ幅と高さが、撮った画像の大きさと同じ。
 
     モニター2枚以上・拡大率を変えたときも同じになることを、人が手元で確かめる。
     """
     with win_screen.per_monitor_dpi():
         screen = win_screen.read_screen()
     assert ImageGrab.grab(all_screens=True).size == (screen.width, screen.height)
+
+
+def enumerates(*rects: tuple[int, int, int, int], result: int = 1) -> Any:
+    """EnumDisplayMonitors の偽物。rects をコールバックに順に渡し、result を返す。"""
+
+    def enum(dc: object, clip: object, proc: Any, data: int) -> int:
+        for rect in rects:
+            proc(None, None, ctypes.pointer(wintypes.RECT(*rect)), data)
+        return result
+
+    return enum
+
+
+@windows_only
+@pytest.mark.parametrize(
+    "enum",
+    [
+        pytest.param(enumerates(result=0), id="failed"),
+        pytest.param(enumerates(), id="no-monitor"),
+    ],
+)
+def test_monitors_not_listed_is_error(monkeypatch: pytest.MonkeyPatch, enum: Any):
+    """TAP-POS-07：列挙の失敗とモニター 0 枚は、読めなかったことにする。"""
+    monkeypatch.setattr(win, "_enum_monitors", enum)
+    with pytest.raises(OSError, match=r"EnumDisplayMonitors|モニター 0 枚"):
+        win_screen.read_screen()
+
+
+@windows_only
+def test_every_listed_monitor_is_counted(monkeypatch: pytest.MonkeyPatch):
+    """列挙されたものは、目に見えない擬似モニターも含めて、どれもモニターに数える。"""
+    monkeypatch.setattr(
+        win, "_enum_monitors", enumerates((0, 0, 10, 10), (10, 0, 20, 10))
+    )
+    assert win_screen.read_screen().monitors == (
+        Rect(0, 0, 10, 10),
+        Rect(10, 0, 20, 10),
+    )
+
+
+@windows_only
+def test_dpi_context_is_restored(monkeypatch: pytest.MonkeyPatch):
+    """TAP-POS-09：拡大率を意識した状態にできたら、抜けるときに前の状態に戻す。"""
+    calls: list[object] = []
+
+    def set_context(context: object) -> int:
+        calls.append(context)
+        return 1234
+
+    monkeypatch.setattr(win, "_set_dpi_context", set_context)
+    with win_screen.per_monitor_dpi():
+        assert calls == [-3]
+    assert calls == [-3, 1234]

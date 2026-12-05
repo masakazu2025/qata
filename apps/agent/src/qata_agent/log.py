@@ -1,4 +1,4 @@
-"""ログの形と、口で入れる文脈。docs/design/logging.md（LOG-FORM・LOG-CTX・LOG-OUT）。
+"""ログの形と、口で入れる文脈。仕様書は docs/spec/agent/operation.md の「ログ」。
 
 一件を一行で出す：時刻・レベル・アプリ・ロガーの名前・文のあとに、
 文脈を key=value で並べる。
@@ -16,7 +16,7 @@ from typing import Any, override
 
 APP = "qata-agent"
 
-# 並べる順もこのとおり（LOG-FORM-03）。増やすときは coding-rules.md の「ログ」を先に直す
+# 並べる順もこのとおり。増やすときは coding-rules.md の「ログ」を先に直す
 KEYS = ("operation", "procedure", "step", "run", "code")
 
 # 値は (key, value) の並び。書き換えられない形にして、別の文脈と取り違えないようにする
@@ -33,9 +33,9 @@ def current() -> dict[str, str]:
 
 @contextmanager
 def context(**values: str | int | None) -> Generator[None]:
-    """文脈を足す。抜けたら、足す前に戻す（LOG-CTX-04）。None の値は足さない。"""
+    """文脈を足す。抜けたら、足す前に戻す。None の値は足さない。"""
     unknown = sorted(set(values) - set(KEYS))
-    if unknown:  # LOG-CTX-05
+    if unknown:
         raise ValueError(f"ログの文脈に使えない key: {', '.join(unknown)}")
     merged = dict(_context.get())
     merged.update(
@@ -49,7 +49,7 @@ def context(**values: str | int | None) -> Generator[None]:
 
 
 class Formatter(logging.Formatter):
-    """LOG-FORM の形にする。"""
+    """一件を一行にする。"""
 
     @override
     def format(self, record: logging.LogRecord) -> str:
@@ -66,13 +66,13 @@ class Formatter(logging.Formatter):
             *(f"{key}={value}" for key, value in current().items()),
         ]
         line = " ".join(parts)
-        if record.exc_info:  # LOG-FORM-04：スタックは一行目のあと
+        if record.exc_info:  # スタックは一行目のあと
             line += "\n" + self.formatException(record.exc_info)
         return line
 
 
 def config() -> dict[str, Any]:
-    """uvicorn に渡すログの設定（LOG-OUT-01）。
+    """uvicorn に渡すログの設定。
 
     uvicorn の既定と同じ受け手の分け方で、形だけ変える。
     """

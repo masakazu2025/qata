@@ -18,9 +18,9 @@ from qata_agent.app import create_app
 from .conftest import CONTRACTS
 
 METHODS = {"get", "put", "post", "delete", "patch", "head", "options", "trace"}
-# FastAPI が足す、画面から試すための口。契約の外（SHOT-ROUTE-03）
+# FastAPI が足す、画面から試すためのエンドポイント。契約の外
 FRAMEWORK_PATHS = {"/docs", "/docs/oauth2-redirect", "/redoc", "/openapi.json"}
-# 設計で作ると決めたエンドポイント（SHOT-ROUTE-01・KEY-ROUTE-01・TAP-ROUTE-01）
+# 設計で作ると決めたエンドポイント
 IMPLEMENTED = {
     ("/screenshot", "get"): "getScreenshot",
     ("/key-press", "post"): "pressKey",
@@ -47,7 +47,7 @@ def app_openapi() -> dict[str, Any]:
 
 
 def test_implemented_operations_are_in_contract_and_app():
-    """SHOT-ROUTE-01・KEY-ROUTE-01・TAP-ROUTE-01：作ると決めたものが、同じ id。"""
+    """作ると決めたものが、同じ id。"""
     expected = operations(contract())
     actual = operations(app_openapi())
     for key, operation_id in IMPLEMENTED.items():
@@ -56,12 +56,12 @@ def test_implemented_operations_are_in_contract_and_app():
 
 
 def test_app_operations_are_in_contract():
-    """SHOT-ROUTE-01：アプリの口は、どれも契約にある（契約からはみ出さない）。"""
+    """アプリのエンドポイントは、どれも契約にある（契約からはみ出さない）。"""
     assert operations(app_openapi()).keys() <= operations(contract()).keys()
 
 
 def test_app_responses_are_in_contract():
-    """SHOT-ROUTE-01：アプリの口の応答と応答の形は、どれも契約にある。"""
+    """アプリのエンドポイントの応答と応答の形は、どれも契約にある。"""
     expected = operations(contract())
     for key, op in operations(app_openapi()).items():
         assert op["operationId"] == expected[key]["operationId"], key
@@ -89,14 +89,14 @@ def route_paths(routes: Iterable[object]) -> set[str]:
 
 
 def test_routes_outside_contract_are_framework_only():
-    """SHOT-ROUTE-03：契約にないパスは、FastAPI が足す口だけ。"""
+    """契約にないパスは、FastAPI が足すものだけ。"""
     app = create_app()
     paths = route_paths(app.routes)
     assert paths - set(contract()["paths"]) <= FRAMEWORK_PATHS
 
 
 def test_position_schema_is_same_as_contract():
-    """TAP-BODY-11：POST /tap の本文と応答の形が、契約の screen-position に含まれる。
+    """POST /tap の本文と応答の形が、契約の screen-position に含まれる。
 
     契約に項目が足されても落ちないよう、実装の項目が契約にあるかだけを見る。
     """

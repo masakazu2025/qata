@@ -48,7 +48,7 @@ def listen(port: int) -> socket.socket:
     """待ち受けのソケットを開く。開けなければ、日本語の文を出して終了コード 1 で止まる。
 
     uvicorn に開かせると、英語のエラーの行を出して止まるので、先に自分で開く
-    （docs/design/startup.md の BOOT-CAUSE-03・04）。
+    （docs/adr/0008）。
     """
     sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     try:
@@ -73,7 +73,7 @@ _ACCESS_ARGS = 5
 
 
 class HideQuery(logging.Filter):
-    """uvicorn のアクセスのログから、パスの ? から後ろを外す（ERR-SECRET-01）。"""
+    """uvicorn のアクセスのログから、パスの ? から後ろを外す。"""
 
     def filter(self, record: logging.LogRecord) -> bool:
         args = record.args
@@ -91,7 +91,7 @@ def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
     sock = listen(args.port)
     # uvicorn はログの設定を Config を作るときに入れるので、そのあとに足す
-    # ログは log.py の形で出す（LOG-OUT-01）
+    # ログは log.py の形で出す
     config = uvicorn.Config(
         create_app(), host=HOST, port=args.port, log_config=log.config()
     )

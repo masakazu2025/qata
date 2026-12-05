@@ -49,7 +49,7 @@ def taps() -> Taps:
 
 @pytest.mark.parametrize("path", ["/tap", "/tap?x=1"])
 def test_tap_returns_position(taps: Taps, path: str):
-    """TAP-ROUTE-01・TAP-SEQ-01・TAP-BODY-11：タップできたら 200 とタップした位置。"""
+    """TAP-SEQ-01：タップできたら 200 とタップした位置。"""
     res = client_for(taps).post(path, json={"x": 120, "y": 0})
     assert res.status_code == 200
     assert res.headers["content-type"] == "application/json"
@@ -60,7 +60,7 @@ def test_tap_returns_position(taps: Taps, path: str):
 @pytest.mark.parametrize(
     ("body", "content_type"),
     [
-        pytest.param(b'{"x": 10.0, "y": 1e2}', "application/json", id="TAP-BODY-10"),
+        pytest.param(b'{"x": 10.0, "y": 1e2}', "application/json", id="float-integers"),
         pytest.param(b'{"y": 100, "x": 10}', "text/plain", id="content-type"),
         pytest.param('{"x": 10, "y": 100}'.encode("utf-8-sig"), None, id="bom"),
     ],
@@ -68,7 +68,7 @@ def test_tap_returns_position(taps: Taps, path: str):
 def test_body_variations_are_accepted(
     taps: Taps, body: bytes, content_type: str | None
 ):
-    """TAP-BODY-10・TAP-BODY-01：整数の値の小数、Content-Type なし、BOM も受ける。"""
+    """整数の値の小数、Content-Type なし、BOM も受ける。"""
     headers = {"Content-Type": content_type} if content_type else {}
     res = client_for(taps).post("/tap", content=body, headers=headers)
     assert res.status_code == 200
@@ -78,7 +78,7 @@ def test_body_variations_are_accepted(
 
 
 def test_large_body_is_accepted(taps: Taps):
-    """TAP-RANGE-05：本文の大きさに上限を置かない。"""
+    """本文の大きさに上限を置かない。"""
     body = b'{"x": 1, "y": 2' + b" " * 1_000_000 + b"}"
     assert client_for(taps).post("/tap", content=body).status_code == 200
 
@@ -87,7 +87,7 @@ def test_large_body_is_accepted(taps: Taps):
 def test_method_not_allowed(
     problem_validator: Draft202012Validator, taps: Taps, method: str
 ):
-    """TAP-ROUTE-02・ERR-CAUSE-04：POST 以外は 405、Allow: POST。タップしない。"""
+    """POST 以外は 405、Allow: POST。タップしない。"""
     res = client_for(taps).request(method, "/tap")
     assert res.status_code == 405
     assert res.headers["allow"] == "POST"
@@ -100,7 +100,7 @@ def test_method_not_allowed(
 def test_trailing_slash_is_not_found(
     problem_validator: Draft202012Validator, taps: Taps, method: str
 ):
-    """TAP-ROUTE-03・ERR-CAUSE-03：/tap/ は送り直さずに 404。タップしない。"""
+    """/tap/ は送り直さずに 404。タップしない。"""
     res = client_for(taps).request(
         method, "/tap/", json={"x": 0, "y": 0}, follow_redirects=False
     )
@@ -113,7 +113,7 @@ def test_trailing_slash_is_not_found(
 def test_other_clients_are_refused(
     problem_validator: Draft202012Validator, taps: Taps, host: str
 ):
-    """TAP-ROUTE-04・ERR-CAUSE-01・ERR-CAUSE-02：パスを見る前に 403。タップしない。"""
+    """パスを見る前に 403。タップしない。"""
     res = client_for(taps, client=(host, 50000)).post("/tap", json={"x": 0, "y": 0})
     assert_problem(res, Code.CLIENT_NOT_ALLOWED, problem_validator)
     assert taps.points == []
@@ -131,28 +131,28 @@ def bad(body: bytes, detail: str, id: str) -> object:
 @pytest.mark.parametrize(
     ("body", "detail"),
     [
-        bad(b"", NOT_JSON, "TAP-BODY-01-ERR-CAUSE-30-empty"),
-        bad(b"x=1&y=s3cret", NOT_JSON, "TAP-BODY-01-form"),
-        bad('{"x": 1, "y": 2}'.encode("utf-16"), NOT_JSON, "TAP-BODY-01-utf16"),
-        bad(b"[1, 2]", NOT_OBJECT, "TAP-BODY-02-ERR-CAUSE-31-array"),
-        bad(b"null", NOT_OBJECT, "TAP-BODY-02-null"),
-        bad(b'{"x": 1, "y": 2, "s3cret": 1}', EXTRA, "TAP-BODY-03-ERR-CAUSE-32"),
-        bad(b'{"s3cret": 1}', EXTRA, "TAP-BODY-03-no-xy"),
-        bad(b'{"y": 2}', "要求の本文に x がない", "TAP-BODY-04-ERR-CAUSE-33"),
-        bad(b"{}", "要求の本文に x がない", "TAP-BODY-04-empty"),
-        bad(b'{"x": 1}', "要求の本文に y がない", "TAP-BODY-05-ERR-CAUSE-33"),
-        bad(b'{"x": 1.5, "y": 2}', "x が整数でない", "TAP-BODY-06-ERR-CAUSE-34"),
-        bad(b'{"x": "10", "y": 2}', "x が整数でない", "TAP-BODY-06-string"),
-        bad(b'{"x": true, "y": 2}', "x が整数でない", "TAP-BODY-06-bool"),
-        bad(b'{"x": null, "y": 2}', "x が整数でない", "TAP-BODY-06-null"),
-        bad(b'{"x": [1], "y": 2}', "x が整数でない", "TAP-BODY-06-array"),
-        bad(b'{"x": NaN, "y": 2}', "x が整数でない", "TAP-BODY-06-nan"),
-        bad(b'{"x": Infinity, "y": 2}', "x が整数でない", "TAP-BODY-06-inf"),
-        bad(b'{"x": -1, "y": 2}', "x が負の数", "TAP-BODY-07-ERR-CAUSE-35"),
-        bad(b'{"x": -1.0, "y": -1}', "x が負の数", "TAP-BODY-07-float"),
-        bad(b'{"x": 1, "y": 0.5}', "y が整数でない", "TAP-BODY-08-ERR-CAUSE-34"),
-        bad(b'{"x": 1, "y": false}', "y が整数でない", "TAP-BODY-08-bool"),
-        bad(b'{"x": 1, "y": -7}', "y が負の数", "TAP-BODY-09-ERR-CAUSE-35"),
+        bad(b"", NOT_JSON, "empty"),
+        bad(b"x=1&y=s3cret", NOT_JSON, "form"),
+        bad('{"x": 1, "y": 2}'.encode("utf-16"), NOT_JSON, "utf16"),
+        bad(b"[1, 2]", NOT_OBJECT, "array"),
+        bad(b"null", NOT_OBJECT, "null"),
+        bad(b'{"x": 1, "y": 2, "s3cret": 1}', EXTRA, "extra-field"),
+        bad(b'{"s3cret": 1}', EXTRA, "no-xy"),
+        bad(b'{"y": 2}', "要求の本文に x がない", "no-x"),
+        bad(b"{}", "要求の本文に x がない", "empty-object"),
+        bad(b'{"x": 1}', "要求の本文に y がない", "no-y"),
+        bad(b'{"x": 1.5, "y": 2}', "x が整数でない", "x-fraction"),
+        bad(b'{"x": "10", "y": 2}', "x が整数でない", "x-string"),
+        bad(b'{"x": true, "y": 2}', "x が整数でない", "x-bool"),
+        bad(b'{"x": null, "y": 2}', "x が整数でない", "x-null"),
+        bad(b'{"x": [1], "y": 2}', "x が整数でない", "x-array"),
+        bad(b'{"x": NaN, "y": 2}', "x が整数でない", "x-nan"),
+        bad(b'{"x": Infinity, "y": 2}', "x が整数でない", "x-inf"),
+        bad(b'{"x": -1, "y": 2}', "x が負の数", "x-negative"),
+        bad(b'{"x": -1.0, "y": -1}', "x が負の数", "x-negative-float"),
+        bad(b'{"x": 1, "y": 0.5}', "y が整数でない", "y-fraction"),
+        bad(b'{"x": 1, "y": false}', "y が整数でない", "y-bool"),
+        bad(b'{"x": 1, "y": -7}', "y が負の数", "y-negative"),
     ],
 )
 def test_invalid_body(
@@ -162,7 +162,7 @@ def test_invalid_body(
     body: bytes,
     detail: str,
 ):
-    """TAP-SEQ-02・ERR-SECRET-02：本文の誤りは 400。タップしない。値は載せない。"""
+    """TAP-SEQ-02：本文の誤りは 400。タップしない。値は載せない。"""
     res = client_for(taps).post(
         "/tap", content=body, headers={"Content-Type": "application/json"}
     )
@@ -176,9 +176,9 @@ def test_invalid_body(
 @pytest.mark.parametrize(
     "state",
     [
-        pytest.param(ScreenState.LOCKED, id="ERR-CAUSE-36"),
-        pytest.param(ScreenState.DISCONNECTED, id="ERR-CAUSE-37"),
-        pytest.param(ScreenState.LOGGED_OFF, id="ERR-CAUSE-38"),
+        pytest.param(ScreenState.LOCKED, id="locked"),
+        pytest.param(ScreenState.DISCONNECTED, id="disconnected"),
+        pytest.param(ScreenState.LOGGED_OFF, id="logged-off"),
     ],
 )
 def test_not_deliverable_is_input_failed(
@@ -216,7 +216,7 @@ def test_not_deliverable_is_input_failed(
 def test_tap_errors_become_problems(
     problem_validator: Draft202012Validator, error: Exception, code: Code
 ):
-    """TAP-SEQ-04・TAP-SEQ-05・ERR-CAUSE-39・ERR-CAUSE-41：例外の文が detail になる。"""
+    """TAP-SEQ-04・TAP-SEQ-05：例外の文が detail になる。"""
 
     def tap(x: int, y: int) -> None:
         raise error
@@ -256,7 +256,7 @@ def test_timeout_then_busy_then_recovers(
 ):
     """TAP-SEQ-06・TAP-SEQ-07・TAP-WAIT-01・TAP-WAIT-02・TAP-WAIT-03。
 
-    ERR-CAUSE-43・ERR-CAUSE-44：上限を過ぎたら 503、残っている間も 503、終われば戻る。
+    上限を過ぎたら 503、残っている間も 503、終われば戻る。
     """
     app = create_app(tap=gate, input_timeout=0.3)
     client = make_client(app)
@@ -309,13 +309,13 @@ def test_stuck_press_does_not_block_tap(taps: Taps):
 
 
 def test_tap_timeout_is_shorter_than_server():
-    """TAP-RANGE-02：上限はキーと同じ 5 秒で、qata-server が待つ 15 秒より短い。"""
+    """上限はキーと同じ 5 秒で、qata-server が待つ 15 秒より短い。"""
     runner: TimedRunner = create_app().state.tap.runner
     assert runner.timeout == PRESS_TIMEOUT == 5.0
 
 
 def test_tap_thread_has_operation(lines: Lines):
-    """LOG-CTX-07・LOG-LEVEL-09：処理のスレッドにも operation。前とあとに info。"""
+    """処理のスレッドにも operation。前とあとに info。"""
     seen: list[dict[str, str]] = []
 
     def tap(x: int, y: int) -> None:
@@ -347,7 +347,7 @@ def test_tap_thread_has_operation(lines: Lines):
 def test_errors_are_warned_with_operation_and_code(
     lines: Lines, body: dict[str, int], error: Exception | None, code: str
 ):
-    """LOG-LEVEL-08：tap のエラーの警告に operation と code。"""
+    """tap のエラーの警告に operation と code。"""
 
     def tap(x: int, y: int) -> None:
         if error:
