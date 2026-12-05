@@ -61,10 +61,11 @@ const log = (msg) => {
   console.error(line);
   appendFileSync(LOG, line + "\n");
 };
-// 回をまたいで持ち越すのは、済んだステップだけ。止めた流れは人の判断の issue から、失敗の数はこの回だけで数える
+// 回をまたいで持ち越すのは、済んだステップと、PR を一本終えたセッションの名前（続けずに新しく立てる。1 PR 1 セッション、.claude/lead/sessions.md）。
+// 止めた流れは人の判断の issue から、失敗の数はこの回だけで数える
 const STATE = join(DIR, "state.json");
 const saved = existsSync(STATE) ? JSON.parse(readFileSync(STATE, "utf8")) : {};
-const state = { done: saved.done ?? [] };
+const state = { done: saved.done ?? [], finished: saved.finished ?? [] };
 const saveState = () => writeFileSync(STATE, JSON.stringify(state, null, 2) + "\n");
 const fails = {};
 const blockedThisRun = {}; // ステップの番号 → 理由
@@ -142,7 +143,9 @@ function parseReply(text = "") {
   return {
     status: status.startsWith("終わった")
       ? "done"
-      : status.startsWith("人の確かめ待ち")
+      : status.startsWith("PR を一本終えた")
+        ? "next"
+        : status.startsWith("人の確かめ待ち")
         ? "awaiting"
         : status.startsWith("人に聞く")
           ? "blocked"
@@ -153,13 +156,14 @@ function parseReply(text = "") {
   };
 }
 
-// 続けるセッションがあれば続け、なければ使っていない名前で立てる（sessionId のない記録や消した記録の名前は使わない）
+// 続けるセッションがあれば続け、なければ使っていない名前で立てる（sessionId のない記録や消した記録、PR を終えたセッションの名前は使わない）
 function sessionFor(group) {
   const base = group.length === 1 ? `step-${group[0].no}` : `steps-${group.map((s) => s.no).join("-")}`;
   for (let k = 1; ; k++) {
     const name = k === 1 ? base : `${base}-${k}`;
     const rec = findRecord(name);
     if (!rec || rec.legacy) return { name };
+    if (state.finished.includes(name)) continue;
     if (rec.sessionId && !rec.removed) return { resumeKey: name };
     // 一言も返らずに止まった記録は、worktree を片づけて次の名前にする（変更が残っていれば git が断るので、そのときは残す）
     if (!rec.removed && !DRY) {
@@ -272,10 +276,18 @@ async function main() {
       reason = `利用の上限から戻れなかった（${out.detail ?? "?"}）`;
       break;
     }
+    const sessionName = target.name ?? target.resumeKey;
+    if (["done", "next", "awaiting"].includes(parsed.status)) {
+      // PR を一本扱い終えたセッションは、次から続けない（人の確かめの指摘は、窓口が --resume で渡す）
+      state.finished.push(sessionName);
+      saveState();
+    }
     if (parsed.status === "done") {
       state.done.push(...group.map((s) => s.no));
       delete fails[key];
       saveState();
+    } else if (parsed.status === "next") {
+      delete fails[key]; // 同じステップを、次のループで新しいセッションで続ける
     } else if (parsed.status === "awaiting") {
       // 要件の PR と要件を閉じる PR は人が見てからマージする。次はその上に作るので、ここで止める
       reason = `ステップ ${label} の PR が、人の確かめ待ち（${parsed.line}）`;
