@@ -31,7 +31,7 @@ const plain: Procedure = {
 };
 
 // 手順の中身
-it("DETAIL-VIEW-01 DETAIL-STATE-01 読み込み中を出し、返ったら中身にする", async () => {
+it("DETAIL-STATE-01 読み込み中を出し、返ったら中身にする", async () => {
   const response = deferred();
   const calls = mockServer(() => response.promise);
   renderApp(detailPath("W"));
@@ -43,7 +43,7 @@ it("DETAIL-VIEW-01 DETAIL-STATE-01 読み込み中を出し、返ったら中身
   expect(calls[0]?.url.pathname).toBe("/api/procedures/W");
 });
 
-it("DETAIL-VIEW-02 DETAIL-VIEW-03 名前・説明・パラメータ・再生の欄・操作を出す", async () => {
+it("名前・説明・パラメータ・再生の欄・操作を出す", async () => {
   mockServer(() => json(withParameters));
   renderApp(detailPath("W"));
 
@@ -65,7 +65,7 @@ it("DETAIL-VIEW-02 DETAIL-VIEW-03 名前・説明・パラメータ・再生の�
   expect(screen.getByRole("link", { name: "一覧に戻る" })).toBeInTheDocument();
 });
 
-it("DETAIL-VIEW-04 パラメータがなければ、パラメータの節と入力欄を出さない", async () => {
+it("パラメータがなければ、パラメータの節と入力欄を出さない", async () => {
   mockServer(() => json(plain));
   renderApp(detailPath("S"));
 
@@ -76,7 +76,7 @@ it("DETAIL-VIEW-04 パラメータがなければ、パラメータの節と入�
   expect(screen.getByRole("button", { name: "再生する" })).toBeInTheDocument();
 });
 
-it("DETAIL-CAUSE-01 DETAIL-STATE-02 DETAIL-STATE-04 ない手順は、ないことと一覧に戻る手段を出す", async () => {
+it("DETAIL-STATE-02 ない手順は、ないことと一覧に戻る手段を出す", async () => {
   mockServer((call) =>
     call.url.pathname === "/api/procedures"
       ? json({ procedures: [] })
@@ -95,17 +95,17 @@ it("DETAIL-CAUSE-01 DETAIL-STATE-02 DETAIL-STATE-04 ない手順は、ないこ�
 
 it.each([
   {
-    id: "DETAIL-CAUSE-02 DETAIL-STATE-03",
+    id: "DETAIL-STATE-03",
     respond: () => problem(403, "origin_not_allowed", "断りました"),
     shown: ["origin_not_allowed", "断りました"],
   },
   {
-    id: "DETAIL-CAUSE-03",
+    id: "読めない応答",
     respond: () => json({ name: "W" }),
     shown: ["返った内容を読めませんでした（HTTP 200）"],
   },
   {
-    id: "DETAIL-CAUSE-04",
+    id: "応答がない",
     respond: unreachable,
     shown: ["qata-server につながりません"],
   },

@@ -1,4 +1,4 @@
-// 作る画面（docs/design/procedure-edit.md）
+// 作る画面（docs/spec/web/edit.md）
 import { useNavigate } from "@tanstack/react-router";
 
 import { ProcedureJsonForm } from "./ProcedureJsonForm";

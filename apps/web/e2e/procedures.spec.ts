@@ -1,11 +1,11 @@
-// 一覧と中身の流れ（docs/design/app-shell.md・procedure-list.md・procedure-detail.md）
+// 一覧と中身の流れ（docs/spec/web/open.md・list.md・detail.md）
 import { expect, test } from "@playwright/test";
 
 import { mockApi, NAMES } from "./mockApi";
 
 const NOTEPAD = "メモ帳 #1 ?50%";
 
-test("APP-ORIGIN-02 APP-SEQ-01 リクエストは、画面を配ったオリジンにだけ送る", async ({
+test("APP-SEQ-01 リクエストは、画面を配ったオリジンにだけ送る", async ({
   page,
   baseURL,
 }) => {
@@ -24,7 +24,7 @@ test("APP-ORIGIN-02 APP-SEQ-01 リクエストは、画面を配ったオリジ�
   expect(urls).toContain(`${String(baseURL)}/api/procedures/W`);
 });
 
-test("APP-URL-01 LIST-VIEW-02 入口は、返った順の一覧", async ({ page }) => {
+test("入口は、返った順の一覧", async ({ page }) => {
   await mockApi(page);
 
   await page.goto("/");
@@ -34,7 +34,7 @@ test("APP-URL-01 LIST-VIEW-02 入口は、返った順の一覧", async ({ page 
   ).toHaveText(NAMES);
 });
 
-test("APP-URL-02 APP-URL-03 記号と日本語の名前を開き、読み直し・貼り直しで同じ中身", async ({
+test("記号と日本語の名前を開き、読み直し・貼り直しで同じ中身", async ({
   page,
 }) => {
   await mockApi(page);
@@ -61,9 +61,7 @@ test("APP-URL-02 APP-URL-03 記号と日本語の名前を開き、読み直し�
   await expect(heading).toHaveText(NOTEPAD);
 });
 
-test("DETAIL-NAME-02 DETAIL-OP-06 呼ぶ手順の名前から、その中身に移る", async ({
-  page,
-}) => {
+test("呼ぶ手順の名前から、その中身に移る", async ({ page }) => {
   await mockApi(page);
   await page.goto("/#/procedures/C");
 
@@ -79,7 +77,7 @@ test("DETAIL-NAME-02 DETAIL-OP-06 呼ぶ手順の名前から、その中身に�
   await expect(page.getByLabel("ms（integer）")).toBeVisible();
 });
 
-test("APP-URL-04 ない名前は、ないことと一覧に戻る手段", async ({ page }) => {
+test("ない名前は、ないことと一覧に戻る手段", async ({ page }) => {
   await mockApi(page);
   await page.goto("/#/procedures/NoSuch");
 
@@ -98,9 +96,7 @@ for (const hash of [
   "#/procedures/..",
   "#/procedures/%2E%2E",
 ]) {
-  test(`APP-URL-05 APP-URL-06 APP-URL-07 ${hash} でも画面が出て、別のパスを呼ばない`, async ({
-    page,
-  }) => {
+  test(`${hash} でも画面が出て、別のパスを呼ばない`, async ({ page }) => {
     const apiPaths: string[] = [];
     page.on("request", (request) => {
       const { pathname } = new URL(request.url());

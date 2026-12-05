@@ -19,7 +19,7 @@ async function openWith(text: string) {
   return view;
 }
 
-it("EDIT-VIEW-01 入力欄・保存・取りやめるを出し、開いただけでは呼ばない", async () => {
+it("入力欄・保存・取りやめるを出し、開いただけでは呼ばない", async () => {
   const { calls } = serveProcedures(() => saved("a", 201));
   renderApp("/new");
 
@@ -29,7 +29,7 @@ it("EDIT-VIEW-01 入力欄・保存・取りやめるを出し、開いただけ
   expect(calls).toHaveLength(0);
 });
 
-it("EDIT-VIEW-02 ひな形は、名前が空の字下げした手順の JSON", async () => {
+it("ひな形は、名前が空の字下げした手順の JSON", async () => {
   serveProcedures(() => saved("a", 201));
   renderApp("/new");
 
@@ -57,7 +57,7 @@ interface OperationShape {
   };
 }
 
-it("EDIT-VIEW-03 書ける操作・引数・キーの名前・参照の書き方を読める", async () => {
+it("書ける操作・引数・キーの名前・参照の書き方を読める", async () => {
   const procedure = contract("procedure.schema.json") as {
     properties: { operations: { items: { oneOf: OperationShape[] } } };
   };
@@ -95,7 +95,7 @@ function limits(file: string, ...path: (string | number)[]): Limits {
   return at as unknown as Limits;
 }
 
-it("EDIT-VIEW-03 上限の数は、今の契約と同じ", async () => {
+it("上限の数は、今の契約と同じ", async () => {
   const of = (...path: (string | number)[]) =>
     limits("procedure.schema.json", ...path);
   const name = of("properties", "name");
@@ -138,26 +138,23 @@ it.each([
   { label: "JSON でない文字", text: "{" },
   { label: "空", text: "" },
   { label: "前後の空白と知らない欄", text: '  {"extra": 1,\n "name":"a"}  \n' },
-])(
-  "EDIT-SEQ-02 EDIT-BODY-01 EDIT-BODY-03 $label もそのまま本文にして送る",
-  async ({ text }) => {
-    const { writes } = serveProcedures(() => problem(400, "invalid_arguments"));
-    const { user } = await openWith(text);
+])("EDIT-SEQ-02 $label もそのまま本文にして送る", async ({ text }) => {
+  const { writes } = serveProcedures(() => problem(400, "invalid_arguments"));
+  const { user } = await openWith(text);
 
-    await user.click(saveButton());
-    await screen.findByRole("alert");
+  await user.click(saveButton());
+  await screen.findByRole("alert");
 
-    expect(writes()).toHaveLength(1);
-    expect(writes()[0]).toMatchObject({
-      method: "POST",
-      contentType: "application/json",
-      body: text,
-    });
-    expect(writes()[0]?.url.pathname).toBe("/api/procedures");
-  },
-);
+  expect(writes()).toHaveLength(1);
+  expect(writes()[0]).toMatchObject({
+    method: "POST",
+    contentType: "application/json",
+    body: text,
+  });
+  expect(writes()[0]?.url.pathname).toBe("/api/procedures");
+});
 
-it("EDIT-VIEW-05 EDIT-STATE-01 EDIT-STATE-05 EDIT-STATE-06 EDIT-STATE-07 保存中は押せず、二度押しでも一回だけ呼ぶ", async () => {
+it("EDIT-STATE-01 EDIT-STATE-05 EDIT-STATE-06 EDIT-STATE-07 保存中は押せず、二度押しでも一回だけ呼ぶ", async () => {
   const response = deferred();
   const { writes } = serveProcedures(() => response.promise);
   await openWith("{}");
@@ -199,7 +196,7 @@ it.each([
   },
 );
 
-it("EDIT-NAV-08 作れた後に戻っても、作る画面には戻らない", async () => {
+it("作れた後に戻っても、作る画面には戻らない", async () => {
   serveProcedures(() => saved("S1", 201));
   const { user, router } = renderApp("/");
   await user.click(await screen.findByRole("link", { name: "手順を作る" }));
@@ -217,12 +214,12 @@ const UNKNOWN = "保存されたかどうか分かりません。一覧で確か
 
 it.each([
   {
-    id: "EDIT-CAUSE-01 EDIT-SEQ-04",
+    id: "EDIT-SEQ-04",
     respond: () => problem(400, "invalid_arguments", "1 番目の操作"),
     shown: ["保存は断られました", "invalid_arguments", "1 番目の操作"],
   },
   {
-    id: "EDIT-CAUSE-02",
+    id: "procedure_already_exists",
     respond: () => problem(409, "procedure_already_exists"),
     shown: ["保存は断られました", "procedure_already_exists"],
   },
@@ -232,27 +229,27 @@ it.each([
     "procedure_too_large",
     "procedure_values_mismatch",
   ].map((code) => ({
-    id: `EDIT-CAUSE-03 ${code}`,
+    id: code,
     respond: () => problem(422, code),
     shown: ["保存は断られました", code],
   })),
   {
-    id: "EDIT-CAUSE-05",
+    id: "internal_error",
     respond: () => problem(500, "internal_error"),
     shown: ["保存は断られました", "internal_error"],
   },
   {
-    id: "EDIT-CAUSE-06 Problem でないエラー",
+    id: "Problem でないエラー",
     respond: () => new Response("<html>", { status: 502 }),
     shown: ["返った内容を読めませんでした（HTTP 502）", UNKNOWN],
   },
   {
-    id: "EDIT-CAUSE-06 name のない 201",
+    id: "name のない 201",
     respond: () => new Response("{}", { status: 201 }),
     shown: ["返った内容を読めませんでした（HTTP 201）", UNKNOWN],
   },
   {
-    id: "EDIT-CAUSE-07",
+    id: "応答がない",
     respond: unreachable,
     shown: ["結果が返りませんでした", UNKNOWN],
   },
@@ -294,7 +291,7 @@ it("EDIT-STATE-01 EDIT-STATE-03 失敗の表示は、書き換えても残り、
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-it("EDIT-NAV-06 EDIT-STATE-02 取りやめると、呼ばずに一覧に移る", async () => {
+it("EDIT-STATE-02 取りやめると、呼ばずに一覧に移る", async () => {
   const { writes } = serveProcedures(() => saved("a", 201));
   const { user, router } = await openWith('{"name": "a"}');
 

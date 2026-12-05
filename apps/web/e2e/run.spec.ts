@@ -29,7 +29,7 @@ function grayPng(width: number, height: number): Buffer {
   ]);
 }
 
-test("RUN-SEQ-03 RUN-STATE-09 RUN-CONFIRM-05 キーボードだけで、値を入れて確かめて再生する", async ({
+test("RUN-SEQ-03 キーボードだけで、値を入れて確かめて再生する", async ({
   page,
 }) => {
   const bodies: unknown[] = [];
@@ -67,9 +67,7 @@ test("RUN-SEQ-03 RUN-STATE-09 RUN-CONFIRM-05 キーボードだけで、値を�
   expect(bodies).toEqual([{ values: { ms: 1000 } }]);
 });
 
-test("RUN-RESULT-01 撮った画像は、番号を付けて画面の幅に収まる", async ({
-  page,
-}) => {
+test("撮った画像は、番号を付けて画面の幅に収まる", async ({ page }) => {
   await page.setViewportSize({ width: 400, height: 700 });
   const data = grayPng(1920, 1080).toString("base64");
   const image = { media_type: "image/png", data };
@@ -130,9 +128,7 @@ test("RUN-STATE-04 始めるをダブルクリックしても、呼ぶのは一�
   expect(posts).toBe(1);
 });
 
-test("RUN-RESULT-05 接続が切れたら、返らなかったことを出す", async ({
-  page,
-}) => {
+test("接続が切れたら、返らなかったことを出す", async ({ page }) => {
   await mockApi(page, (route) => route.abort("connectionreset"));
   await page.goto("/#/procedures/C");
 

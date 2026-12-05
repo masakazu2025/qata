@@ -1,6 +1,6 @@
 import { QueryClient } from "@tanstack/react-query";
 
-// サーバーのデータの読み方（docs/design/app-shell.md の APP-QUERY）
+// サーバーのデータの読み方（docs/adr/0001）
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {

@@ -1,4 +1,4 @@
-// 呼び先と、応答の見分け（docs/design/app-shell.md の APP-ORIGIN・APP-RES）
+// 呼び先と、応答の見分け（docs/spec/web/open.md、docs/design/app-shell.md の APP-RES）
 import { expect, it } from "vitest";
 
 import { apiClient } from "@/api/client";
@@ -22,7 +22,7 @@ async function failureOf(promise: Promise<unknown>) {
 }
 
 // 呼び先
-it("APP-ORIGIN-01 APP-ORIGIN-03 ページのオリジンの /api/ を呼び、転送は追わない", async () => {
+it("ページのオリジンの /api/ を呼び、転送は追わない", async () => {
   const calls = mockServer(() => json({ procedures: [] }));
 
   await list();
@@ -52,14 +52,24 @@ it.each([{ detail: "断りました" }, { detail: undefined }])(
 );
 
 it.each([
-  { label: "HTML のエラー", status: 502, body: "<html>" },
-  { label: "空のエラー", status: 500, body: "" },
-  { label: "code のないエラー", status: 400, body: '{"detail":"x"}' },
-  { label: "JSON でない成功", status: 200, body: "<html>" },
-  { label: "空の成功", status: 200, body: "" },
-  { label: "欄の足りない成功", status: 200, body: "{}" },
-  { label: "欄の型が違う成功", status: 200, body: '{"procedures":[1]}' },
-])("APP-RES-03 $label は読めない応答", async ({ status, body }) => {
+  { id: "APP-RES-03", label: "HTML のエラー", status: 502, body: "<html>" },
+  { id: "APP-RES-03", label: "空のエラー", status: 500, body: "" },
+  {
+    id: "APP-RES-03",
+    label: "code のないエラー",
+    status: 400,
+    body: '{"detail":"x"}',
+  },
+  { id: "APP-RES-06", label: "JSON でない成功", status: 200, body: "<html>" },
+  { id: "APP-RES-06", label: "空の成功", status: 200, body: "" },
+  { id: "APP-RES-06", label: "欄の足りない成功", status: 200, body: "{}" },
+  {
+    id: "APP-RES-06",
+    label: "欄の型が違う成功",
+    status: 200,
+    body: '{"procedures":[1]}',
+  },
+])("$id $label は読めない応答", async ({ status, body }) => {
   mockServer(() => new Response(body, { status }));
 
   expect(await failureOf(list())).toEqual({ kind: "unreadable", status });

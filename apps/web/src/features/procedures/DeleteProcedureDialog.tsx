@@ -1,4 +1,4 @@
-// 消す前の確かめの表示（docs/design/procedure-rename-delete.md）。初めのフォーカスは「取りやめる」
+// 消す前の確かめの表示（docs/spec/web/functions/delete.md）。初めのフォーカスは「取りやめる」
 import { useState } from "react";
 
 import {

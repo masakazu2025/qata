@@ -1,4 +1,4 @@
-// 応答の本文に、画面が使う欄があるかの確かめ（docs/design/app-shell.md の「要る欄」）
+// 応答の本文に、画面が使う欄があるかの確かめ（docs/design/app-shell.md の「本文が合う」）
 import { isRecord } from "./apiResult";
 import type {
   Procedure,

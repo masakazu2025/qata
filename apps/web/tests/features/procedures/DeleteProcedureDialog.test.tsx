@@ -25,7 +25,7 @@ async function openDialog(name = "W") {
   return { ...view, dialog, button };
 }
 
-it("MANAGE-VIEW-03 MANAGE-VIEW-04 MANAGE-STATE-01 名前と戻せないことを出し、初めのフォーカスは取りやめる", async () => {
+it("MANAGE-STATE-01 名前と戻せないことを出し、初めのフォーカスは取りやめる", async () => {
   const { writes } = serveProcedures(noContent);
   const { dialog, button } = await openDialog(NAME);
 
@@ -36,7 +36,7 @@ it("MANAGE-VIEW-03 MANAGE-VIEW-04 MANAGE-STATE-01 名前と戻せないことを
   expect(writes()).toHaveLength(0);
 });
 
-it("MANAGE-BODY-02 MANAGE-SEQ-03 MANAGE-NAME-04 MANAGE-STATE-07 本文なしの DELETE をして、一覧に移る", async () => {
+it("MANAGE-SEQ-03 MANAGE-STATE-07 本文なしの DELETE をして、一覧に移る", async () => {
   const { writes } = serveProcedures(noContent);
   const { button, user, router } = await openDialog(NAME);
 
@@ -56,7 +56,7 @@ it("MANAGE-BODY-02 MANAGE-SEQ-03 MANAGE-NAME-04 MANAGE-STATE-07 本文なしの 
   );
 });
 
-it("MANAGE-NAME-05 消せた後に戻っても、消した手順の画面には戻らない", async () => {
+it("消せた後に戻っても、消した手順の画面には戻らない", async () => {
   serveProcedures(noContent);
   const { user, router } = renderApp("/new");
   await screen.findByRole("heading", { level: 1, name: "手順を作る" });
@@ -73,7 +73,7 @@ it("MANAGE-NAME-05 消せた後に戻っても、消した手順の画面には�
   ).toBeInTheDocument();
 });
 
-it("MANAGE-VIEW-06 MANAGE-STATE-02 MANAGE-STATE-05 MANAGE-STATE-06 呼んでいる間は押せず閉じず、一回だけ呼ぶ", async () => {
+it("MANAGE-STATE-02 MANAGE-STATE-05 MANAGE-STATE-06 呼んでいる間は押せず閉じず、一回だけ呼ぶ", async () => {
   const response = deferred();
   const { writes } = serveProcedures(() => response.promise);
   const { button, user } = await openDialog();
@@ -95,27 +95,27 @@ const UNKNOWN = "消されたかどうか分かりません。";
 
 it.each([
   {
-    id: "MANAGE-CAUSE-05 MANAGE-SEQ-04",
+    id: "MANAGE-SEQ-04",
     respond: () => problem(409, "procedure_in_use", "呼んでいる手順：C"),
     shown: ["消すのは断られました", "procedure_in_use", "呼んでいる手順：C"],
   },
   {
-    id: "MANAGE-CAUSE-06",
+    id: "procedure_not_found",
     respond: () => problem(404, "procedure_not_found"),
     shown: ["消すのは断られました", "procedure_not_found"],
   },
   {
-    id: "MANAGE-CAUSE-07 204 でない 2xx",
+    id: "204 でない 2xx",
     respond: () => json({ name: "W" }),
     shown: ["返った内容を読めませんでした（HTTP 200）", UNKNOWN],
   },
   {
-    id: "MANAGE-CAUSE-07 Problem でないエラー",
+    id: "Problem でないエラー",
     respond: () => new Response("<html>", { status: 502 }),
     shown: ["返った内容を読めませんでした（HTTP 502）", UNKNOWN],
   },
   {
-    id: "MANAGE-CAUSE-08",
+    id: "応答がない",
     respond: unreachable,
     shown: ["結果が返りませんでした", UNKNOWN],
   },
@@ -166,7 +166,7 @@ it("MANAGE-STATE-09 呼んでいる間に離れたら、後で返っても画面
   expect(router.history.location.pathname).toBe("/new");
 });
 
-it("MANAGE-VIEW-01 EDIT-NAV-02 中身を読めたときだけ、直す・名前を直す・消すを置く", async () => {
+it("中身を読めたときだけ、直す・名前を直す・消すを置く", async () => {
   const response = deferred();
   mockServer(() => response.promise);
   renderApp(detailPath("W"));
@@ -197,7 +197,7 @@ async function startRun() {
   return { ...view, writes };
 }
 
-it("MANAGE-VIEW-07 EDIT-NAV-02 再生を待つ間も、直す画面に移れる", async () => {
+it("再生を待つ間も、直す画面に移れる", async () => {
   const { user, router } = await startRun();
 
   await user.click(screen.getByRole("link", { name: "直す" }));
@@ -209,17 +209,14 @@ it("MANAGE-VIEW-07 EDIT-NAV-02 再生を待つ間も、直す画面に移れる"
 it.each([
   { open: "名前を直す", confirm: "直す", method: "PATCH" },
   { open: "消す", confirm: "消す", method: "DELETE" },
-])(
-  "MANAGE-VIEW-07 再生を待つ間も、$open ができる",
-  async ({ open, confirm, method }) => {
-    const { user, writes } = await startRun();
+])("再生を待つ間も、$open ができる", async ({ open, confirm, method }) => {
+  const { user, writes } = await startRun();
 
-    await user.click(screen.getByRole("button", { name: open }));
-    const dialog = await screen.findByRole("alertdialog");
-    await user.click(within(dialog).getByRole("button", { name: confirm }));
-    await settle();
+  await user.click(screen.getByRole("button", { name: open }));
+  const dialog = await screen.findByRole("alertdialog");
+  await user.click(within(dialog).getByRole("button", { name: confirm }));
+  await settle();
 
-    expect(writes().map((call) => call.method)).toEqual(["POST", method]);
-    expect(screen.queryByText("再生しています")).toBeNull();
-  },
-);
+  expect(writes().map((call) => call.method)).toEqual(["POST", method]);
+  expect(screen.queryByText("再生しています")).toBeNull();
+});

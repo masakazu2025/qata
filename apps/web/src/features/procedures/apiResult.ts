@@ -1,4 +1,4 @@
-// REST の応答の見分け（docs/design/app-shell.md の APP-RES）
+// REST の応答の見分け（docs/design/app-shell.md の「応答の判別」）
 
 export type Failure =
   | { kind: "problem"; code: string; detail: string | undefined }

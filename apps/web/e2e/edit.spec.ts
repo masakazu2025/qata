@@ -5,7 +5,7 @@ import { mockStore } from "./mockStore";
 
 const NOTEPAD = "メモ帳 #1 ?50%";
 
-test("APP-URL-08 APP-URL-09 EDIT-NAV-03 EDIT-NAV-05 作って直し、読み直しても同じ画面", async ({
+test("EDIT-NAV-03 EDIT-NAV-05 作って直し、読み直しても同じ画面", async ({
   page,
   baseURL,
 }) => {
@@ -52,9 +52,7 @@ test("APP-URL-08 APP-URL-09 EDIT-NAV-03 EDIT-NAV-05 作って直し、読み直�
   expect(urls.filter((each) => new URL(each).origin !== baseURL)).toEqual([]);
 });
 
-test("MANAGE-NAME-01 MANAGE-NAME-04 MANAGE-VIEW-04 キーボードで名前を直し、消す", async ({
-  page,
-}) => {
+test("MANAGE-NAME-01 キーボードで名前を直し、消す", async ({ page }) => {
   const sent = await mockStore(page, [NOTEPAD]);
   await page.goto(`/#/procedures/${encodeURIComponent(NOTEPAD)}`);
 
@@ -90,9 +88,7 @@ test("MANAGE-NAME-01 MANAGE-NAME-04 MANAGE-VIEW-04 キーボードで名前を�
   await expect(page.getByText("保存した手順がありません。")).toBeVisible();
 });
 
-test("EDIT-CAUSE-02 EDIT-NAV-06 断られたら文字を残し、取りやめると一覧に戻る", async ({
-  page,
-}) => {
+test("断られたら文字を残し、取りやめると一覧に戻る", async ({ page }) => {
   await mockStore(page, ["S1"]);
   await page.goto("/#/new");
   const editor = page.getByRole("textbox", { name: "手順の JSON" });

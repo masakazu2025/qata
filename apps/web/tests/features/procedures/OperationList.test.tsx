@@ -1,4 +1,4 @@
-// 操作の出し方（docs/design/procedure-detail.md の DETAIL-OP・DETAIL-NAME）
+// 操作の出し方（docs/spec/web/detail.md、docs/design/procedure-detail.md の DETAIL-OP）
 import { screen, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 
@@ -19,31 +19,31 @@ const ref = (parameter: string) => ({ parameter });
 // 操作の出し方
 it.each([
   {
-    id: "DETAIL-OP-01",
+    id: "DETAIL-OP-10",
     operation: "take_screenshot",
     args: {},
     text: "1.take_screenshot",
   },
   {
-    id: "DETAIL-OP-02",
+    id: "DETAIL-OP-10",
     operation: "press_key",
     args: { key: "KeyA" },
     text: "1.press_keyKeyA",
   },
   {
-    id: "DETAIL-OP-03",
+    id: "DETAIL-OP-10",
     operation: "tap_screen",
     args: { x: 10, y: 20 },
     text: "1.tap_screen位置 (10, 20)",
   },
   {
-    id: "DETAIL-OP-04",
+    id: "DETAIL-OP-10",
     operation: "wait",
     args: { milliseconds: 20000 },
     text: "1.wait20000 ミリ秒",
   },
   {
-    id: "DETAIL-OP-05",
+    id: "DETAIL-OP-10",
     operation: "call_procedure",
     args: { name: "A" },
     text: "1.call_procedure呼ぶ手順 A",
@@ -57,7 +57,7 @@ it.each([
   },
 );
 
-it("DETAIL-OP-06 渡す値を並べ、文字は引用符で囲んで整数と見分ける", async () => {
+it("DETAIL-OP-10 渡す値を並べ、文字は引用符で囲んで整数と見分ける", async () => {
   const row = await showOperation({
     operation: "call_procedure",
     arguments: {
@@ -96,7 +96,7 @@ it.each([
   },
 );
 
-it("DETAIL-OP-07 書いたとおりの値には、パラメータの札を付けない", async () => {
+it("DETAIL-OP-10 書いたとおりの値には、パラメータの札を付けない", async () => {
   const row = await showOperation({
     operation: "press_key",
     arguments: { key: "KeyA" },
@@ -136,7 +136,7 @@ it.each([
 );
 
 it.each([".", ".."])(
-  "DETAIL-NAME-01 呼ぶ手順の名前が %s なら、リンクにしない",
+  "呼ぶ手順の名前が %s なら、リンクにしない",
   async (name) => {
     const row = await showOperation({
       operation: "call_procedure",
@@ -148,7 +148,7 @@ it.each([".", ".."])(
   },
 );
 
-it("DETAIL-NAME-02 呼ぶ手順の名前は、その手順の中身へのリンク", async () => {
+it("呼ぶ手順の名前は、その手順の中身へのリンク", async () => {
   const row = await showOperation({
     operation: "call_procedure",
     arguments: { name: "メモ帳 #1 ?50%" },

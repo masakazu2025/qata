@@ -1,4 +1,4 @@
-// 作る・直す・名前を直す・消すの呼び出し（docs/design/procedure-edit.md・procedure-rename-delete.md）。
+// 作る・直す・名前を直す・消すの呼び出し（docs/design/ の procedure-edit.md・procedure-rename-delete.md）。
 // 一覧と中身は画面を開くたびに読む（src/queryClient.ts）ので、保存の後に捨てるものはない
 import { useMutation, type UseMutationResult } from "@tanstack/react-query";
 import { useRef } from "react";

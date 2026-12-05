@@ -1,4 +1,4 @@
-// 名前を直す表示（docs/design/procedure-rename-delete.md）
+// 名前を直す表示（docs/spec/web/functions/rename.md）
 import { type SyntheticEvent, useState } from "react";
 
 import {

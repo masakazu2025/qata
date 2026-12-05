@@ -115,16 +115,16 @@ describe("中継で送る Origin", () => {
 });
 
 describe("中継先のポート", () => {
-  it.each([undefined, ""])("APP-DEV-04 指定がなければ 8100（%s）", (value) => {
+  it.each([undefined, ""])("指定がなければ 8100（%s）", (value) => {
     expect(readServerPort(value)).toBe(8100);
   });
 
-  it.each(["1", "8200", "65535"])("APP-DEV-05 %s はそのポート", (value) => {
+  it.each(["1", "8200", "65535"])("%s はそのポート", (value) => {
     expect(readServerPort(value)).toBe(Number(value));
   });
 
   it.each(["0", "65536", "abc", "80a", "-1", " 80", "1e3", "100000"])(
-    "APP-DEV-06 「%s」は起動せず、入れた値を文に載せない",
+    "「%s」は起動せず、入れた値を文に載せない",
     (value) => {
       expect(() => readServerPort(value)).toThrow(
         /^QATA_SERVER_PORT は 1〜65535 の数字にする$/,

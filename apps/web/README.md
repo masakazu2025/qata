@@ -4,27 +4,27 @@ qata のアプリの一つ。テストケースの確認・管理、実行、結
 
 qata の全体はルートの [README.md](../../README.md) に、決まりは [CLAUDE.md](CLAUDE.md) にある。
 
-## 使い方
+## 使い方とエラー
 
-qata-web は、ビルドした画面のファイルを qata-server が配る。起動するのは qata-agent と qata-server だけ。
+使い方、例外処理、制約事項とリスクは、仕様書にある。
 
-1. 一度だけ（と、qata-web を更新したとき）、このフォルダで画面のファイル（`dist`）を作る
+| 知りたいこと                             | 仕様書                                                |
+| ---------------------------------------- | ----------------------------------------------------- |
+| 何ができるか、全体の制約                 | [qata-web](../../docs/spec/web/README.md)             |
+| 起動と開き方、画面の URL、共通の例外処理 | [画面を開く](../../docs/spec/web/open.md)             |
+| 手順の一覧                               | [手順の一覧](../../docs/spec/web/list.md)             |
+| 手順の中身                               | [手順の中身](../../docs/spec/web/detail.md)           |
+| 手順を作る・直す                         | [手順を作る・直す](../../docs/spec/web/edit.md)       |
+| 再生                                     | [再生](../../docs/spec/web/functions/run.md)          |
+| 名前を直す                               | [名前を直す](../../docs/spec/web/functions/rename.md) |
+| 消す                                     | [消す](../../docs/spec/web/functions/delete.md)       |
 
-   ```
-   npm ci
-   npm run build
-   ```
+画面のファイルは、このフォルダで次を実行して作る。起動のしかたは[画面を開く](../../docs/spec/web/open.md#呼び出し方)。
 
-2. qata-agent と qata-server を起動する
-3. ブラウザで `http://127.0.0.1:8100/`（qata-server のポートを `--port` で変えたときは、そのポート）を開く
-
-手順を作る・直すときは、手順の JSON（[procedure.schema.json](../../contracts/schemas/procedure.schema.json) の形）を書いて保存する。書き方は、作る画面と直す画面の中で読める。
-
-再生を始めると、この端末で手順の操作（キー・タップ）がそのまま送られる。キーは前面のウィンドウ（このブラウザのことがある）に届く。手順の初めに、テストするアプリのウィンドウをタップする操作を置くと、そのウィンドウが前面になる。
-
-## エラー
-
-画面に出すエラーは、原因ごとの表を正にする：[設計の図や表のエラーの一覧](docs/design/README.md#エラーの一覧)。
+```
+npm ci
+npm run build
+```
 
 ## アーキテクチャ
 
@@ -55,7 +55,7 @@ npm run check         # 型チェック・lint・format・テストをまとめ�
 npm run e2e           # Playwright（初めは npx playwright install chromium でブラウザを入れる）
 ```
 
-`npm run dev` の中継先は `http://127.0.0.1:8100`。qata-server のポートが違うときは、環境変数 `QATA_SERVER_PORT` にポートの数字を入れる（[docs/adr/0005](docs/adr/0005-dev-proxy-and-tests.md)）。
+`npm run dev` の中継先は `http://127.0.0.1:8100`。qata-server のポートが違うときは、環境変数 `QATA_SERVER_PORT` に 1〜65535 の数字を入れる（なし・空は 8100。ほかの値では開発サーバーが起動せず、入れた値は文に載せない。[docs/adr/0005](docs/adr/0005-dev-proxy-and-tests.md)）。
 
 `npm run e2e` は、ビルドしてから画面のファイルをポート `4180` で出し（`QATA_WEB_E2E_PORT` で変える）、`/api/` はモックする。qata-server は要らない。画面のないブラウザで動くので、対話できるデスクトップの画面は要らない。
 

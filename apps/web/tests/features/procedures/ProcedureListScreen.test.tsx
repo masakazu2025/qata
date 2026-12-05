@@ -21,7 +21,7 @@ const summaries: ProcedureSummary[] = [
 const list = (procedures: ProcedureSummary[]) => () => json({ procedures });
 
 // 手順の一覧
-it("LIST-VIEW-01 LIST-STATE-01 読み込み中を出し、返ったら一覧にする", async () => {
+it("LIST-STATE-01 読み込み中を出し、返ったら一覧にする", async () => {
   const response = deferred();
   mockServer(() => response.promise);
   renderApp();
@@ -33,7 +33,7 @@ it("LIST-VIEW-01 LIST-STATE-01 読み込み中を出し、返ったら一覧に�
   expect(screen.queryByText("読み込んでいます")).not.toBeInTheDocument();
 });
 
-it("LIST-VIEW-02 返った順に、名前（リンク）・説明・操作の個数を出す", async () => {
+it("返った順に、名前（リンク）・説明・操作の個数を出す", async () => {
   mockServer(list(summaries));
   renderApp();
 
@@ -54,21 +54,18 @@ it("LIST-VIEW-02 返った順に、名前（リンク）・説明・操作の個
   expect(second).toHaveTextContent("操作 1 個");
 });
 
-it.each([".", ".."])(
-  "LIST-VIEW-03 名前が %s の手順は、リンクにしない",
-  async (name) => {
-    mockServer(list([{ name, description: "説明", operation_count: 1 }]));
-    renderApp();
+it.each([".", ".."])("名前が %s の手順は、リンクにしない", async (name) => {
+  mockServer(list([{ name, description: "説明", operation_count: 1 }]));
+  renderApp();
 
-    const row = await screen.findByRole("listitem");
+  const row = await screen.findByRole("listitem");
 
-    expect(within(row).queryByRole("link")).not.toBeInTheDocument();
-    expect(row).toHaveTextContent("この名前の手順は、画面では開けません");
-    expect(row).toHaveTextContent("操作 1 個");
-  },
-);
+  expect(within(row).queryByRole("link")).not.toBeInTheDocument();
+  expect(row).toHaveTextContent("この名前の手順は、画面では開けません");
+  expect(row).toHaveTextContent("操作 1 個");
+});
 
-it("LIST-VIEW-04 LIST-STATE-02 手順がなければ、ないことと作る画面に移る手段を出す", async () => {
+it("LIST-STATE-02 手順がなければ、ないことと作る画面に移る手段を出す", async () => {
   mockServer(list([]));
   renderApp();
 
@@ -92,7 +89,7 @@ it.each([
     respond: unreachable,
     until: "qata-server につながりません",
   },
-])("EDIT-NAV-01 $state でも、作る画面に移れる", async ({ respond, until }) => {
+])("$state でも、作る画面に移れる", async ({ respond, until }) => {
   mockServer(respond);
   const { user, router } = renderApp();
   await screen.findByText(until);
@@ -107,17 +104,17 @@ it.each([
 
 it.each([
   {
-    id: "LIST-CAUSE-01 LIST-STATE-03",
+    id: "LIST-STATE-03",
     respond: () => problem(421, "host_not_allowed", "Host が違います"),
     shown: ["host_not_allowed", "Host が違います"],
   },
   {
-    id: "LIST-CAUSE-02",
+    id: "読めない応答",
     respond: () => new Response("<html>", { status: 502 }),
     shown: ["返った内容を読めませんでした（HTTP 502）"],
   },
   {
-    id: "LIST-CAUSE-03",
+    id: "応答がない",
     respond: unreachable,
     shown: ["qata-server につながりません"],
   },
@@ -131,7 +128,7 @@ it.each([
   for (const text of shown) expect(alert).toHaveTextContent(text);
 });
 
-it("LIST-STATE-05 読み直すを押すと、もう一度読む", async () => {
+it("APP-SEQ-02 LIST-STATE-05 読み直すを押すと、もう一度読む", async () => {
   const second = deferred();
   const calls = mockServer(() =>
     calls.length === 1 ? problem(500, "internal_error") : second.promise,

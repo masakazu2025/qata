@@ -6,4 +6,4 @@
 
 - 作り・開発のしかた・テストの回し方は [README.md](README.md) にある
 
-- 作業はこのフォルダの中でする。ほかのアプリと `contracts/`・`requirements/`・`docs/` は読むだけにする
+- 作業はこのフォルダと、仕様書の `docs/spec/web/` の中でする。ほかのアプリと `contracts/`・`requirements/`、`docs/spec/web/` のほかの `docs/` は読むだけにする

@@ -1,4 +1,4 @@
-// 再生の結果の出し方（docs/design/procedure-run.md の RUN-RESULT）
+// 再生の結果の出し方（docs/spec/web/functions/run.md の「結果の出し方」）
 import type { ReactNode } from "react";
 
 import type { Failure } from "./apiResult";

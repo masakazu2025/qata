@@ -1,4 +1,4 @@
-// 直す画面（docs/design/procedure-edit.md）
+// 直す画面（docs/spec/web/edit.md）
 import { Link, useNavigate } from "@tanstack/react-router";
 
 import { ProcedureLoadFailure } from "./LoadFailure";

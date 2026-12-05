@@ -15,7 +15,7 @@
   }
 }
 
-/* shadcn/ui の部品が使う色と角の丸さ。フォントは端末にあるものを使い、読み込まない（APP-ORIGIN-02） */
+/* shadcn/ui の部品が使う色と角の丸さ。フォントは端末にあるものを使い、読み込まない */
 @theme inline {
   --color-ring: var(--ring);
   --color-input: var(--input);

@@ -22,7 +22,7 @@ async function openDialog(name = "W") {
 
 const queryDialog = () => screen.queryByRole("alertdialog");
 
-it("MANAGE-VIEW-02 MANAGE-STATE-01 今の名前の入った欄と、直す・取りやめるを出し、呼ばない", async () => {
+it("MANAGE-STATE-01 今の名前の入った欄と、直す・取りやめるを出し、呼ばない", async () => {
   const { writes } = serveProcedures(() => saved("a"));
   const { input, button } = await openDialog(NAME);
 
@@ -37,7 +37,7 @@ it.each([
   { how: "Enter", text: "a/b" },
   { how: "直すボタン", text: "" },
 ])(
-  "MANAGE-BODY-01 MANAGE-SEQ-02 $how で「$text」を確かめずに PATCH する",
+  "MANAGE-SEQ-02 $how で「$text」を確かめずに PATCH する",
   async ({ how, text }) => {
     const { writes } = serveProcedures(() => problem(400, "invalid_arguments"));
     const { input, button, user } = await openDialog(NAME);
@@ -60,7 +60,7 @@ it.each([
   },
 );
 
-it("MANAGE-VIEW-05 MANAGE-STATE-02 MANAGE-STATE-05 MANAGE-STATE-06 呼んでいる間は押せず閉じず、一回だけ呼ぶ", async () => {
+it("MANAGE-STATE-02 MANAGE-STATE-05 MANAGE-STATE-06 呼んでいる間は押せず閉じず、一回だけ呼ぶ", async () => {
   const response = deferred();
   const { writes } = serveProcedures(() => response.promise);
   const { input, button, user } = await openDialog();
@@ -112,7 +112,7 @@ it.each([
   },
 );
 
-it("MANAGE-NAME-05 直せた後に戻っても、元の名前の画面には戻らない", async () => {
+it("直せた後に戻っても、元の名前の画面には戻らない", async () => {
   serveProcedures(() => saved("W2"));
   const { user, router } = renderApp("/");
   await screen.findByText("保存した手順がありません。");
@@ -132,7 +132,7 @@ const UNKNOWN = "直されたかどうか分かりません。";
 
 it.each([
   {
-    id: "MANAGE-CAUSE-01 MANAGE-SEQ-04",
+    id: "MANAGE-SEQ-04",
     respond: () => problem(409, "procedure_already_exists", "C はあります"),
     shown: [
       "名前を直すのは断られました",
@@ -141,17 +141,17 @@ it.each([
     ],
   },
   {
-    id: "MANAGE-CAUSE-02",
+    id: "procedure_not_found",
     respond: () => problem(404, "procedure_not_found"),
     shown: ["名前を直すのは断られました", "procedure_not_found"],
   },
   {
-    id: "MANAGE-CAUSE-03",
+    id: "読めない応答",
     respond: () => new Response("{}"),
     shown: ["返った内容を読めませんでした（HTTP 200）", UNKNOWN],
   },
   {
-    id: "MANAGE-CAUSE-04",
+    id: "応答がない",
     respond: unreachable,
     shown: ["結果が返りませんでした", UNKNOWN],
   },

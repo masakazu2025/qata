@@ -70,7 +70,7 @@ it("RUN-SEQ-01 RUN-STATE-01 再生するを押すと確かめの表示を出し�
   expect(posts()).toHaveLength(0);
 });
 
-it("RUN-CONFIRM-01 RUN-CONFIRM-02 RUN-CONFIRM-03 RUN-CONFIRM-04 RUN-CONFIRM-05 表示の中身と、初めのフォーカス", async () => {
+it("表示の中身と、初めのフォーカス", async () => {
   const { user } = await open({ parameters: undefined });
 
   await user.click(runButton());
@@ -122,7 +122,7 @@ it("RUN-STATE-02 値に誤りがあれば、欄に出して、確かめの表示
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-it("RUN-SEQ-03 RUN-STATE-04 RUN-BODY-01 始めるを押すと、すべての値を一回だけ送る", async () => {
+it("RUN-SEQ-03 RUN-STATE-04 始めるを押すと、すべての値を一回だけ送る", async () => {
   const { user, posts } = await open();
   await user.type(msField(), "1000{Enter}");
   expect(posts()).toHaveLength(0);
@@ -137,7 +137,7 @@ it("RUN-SEQ-03 RUN-STATE-04 RUN-BODY-01 始めるを押すと、すべての値�
   expect(JSON.parse(post.body)).toEqual({ values: { ms: 1000, text: "" } });
 });
 
-it("RUN-BODY-02 パラメータがなければ、本文は空の object", async () => {
+it("パラメータがなければ、本文は空の object", async () => {
   const { user, posts } = await open({ parameters: undefined });
   await user.click(runButton());
 
@@ -150,7 +150,7 @@ it("RUN-BODY-02 パラメータがなければ、本文は空の object", async 
 });
 
 // 再生中と、その後
-it("RUN-STATE-07 RUN-STATE-09 返るまで再生中を出して押せなくし、前の結果を消して置き換える", async () => {
+it("RUN-STATE-07 返るまで再生中を出して押せなくし、前の結果を消して置き換える", async () => {
   const second = deferred();
   let runs = 0;
   const { user } = await open({
@@ -204,7 +204,7 @@ it("RUN-STATE-06 再生中は、再生するを押しても何も起きない", 
   expect(posts()).toHaveLength(1);
 });
 
-it("RUN-STATE-10 一時間返らなくても、画面の側で打ち切らない", async () => {
+it("一時間返らなくても、画面の側で打ち切らない", async () => {
   const response = deferred();
   const { user, posts } = await open({
     parameters: undefined,
@@ -227,7 +227,7 @@ it("RUN-STATE-10 一時間返らなくても、画面の側で打ち切らない
   expect(await within(result()).findByText(/再生しました/)).toBeVisible();
 });
 
-it("RUN-STATE-08 RUN-STATE-11 RUN-STATE-03 移っても取り消さず、戻ると入力も結果もない", async () => {
+it("RUN-STATE-08 RUN-STATE-03 移っても取り消さず、戻ると入力も結果もない", async () => {
   const response = deferred();
   const { user, posts, router } = await open({ run: () => response.promise });
   await user.type(msField(), "5");
@@ -268,7 +268,7 @@ async function startAndWait() {
 it.each([
   { label: "返らなかった", respond: unreachable },
   { label: "エラーが返った", respond: () => problem(500, "internal_error") },
-])("RUN-STATE-12 $label ときも、自動で呼び直さない", async ({ respond }) => {
+])("RUN-SEQ-04 $label ときも、自動で呼び直さない", async ({ respond }) => {
   const { user, posts } = await open({ parameters: undefined, run: respond });
   await user.click(runButton());
 
@@ -280,7 +280,7 @@ it.each([
   ).toBeVisible();
 });
 
-it("RUN-STATE-13 オフラインでもすぐ呼び、オンラインに戻っても送り直さない", async () => {
+it("オフラインでもすぐ呼び、オンラインに戻っても送り直さない", async () => {
   const { user, posts } = await open({ parameters: undefined });
   onlineManager.setOnline(false);
   await user.click(runButton());

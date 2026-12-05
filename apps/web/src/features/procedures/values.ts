@@ -1,4 +1,4 @@
-// 入力欄の値の確かめ（docs/design/procedure-run.md の RUN-INPUT）
+// 入力欄の値の確かめ（docs/spec/web/functions/run.md の「引数の詳細」）
 import type { Parameter, RunValues } from "./types";
 
 const STRING_MAX_LENGTH = 500;

@@ -1,4 +1,4 @@
-// 操作の並びの出し方（docs/design/procedure-detail.md の DETAIL-OP）
+// 操作の並びの出し方（docs/spec/web/detail.md の「操作の並びの出し方」）
 import type { ReactNode } from "react";
 
 import { isRecord } from "./apiResult";

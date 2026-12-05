@@ -1,4 +1,4 @@
-// 再生の結果の出し方と、断られる原因（docs/design/procedure-run.md）
+// 再生の結果の出し方と、断られる原因（docs/spec/web/functions/run.md）
 import { screen, waitFor, within } from "@testing-library/react";
 import { expect, it } from "vitest";
 
@@ -40,7 +40,7 @@ const completed = (images: string[]): RunResult => ({
 });
 
 // 再生の結果
-it("RUN-RESULT-01 再生したことと、画像を返った順に番号を付けて出す", async () => {
+it("再生したことと、画像を返った順に番号を付けて出す", async () => {
   const region = await run(() => json(completed(["Zmlyc3Q=", "c2Vjb25k"])));
 
   expect(region).toHaveTextContent("手順 S を再生しました（操作 2 個）");
@@ -57,7 +57,7 @@ it("RUN-RESULT-01 再生したことと、画像を返った順に番号を付�
   expect(within(region).getByText("撮った画像 2")).toBeInTheDocument();
 });
 
-it("RUN-RESULT-02 画像がなければ、ないことを出す", async () => {
+it("画像がなければ、ないことを出す", async () => {
   const region = await run(() => json(completed([])));
 
   expect(region).toHaveTextContent("手順 S を再生しました（操作 2 個）");
@@ -65,7 +65,7 @@ it("RUN-RESULT-02 画像がなければ、ないことを出す", async () => {
   expect(within(region).queryByRole("img")).toBeNull();
 });
 
-it("RUN-RESULT-03 止まった場所（一段ずつ）・code・説明・元に戻していないことを出す", async () => {
+it("止まった場所（一段ずつ）・code・説明・元に戻していないことを出す", async () => {
   const stopped: RunResult = {
     outcome: "stopped",
     procedure_name: "C",
@@ -100,7 +100,7 @@ it("RUN-RESULT-03 止まった場所（一段ずつ）・code・説明・元に�
   );
 });
 
-it("RUN-RESULT-03 説明がなければ、説明の欄を出さない", async () => {
+it("説明がなければ、説明の欄を出さない", async () => {
   const region = await run(() =>
     json({
       outcome: "stopped",
@@ -118,31 +118,31 @@ it("RUN-RESULT-03 説明がなければ、説明の欄を出さない", async ()
 
 it.each([
   {
-    id: "RUN-CAUSE-01",
+    id: "ほかの再生中",
     status: 409,
     code: "procedure_running",
     detail: "手順 L を再生中です",
   },
   {
-    id: "RUN-CAUSE-02",
+    id: "手順がない",
     status: 404,
     code: "procedure_not_found",
     detail: "ありません",
   },
   {
-    id: "RUN-CAUSE-03",
+    id: "値が合わない",
     status: 422,
     code: "procedure_values_mismatch",
     detail: "ms：足りない",
   },
   {
-    id: "RUN-CAUSE-04",
+    id: "予期しないエラー",
     status: 500,
     code: "internal_error",
     detail: undefined,
   },
 ])(
-  "$id RUN-RESULT-04 $code は、断られたことと code と説明を出す",
+  "$id $code は、断られたことと code と説明を出す",
   async ({ status, code, detail }) => {
     const region = await run(() => problem(status, code, detail));
 
@@ -156,7 +156,7 @@ it.each([
   },
 );
 
-it("RUN-RESULT-05 返らなかったら、そのことを出す", async () => {
+it("返らなかったら、そのことを出す", async () => {
   const region = await run(unreachable);
 
   expect(region).toHaveTextContent("再生の結果が返りませんでした");
@@ -168,7 +168,7 @@ it.each([
   { status: 502, body: "<html>" },
   { status: 200, body: '{"outcome":"paused","procedure_name":"A"}' },
 ])(
-  "RUN-RESULT-06 読めない応答（HTTP $status）は、分からないことを出す",
+  "読めない応答（HTTP $status）は、分からないことを出す",
   async ({ status, body }) => {
     const region = await run(() => new Response(body, { status }));
 

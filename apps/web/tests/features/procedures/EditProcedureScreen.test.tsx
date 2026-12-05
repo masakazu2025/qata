@@ -35,7 +35,7 @@ it("EDIT-SEQ-01 EDIT-LOAD-02 読んだ手順の JSON を、字下げして入れ
   ]);
 });
 
-it("EDIT-VIEW-04 EDIT-VIEW-03 名前はここでは直せないことと、書き方を出す", async () => {
+it("名前はここでは直せないことと、書き方を出す", async () => {
   serveProcedures(() => saved("W"));
   renderApp(editPath("W"));
   await editor();
@@ -85,7 +85,7 @@ it.each([
     shown: "qata-server につながりません",
   },
 ])(
-  "EDIT-LOAD-04 $label なら、原因と読み直すを出す",
+  "EDIT-LOAD-04 EDIT-LOAD-07 $label なら、原因と読み直すを出す",
   async ({ respond, shown }) => {
     const calls = mockServer(respond);
     const { user } = renderApp(editPath("W"));
@@ -122,7 +122,7 @@ it("EDIT-LOAD-05 開き直すと、読み直した中身で、書きかけは残
 });
 
 it.each([".", "..", "%2E%2E"])(
-  "EDIT-LOAD-06 名前が %s の直す画面は、開けないと出し、呼ばない",
+  "名前が %s の直す画面は、開けないと出し、呼ばない",
   async (segment) => {
     const calls = mockServer(() => saved("a"));
     renderApp(`/procedures/${segment}/edit`);
@@ -136,7 +136,7 @@ it.each([".", "..", "%2E%2E"])(
 );
 
 it.each([NAME, "new", "edit"])(
-  "EDIT-BODY-02 EDIT-NAV-05 EDIT-SEQ-02 %s を PUT し、中身を読み直して出す",
+  "EDIT-NAV-05 EDIT-SEQ-02 %s を PUT し、中身を読み直して出す",
   async (name) => {
     const { calls, writes } = serveProcedures(() => saved(name));
     const { user, router } = renderApp(editPath(name));
@@ -164,7 +164,7 @@ it.each([NAME, "new", "edit"])(
   },
 );
 
-it("EDIT-NAV-08 直せた後に戻っても、直す画面には戻らない", async () => {
+it("直せた後に戻っても、直す画面には戻らない", async () => {
   serveProcedures(() => saved("W"));
   const { user, router } = renderApp("/");
   await screen.findByText("保存した手順がありません。");
@@ -184,22 +184,22 @@ const UNKNOWN = "直されたかどうか分かりません。";
 
 it.each([
   {
-    id: "EDIT-CAUSE-01",
+    id: "invalid_arguments",
     respond: () => problem(400, "invalid_arguments", "名前は直せません"),
     shown: ["保存は断られました", "invalid_arguments", "名前は直せません"],
   },
   {
-    id: "EDIT-CAUSE-04",
+    id: "procedure_not_found",
     respond: () => problem(404, "procedure_not_found"),
     shown: ["保存は断られました", "procedure_not_found"],
   },
   {
-    id: "EDIT-CAUSE-06",
+    id: "読めない応答",
     respond: () => new Response("ok"),
     shown: ["返った内容を読めませんでした（HTTP 200）", UNKNOWN],
   },
   {
-    id: "EDIT-CAUSE-08",
+    id: "応答がない",
     respond: unreachable,
     shown: ["結果が返りませんでした", UNKNOWN],
   },
@@ -216,7 +216,7 @@ it.each([
   expect(router.history.location.pathname).toBe(editPath("W"));
 });
 
-it("EDIT-NAV-07 EDIT-STATE-02 取りやめると、保存せずに中身の画面に移る", async () => {
+it("EDIT-STATE-02 取りやめると、保存せずに中身の画面に移る", async () => {
   const { writes } = serveProcedures(() => saved("W"));
   const { user, router } = renderApp(editPath("W"));
   await editor();
