@@ -18,7 +18,7 @@
 * インターフェース（`mcp/`・`rest/`・qata-agent の `server/`・qata-web の `routes/`）→ 中身の向きだけ。中身はインターフェースを import しない。インターフェースどうしも import しない
 * `model.py` は I/O（DB・HTTP・ファイル・OS・`store.py`・`agent/`）を import しない
 * 機能のフォルダどうしは、`service.py` を通してだけ呼ぶ（ほかの機能の `store.py` を直接呼ばない）
-* qata-agent：ctypes・pywinauto などの Windows の API は `windows/` だけが import する。`windows/` は `features/`・`runtime/`・`server/` を import しない。`core/` は I/O と `runtime/` を import しない。`features/` の機能のフォルダどうしは import しない（service.py を通しても呼ばない）
+* qata-agent：ctypes・pywinauto などの Windows の API は `windows/` だけが import する。`windows/` は `features/`・`runtime/`・`server/` を import しない（`core/` の型は import してよい）。`core/` は I/O と `runtime/` を import しない。`features/` の機能のファイルどうしは import しない
 * qata-web：`api/` の型とクライアントを使うのは `features/` だけ。`components/ui/` は `features/` と `routes/` を import しない。`routes/` は `features/` を通して画面を作る
 * まだないフォルダの決まりは、そのフォルダを作る PR で足す
 
@@ -79,13 +79,14 @@ src/qata_agent/
     gate.py                     受け付けの本体。今の状態を持ち、rules.py に聞いて決める
     runner.py  log.py           時間で打ち切る実行と、ログ（coding-rules.md の「ログ」）
   server/                       入口。呼び出しのエンドポイント一つで機能の名前と引数を受け、gate を通して機能に渡す
-  features/<機能>/service.py    screen・input・command・files・app など。判断はみなここ（引数を確かめ、windows/ を組み合わせて結果を作る）
-  windows/<働き>.py             Windows の API を一回呼んで値を返すだけの薄い層。判断を置かない。Windows の働きごとに分ける（input・screen・process・session・files など）。機能はこれを組み合わせて使う
+  features/<機能>.py            外から呼ばれる機能。一つの機能が一つのファイル（screenshot・key・touch・command・files・app など）。qata の決まり（受け付ける引数・結果の形・断り方）はここ。windows/ の部品を組み合わせて使う
+  windows/<部品>.py             外から呼ばれない中の部品。Windows の決まり（キーの名前から送る値・座標の直し など）と、端末への作用は、みなここ。qata の決まりを置かない。Windows の働きごとに分ける（input・screen・touch・process・session・files など）
 tests/ は src と同じ分け方（対話できるデスクトップの画面が要るテストは、マーカーを付けて分ける）
 ```
 
-* 機能は、名前で登録の表に載る。入口は表から機能を引く。機能を一つ足すのは、`features/` にフォルダを一つ足すだけ（要る Windows の働きが `windows/` になければ、そこに足す）
+* 機能は、名前で登録の表に載る。入口は表から機能を引く。機能を一つ足すのは、`features/` にファイルを一つ足すだけ（要る部品が `windows/` になければ、そこに足す）。一つの機能のファイルが大きくなったら、そのときにフォルダに分ける
 * どの入口から来た呼び出しも、gate を通してから機能を実行する。機能は受け付けの決め方を持たず、機能どうしは呼び合わない
+* 端末を変えうるもの（キー・タッチ・ファイルを書く・プロセス）は、みな `windows/` にある。features と `windows/` の受け渡しの型は `core/` に置き、テストは `windows/` を差し替える
 * 常駐（トレイ・端末の画面）と、シナリオ・記録の機能は、アイディア [0002](../../../ideas/0002-agent-rebuild/steps.md) の後ろに回した段で足す
 
 ## qata-web
