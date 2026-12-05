@@ -88,4 +88,4 @@ POST http://127.0.0.1:8000/key-press
 | 入力される文字が、キーボードの配列・IME・NumLock で変わる。US 配列でない端末では、`KeyA` で `a` が入るとは限らない。NumLock オフでは、`Numpad1` が End になる | [ADR 0013](../../../../apps/agent/docs/adr/0013-key-scan-codes.md)（キーの位置で送る） | テストの端末の配列・NumLock・IME の状態をそろえる | |
 | `Enter` と `NumpadEnter` は同じ文字が入る。上段の数字とテンキーの数字も、入る文字は同じ | [ADR 0013](../../../../apps/agent/docs/adr/0013-key-scan-codes.md) | なし | キーそのものを見るアプリでは、別のキーとして区別される |
 | `F13`〜`F24` は、送れても扱わないアプリが多い | [ADR 0013](../../../../apps/agent/docs/adr/0013-key-scan-codes.md) | なし | |
-| 修飾キーとの同時押し（Ctrl+C など）、長押し、文字列の一括入力、一覧にないキー（記号、IME の切り替えなど）は送れない | [要件 0004 のやらないこと](../../../../requirements/0004-key-press/qata-agent.md) | なし | |
+| 修飾キーとの同時押し（Ctrl+C など）、長押し、文字列の一括入力、一覧にないキー（記号、IME の切り替えなど）は送れない | [要件 0004 の対象外](../../../../requirements/0004-key-press/qata-agent.md) | なし | |
