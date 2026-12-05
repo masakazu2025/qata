@@ -10,7 +10,7 @@ qata-agent が呼ぶ Windows API・ライブラリ・コマンドごとに、起
 
 ### SendInput（user32）
 
-[ドキュメント](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput)。呼ぶのは [input.py](../../../../apps/agent/src/qata_agent/windows/input.py)。
+[ドキュメント](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput)。呼ぶのは input.py。
 
 | 状況 | 戻り値・振る舞い | 確認方法 | 確認した環境 | qata-agent の扱い |
 | --- | --- | --- | --- | --- |
@@ -25,7 +25,7 @@ qata-agent が呼ぶ Windows API・ライブラリ・コマンドごとに、起
 
 ### SetThreadDpiAwarenessContext・GetSystemMetrics・EnumDisplayMonitors（user32）
 
-呼ぶのは [screen.py](../../../../apps/agent/src/qata_agent/windows/screen.py)。タップの位置を Windows の座標に直すのに使う。
+呼ぶのは screen.py。タップの位置を Windows の座標に直すのに使う。
 
 | 状況 | 戻り値・振る舞い | 確認方法 | 確認した環境 | qata-agent の扱い |
 | --- | --- | --- | --- | --- |
@@ -39,7 +39,7 @@ qata-agent が呼ぶ Windows API・ライブラリ・コマンドごとに、起
 
 ### Pillow `ImageGrab.grab(all_screens=True)`（中は GDI の BitBlt）
 
-呼ぶのは [screenshot.py](../../../../apps/agent/src/qata_agent/windows/screenshot.py)。
+呼ぶのは screenshot.py。
 
 | 状況 | 戻り値・振る舞い | 確認方法 | 確認した環境 | qata-agent の扱い |
 | --- | --- | --- | --- | --- |
@@ -51,7 +51,7 @@ qata-agent が呼ぶ Windows API・ライブラリ・コマンドごとに、起
 
 ## セッションの状態
 
-キー入力・タップ・スクリーンショットの前に、画面が使える状態かを調べる。呼ぶのは [windows/session.py](../../../../apps/agent/src/qata_agent/windows/session.py)、値から状態を決めるのは [session.py](../../../../apps/agent/src/qata_agent/session.py)。理由は [ADR 0005](../../../../apps/agent/docs/adr/0005-locked-screen.md)。
+キー入力・タップ・スクリーンショットの前に、画面が使える状態かを調べる。呼ぶのは windows/session.py、値から状態を決めるのは session.py。理由は ADR 0005。
 
 ### WTSQuerySessionInformationW（wtsapi32、`WTSSessionInfoEx`）
 

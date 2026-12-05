@@ -25,9 +25,14 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm run format:check
+      # コードがない間は、テストとビルドと画面のテストを飛ばす
       - run: npm run test
+        if: hashFiles('apps/web/src/**') != ''
       # 利用する人がする `npm run build` が壊れていないか。e2e の中でもビルドするが、失敗した場所が分かるように分けて実行する
       - run: npm run build
-      # 画面の通しの確かめ（Playwright）。qata-server は要らない（/api/ はモックする）
+        if: hashFiles('apps/web/src/**') != ''
+      # 画面の通しの確かめ（Playwright）
       - run: npx playwright install --with-deps chromium
+        if: hashFiles('apps/web/src/**') != ''
       - run: npm run e2e
+        if: hashFiles('apps/web/src/**') != ''
