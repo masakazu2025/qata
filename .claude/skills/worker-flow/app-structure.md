@@ -15,10 +15,10 @@
 
 上の形を、import の向きの決まりにして lint で確かめる。破ったら CI が落ちる。Python は import-linter（pyproject の `[tool.importlinter]`。標準ライブラリなど import-linter で書けないものは ruff の `TID251`）、web は eslint の import の制限で書く。決まりの設定は各アプリの作業者が持ち、フォルダを移したら同じ PR で直す。
 
-* インターフェース（`mcp/`・`rest/`・qata-agent の `api/`・qata-web の `routes/`）→ 中身の向きだけ。中身はインターフェースを import しない。インターフェースどうしも import しない
+* インターフェース（`mcp/`・`rest/`・qata-agent の `server/`・qata-web の `routes/`）→ 中身の向きだけ。中身はインターフェースを import しない。インターフェースどうしも import しない
 * `model.py` は I/O（DB・HTTP・ファイル・OS・`store.py`・`agent/`）を import しない
 * 機能のフォルダどうしは、`service.py` を通してだけ呼ぶ（ほかの機能の `store.py` を直接呼ばない）
-* qata-agent：ctypes・pywinauto などの Windows の API は `windows/` だけが import する
+* qata-agent：ctypes・pywinauto などの Windows の API は、`windows/` と各機能の `windows.py` だけが import する。`core/` は I/O と `runtime/` を import しない。`features/` の機能のフォルダどうしは import しない（service.py を通しても呼ばない）
 * qata-web：`api/` の型とクライアントを使うのは `features/` だけ。`components/ui/` は `features/` と `routes/` を import しない。`routes/` は `features/` を通して画面を作る
 * まだないフォルダの決まりは、そのフォルダを作る PR で足す
 
@@ -71,15 +71,22 @@ tests/  mcp/  rest/  <機能>/  agent/  db/  test_design.py  test_contract.py
 
 ```
 src/qata_agent/
-  __main__.py  app.py           起動と組み立て。ループバックと、ステップ 39 の認証の入口
-  problem.py                    エラーの形（契約の problem）と、例外を契約のコードに変える表（一か所）
-  body.py                       リクエストの本文の受け取り
-  log.py                        ログの形と文脈（coding-rules.md の「ログ」）
-  api/<操作>.py                 HTTP のパス。操作ごとに一つ（screenshot・input・command・files・config・process）
-  windows/<操作>.py             Windows の API を呼ぶところ。ctypes などはここだけに置く
-  session.py  runner.py         画面の状態（ロック中など）と、時間で打ち切る実行（今のまま、操作の間で共有）
-tests/  api/  windows/  （対話できるデスクトップの画面が要るテストは windows/ に置き、マーカーを付けて分ける）
+  __main__.py  app.py           起動と組み立て
+  core/                         副作用なし。決め方と形だけ
+    rules.py                    受け付けの決め方（今の状態 × 呼び出し → 受けるか断るか・次の状態）
+    problem.py                  エラーの形（契約の problem）と、例外を契約のコードに変える表（一か所）
+  runtime/                      アプリとしての状態を持つのはここだけ
+    gate.py                     受け付けの本体。今の状態を持ち、rules.py に聞いて決める
+    runner.py  log.py           時間で打ち切る実行と、ログ（coding-rules.md の「ログ」）
+  server/                       入口。呼び出しのエンドポイント一つで機能の名前と引数を受け、gate を通して機能に渡す
+  features/<機能>/              screen・input・command・files・app など。service.py（中身）と windows.py（Windows の呼び出し）
+  windows/                      機能の間で共有する Windows の呼び出し（画面のロックの確かめ・プロセスの起動 など）
+tests/ は src と同じ分け方（対話できるデスクトップの画面が要るテストは、マーカーを付けて分ける）
 ```
+
+* 機能は、名前で登録の表に載る。入口は表から機能を引く。機能を一つ足すのは、フォルダを一つ足すだけ
+* どの入口から来た呼び出しも、gate を通してから機能を実行する。機能は受け付けの決め方を持たず、機能どうしは呼び合わない
+* 常駐（トレイ・端末の画面）と、シナリオ・記録の機能は、アイディア [0002](../../../ideas/0002-agent-rebuild/steps.md) の後ろに回した段で足す
 
 ## qata-web
 
@@ -97,4 +104,8 @@ tests/ は features/ と同じ分け方（ほかに、型の突き合わせの a
 
 ## 移すとき
 
-今ある移し替えの予定はない。足すときは、表（アプリ・移すもの・移すとき（steps.md の番号）・頼む相手）に一行ずつ書き、済んだ行は消す。
+表（アプリ・移すもの・移すとき（steps.md の番号）・頼む相手）に一行ずつ書き、済んだ行は消す。
+
+| アプリ | 移すもの | 移すとき | 頼む相手 |
+| --- | --- | --- | --- |
+| qata-agent | 全体を、上の「qata-agent」の形に作り直す（機能ごとのエンドポイントをやめる） | アイディア [0002](../../../ideas/0002-agent-rebuild/steps.md) のステップ 1〜3 の要件 | qata-agent |
