@@ -86,8 +86,8 @@ qata-server から qata-agent の機能を呼べることを保証し、一本�
 
 | 機能 | 今の qata |
 | --- | --- |
-| qata-agent のエンドポイント | 機能ごとにある（`/screenshot`・`/key-press`・`/tap`）。[契約](../../contracts/qata-agent/openapi.yaml) |
-| qata-server のツール | 機能ごとにある（`take_screenshot`・`press_key`・`tap_screen`）。ほかに、手順と位置の表のツール。[契約](../../contracts/qata-server/mcp.md) |
+| qata-agent のエンドポイント | 機能ごとにある（`/screenshot`・`/key-press`・`/tap`）。契約 |
+| qata-server のツール | 機能ごとにある（`take_screenshot`・`press_key`・`tap_screen`）。ほかに、手順と位置の表のツール。契約 |
 | qata-server の REST | 手順のエンドポイントだけ。qata-agent の機能を呼ぶエンドポイントはない |
 | qata-web | 手順を一覧・再生・作る・直す・消す画面 |
 | 同時に来た呼び出し | qata-server の手順の再生中は、qata-server がほかの操作を断る（要件 0007）。qata-agent には決め方がない |

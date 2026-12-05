@@ -17,12 +17,14 @@ dependencies = [
     "uvicorn>=0.54.0",
 ]
 
-[project.scripts]
-qata-server = "qata_server.__main__:main"
-
 [build-system]
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
+
+[tool.uv]
+# まだコードがないので、パッケージとして組み立てない。コードを置くときに消し、[project.scripts] と
+# [tool.importlinter] を足す
+package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -56,171 +58,6 @@ max-args = 5
 pythonVersion = "3.12"
 include = ["src", "tests"]
 typeCheckingMode = "strict"
-
-# import の向き（.claude/skills/worker-flow/app-structure.md の「import の向き」）。
-# 今あるモジュールの分だけを書く。フォルダを足したり移したりしたら、同じ PR で直す
-[tool.importlinter]
-root_package = "qata_server"
-include_external_packages = true
-
-[[tool.importlinter.contracts]]
-name = "中身（agent・operations・procedures・translation・db・errors・names・log）は、口（mcp・rest・loopback・browser_guard・web_files）と、problem・組み立て（app・__main__）を import しない"
-type = "forbidden"
-source_modules = [
-    "qata_server.agent",
-    "qata_server.operations",
-    "qata_server.procedures",
-    "qata_server.translation",
-    "qata_server.db",
-    "qata_server.errors",
-    "qata_server.names",
-    "qata_server.log",
-]
-forbidden_modules = [
-    "qata_server.mcp",
-    "qata_server.rest",
-    "qata_server.loopback",
-    "qata_server.browser_guard",
-    "qata_server.web_files",
-    "qata_server.problem",
-    "qata_server.app",
-    "qata_server.__main__",
-]
-
-[[tool.importlinter.contracts]]
-name = "口どうし（MCP・REST・接続元とブラウザの確かめ・画面のファイル）は import しない"
-type = "independence"
-modules = [
-    "qata_server.mcp",
-    "qata_server.rest",
-    "qata_server.loopback",
-    "qata_server.browser_guard",
-    "qata_server.web_files",
-]
-
-[[tool.importlinter.contracts]]
-name = "口は組み立て（app・__main__）を import しない"
-type = "forbidden"
-source_modules = [
-    "qata_server.mcp",
-    "qata_server.rest",
-    "qata_server.loopback",
-    "qata_server.browser_guard",
-    "qata_server.web_files",
-    "qata_server.problem",
-]
-forbidden_modules = ["qata_server.app", "qata_server.__main__"]
-
-[[tool.importlinter.contracts]]
-name = "errors（code の表）は、I/O と口の形を import しない"
-type = "forbidden"
-source_modules = ["qata_server.errors"]
-forbidden_modules = [
-    "qata_server.agent",
-    "httpx",
-    "mcp",
-    "fastapi",
-    "starlette",
-    "uvicorn",
-]
-
-[[tool.importlinter.contracts]]
-name = "model.py（値と規則）は、I/O（agent・ファイルを読む key_names）と口の形を import しない"
-type = "forbidden"
-source_modules = ["qata_server.operations.model"]
-forbidden_modules = [
-    "qata_server.agent",
-    "qata_server.operations.key_names",
-    "httpx",
-    "mcp",
-    "fastapi",
-    "starlette",
-    "uvicorn",
-]
-
-[[tool.importlinter.contracts]]
-name = "手順の値と規則（procedures.model）・操作の確かめと実行（operations.execute）は、I/O（保存・agent・ファイル）と口の形を import しない"
-type = "forbidden"
-source_modules = [
-    "qata_server.procedures.model",
-    "qata_server.procedures.definition",
-    "qata_server.procedures.parameters",
-    "qata_server.procedures.references",
-    "qata_server.procedures.values",
-    "qata_server.operations.execute",
-]
-forbidden_modules = [
-    "qata_server.agent",
-    "qata_server.db",
-    "qata_server.procedures.store",
-    "qata_server.operations.key_names",
-    "sqlalchemy",
-    "httpx",
-    "mcp",
-    "fastapi",
-    "starlette",
-    "uvicorn",
-]
-
-[[tool.importlinter.contracts]]
-name = "手順の再生と保存の振る舞い（procedures.service）は、保存の作り（store・db）と qata-agent の作りを import しない（Protocol で受ける）"
-type = "forbidden"
-source_modules = ["qata_server.procedures.service"]
-forbidden_modules = [
-    "qata_server.procedures.store",
-    "qata_server.db",
-    "qata_server.agent",
-    "sqlalchemy",
-    "httpx",
-    "mcp",
-    "fastapi",
-    "starlette",
-    "uvicorn",
-]
-
-[[tool.importlinter.contracts]]
-name = "位置の表の値と確かめ（translation の model・check・arguments・schema）は、I/O（保存・agent・ファイル）と口の形を import しない"
-type = "forbidden"
-source_modules = [
-    "qata_server.translation.model",
-    "qata_server.translation.check",
-    "qata_server.translation.arguments",
-    "qata_server.translation.schema",
-]
-forbidden_modules = [
-    "qata_server.agent",
-    "qata_server.db",
-    "qata_server.translation.store",
-    "qata_server.translation.file",
-    "qata_server.operations.key_names",
-    "sqlalchemy",
-    "httpx",
-    "mcp",
-    "fastapi",
-    "starlette",
-    "uvicorn",
-]
-
-[[tool.importlinter.contracts]]
-name = "位置の表の振る舞い（translation.service）は、保存の作り（store・db）を import しない（Protocol で受ける）"
-type = "forbidden"
-source_modules = ["qata_server.translation.service"]
-forbidden_modules = [
-    "qata_server.translation.store",
-    "qata_server.db",
-    "qata_server.agent",
-    "sqlalchemy",
-    "httpx",
-    "mcp",
-    "fastapi",
-    "starlette",
-    "uvicorn",
-]
-
-[[tool.importlinter.contracts]]
-name = "機能のフォルダ（translation と procedures）は、互いの中身を import しない"
-type = "independence"
-modules = ["qata_server.procedures", "qata_server.translation"]
 
 [dependency-groups]
 dev = [

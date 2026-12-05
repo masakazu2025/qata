@@ -63,8 +63,7 @@
     ],
     "generated": [
       "apps/web/src/api/*.gen.ts",
-      "apps/web/src/routeTree.gen.ts",
-      "apps/server/src/qata_server/db/migrations/versions/*.py"
+      "apps/web/src/routeTree.gen.ts"
     ],
     "pr_diff_lines": 600,
     "pr_diff_why": "目安。超えたら CI が知らせる（落とさない）。ロックファイルと機械で作るファイルは数えない",
@@ -74,7 +73,7 @@
       "apps/web/src/api/*.gen.ts",
       "apps/web/src/routeTree.gen.ts"
     ],
-    "migrations": "apps/server/src/qata_server/db/migrations/versions/*.py",
+    "migrations": "",
     "exempt_head_lines": 5
   }
 }

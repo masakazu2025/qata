@@ -20,11 +20,15 @@ jobs:
         with:
           working-directory: apps/server
       - run: uv sync --locked
+      # コードがない間は、ファイルがないと落ちる道具（pytest・pyright・lint-imports）を飛ばす
       - run: uv run pytest
+        if: hashFiles('apps/server/src/**/*.py', 'apps/server/tests/**/*.py') != ''
       - run: uv run ruff check
       - run: uv run ruff format --check
       - run: uv run pyright
+        if: hashFiles('apps/server/src/**/*.py', 'apps/server/tests/**/*.py') != ''
       - run: uv run lint-imports
+        if: hashFiles('apps/server/src/**/*.py', 'apps/server/tests/**/*.py') != ''
         env:
-          # 契約の名前が日本語なので、UTF-8 で書き出す
+          # import-linter の決まりの名前が日本語なので、UTF-8 で書き出す
           PYTHONUTF8: "1"

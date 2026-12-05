@@ -8,7 +8,6 @@
   },
   "scripts": {
     "dev": "vite",
-    "gen:api": "openapi-typescript ../../contracts/qata-server/openapi.yaml -o src/api/schema.gen.ts",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "lint": "eslint . --max-warnings 0",

@@ -18,21 +18,7 @@ contracts/
 
 * MCP のインターフェースは、つなぎ方・ツールの名前・引数（JSON Schema）・結果の形を Markdown で書く。MCP のツールのエラーは、結果の `isError` を `true` にし、文字の一行目に `code` を書く
 
-* HTTP のエラーは、RFC 9457 の Problem Details に、qata のエラーコード（`code`）を足した形で返す（[schemas/problem.schema.json](schemas/problem.schema.json)）。どの `code` を返すかは各アプリの担当が仮に決め、PR の説明に一覧で書く
-
-### アプリ共通の決まり
-
-* エラーの文（`detail`・ツールの結果の説明）とログに、秘密を出さない。URL のユーザー名・パスワード、問い合わせの文字列（`?` から後ろ）、設定に入った値などは、伏せるか外す
-
-### アプリ共通の code
-
-どのアプリも、HTTP のインターフェース（MCP の中を除く）で次の場合は、この `code` と HTTP のステータスで返す。MCP の中は、MCP の決まりに従う。アプリごとの `code` は、これと重ならない名前にする。
-
-| `code` | HTTP | どんなとき |
-| --- | --- | --- |
-| `not_found` | 404 | ないパスを呼んだ |
-| `method_not_allowed` | 405 | あるパスを、受け付けないメソッドで呼んだ |
-| `internal_error` | 500 | ほかのどれでもない、予期しないエラー。中の様子が漏れないよう、`detail` は付けない |
+* HTTP のエラーは、RFC 9457 の Problem Details に、qata のエラーコード（`code`）を足した形で返す。どの `code` を返すかは各アプリの担当が仮に決め、PR の説明に一覧で書く
 
 ## 受け取り方
 
