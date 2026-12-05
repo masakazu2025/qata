@@ -79,12 +79,12 @@ src/qata_agent/
     gate.py                     受け付けの本体。今の状態を持ち、rules.py に聞いて決める
     runner.py  log.py           時間で打ち切る実行と、ログ（coding-rules.md の「ログ」）
   server/                       入口。呼び出しのエンドポイント一つで機能の名前と引数を受け、gate を通して機能に渡す
-  features/<機能>/service.py    screen・input・command・files・app など。中身（引数を確かめ、windows/ を呼ぶ）
-  windows/<機能>.py             Windows の呼び出しはみなここ。機能ごとのファイルと、機能の間で共有するもの（session.py：画面のロックの確かめ、process.py：プロセスの起動）
+  features/<機能>/service.py    screen・input・command・files・app など。判断はみなここ（引数を確かめ、windows/ を組み合わせて結果を作る）
+  windows/<働き>.py             Windows の API を一回呼んで値を返すだけの薄い層。判断を置かない。Windows の働きごとに分ける（input・screen・process・session・files など）。機能はこれを組み合わせて使う
 tests/ は src と同じ分け方（対話できるデスクトップの画面が要るテストは、マーカーを付けて分ける）
 ```
 
-* 機能は、名前で登録の表に載る。入口は表から機能を引く。機能を一つ足すのは、`features/` にフォルダを一つと、`windows/` にファイルを一つ足すだけ
+* 機能は、名前で登録の表に載る。入口は表から機能を引く。機能を一つ足すのは、`features/` にフォルダを一つ足すだけ（要る Windows の働きが `windows/` になければ、そこに足す）
 * どの入口から来た呼び出しも、gate を通してから機能を実行する。機能は受け付けの決め方を持たず、機能どうしは呼び合わない
 * 常駐（トレイ・端末の画面）と、シナリオ・記録の機能は、アイディア [0002](../../../ideas/0002-agent-rebuild/steps.md) の後ろに回した段で足す
 
