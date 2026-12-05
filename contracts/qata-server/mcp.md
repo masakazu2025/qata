@@ -66,7 +66,7 @@ MCP の Streamable HTTP の仕様のとおり、ヘッダー `Origin` を確か�
 
 #### 成功の結果
 
-qata-agent が 200 と `CallResult` を返したら、`result` の値を、次のとおり MCP の結果の `content` に変える。機能ごとの変え方は持たず、`Image` の形かどうかだけを見る。
+qata-agent が 200 と `CallResult` を返したら、`result` の値を、次のとおり MCP の結果の `content` に変える。この版の qata-server は、`result` の中身を読まず、`Image` の形かどうかだけを見る（中身を読むのは MCP のクライアント）。後の要件で qata-server が中身を使う（保存など）ときは、そのときに契約に足す。
 
 | `result` の値 | `content` |
 | --- | --- |
