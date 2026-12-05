@@ -4,7 +4,7 @@
 
 ## 機能要件
 
-* MCP のサーバーとして、ツール `call_agent` を一つ出す（仮。README の「MCP のツールを、機能ごとに作るか一つにまとめるか」）
+* MCP のサーバーとして、ツール `call_agent` を一つ出す（人が決めた。README の「MCP のツールを、機能ごとに作るか一つにまとめるか」）
 * `call_agent` は、機能の名前と引数を受け、設定で決めた一つの qata-agent の `POST /call` にそのまま渡し、qata-agent の応答を MCP の結果に変えて返す
 * この要件で呼べる機能は、スクリーンショットだけ（qata-agent の側で決まる）
 * 受け渡しの形は `contracts/qata-server/mcp.md` と、呼ぶ先の `contracts/qata-agent/openapi.yaml` を正とする（README の「契約」を、先に入れる）
@@ -18,7 +18,7 @@
 つなぎ方
 
 * MCP の Streamable HTTP で待ち受ける（仮）。待ち受けは `127.0.0.1` だけ（仮）。パスと既定のポート番号は契約のとおりで、ポート番号は起動の引数で変えられる
-* MCP の Streamable HTTP の仕様のとおり、`Origin` のヘッダーを確かめ、ループバックでない出どころからの要求は断る（仮）
+* MCP の Streamable HTTP の仕様のとおり、`Origin` のヘッダーを確かめ、ループバックでない出どころからの要求は断る（仮）。断るときの状態コードと本文は契約のとおり（案：403）。`Origin` のない要求は断らない
 * インターフェースは MCP だけ。REST のエンドポイントは置かない（アイディアの「やらないこと」）
 
 呼ぶ先
@@ -28,16 +28,16 @@
 
 `call_agent`
 
-* MCP のツールは `call_agent` 一つ（仮）。機能ごとのツールは作らない
+* MCP のツールは `call_agent` 一つ（人が決めた。2026-12-05）。名前も `call_agent` で、契約で変えない。機能ごとのツールは作らない
 * 引数は、機能の名前と、引数（JSON の object。省いてよい）。形は契約のとおり。qata-agent の `POST /call` の本文と同じ形にする
-* qata-server は、機能の名前と引数の中身を見ずに、そのまま qata-agent に渡す（仮）。機能の名前が qata-agent にあるか、引数がその機能に合うかは、qata-agent が決める。qata-server が見るのは、ツールの引数の形（機能の名前が文字であること、引数が object であること）だけで、合わなければ qata-agent を呼ばずに `invalid_arguments` を返す
+* qata-server は、機能の名前と引数の中身を見ずに、そのまま qata-agent に渡す（仮）。機能の名前が qata-agent にあるか、引数がその機能に合うかは、qata-agent が決める。qata-server が見るのは、ツールの引数の形（機能の名前が文字であること、引数が object であること）だけで、合わなければ qata-agent を呼ばずに `invalid_arguments` を返す。MCP のライブラリが、ツールのコードに渡す前に `inputSchema` で断る作りなら、ライブラリのエラーのままでよい（どちらでも、qata-agent は呼ばない）。どちらになるかを仕様書に書く
 * `description`（クライアントに見せる説明）に、呼べる機能と、機能ごとの引数を挙げる。この要件では、スクリーンショット（引数なし）だけ。後のステップで機能が増えたら、ここに足す（仮）
 * 結果の変え方（仮）
   * qata-agent が成功を返したら、結果の中の画像は MCP の画像（`ImageContent`）に、それ以外の値は JSON の文字（`TextContent`）にする。画像だけの結果（スクリーンショット）なら、MCP の画像一つにする。機能ごとの変え方を持たない（契約の「画像の表し方」だけを見て変える）
   * qata-agent が Problem Details を返したら、`isError` を `true` にし、文字の一行目に qata-agent の `code` をそのまま、二行目から説明（qata-agent の `detail`）を書く
 * qata-server が自分で返すエラー（仮）：どれも `isError` を `true` にし、文字の一行目に `code`、二行目から説明
   * `agent_unreachable`：qata-agent につながらない。説明に、qata-agent が動いているか・呼ぶ先の設定を見るように書く
-  * `agent_timeout`：qata-agent の応答を 60 秒待っても返らない（仮）。待つのをやめるだけで、qata-agent の側の実行は止めない（qata-agent の側の時間切れはステップ 7）
+  * `agent_timeout`：qata-agent の応答を 60 秒待っても返らない（仮）。待つのをやめるだけで、qata-agent の側の実行は止めない（qata-agent の側の時間切れはステップ 7）。クライアントが呼び直すと、qata-agent に返らない呼び出しが溜まりうる（qata-agent.md の「決まったこと」）ので、仕様書の制約事項とリスクにも書く
   * `agent_bad_response`：qata-agent の応答が、契約の形に合わない
   * `invalid_arguments`：ツールの引数の形の誤り（上のとおり、qata-agent を呼ばない）
   * `internal_error`：予期しない例外。中の様子を結果に出さない

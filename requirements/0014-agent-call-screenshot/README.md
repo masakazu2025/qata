@@ -38,17 +38,16 @@ MCP のクライアント（Claude Code など）から qata-server のツール
 * qata-agent（ステップ 2）：最初の機能として、スクリーンショットを一枚撮って返す機能を置く。保存はしない
 * qata-server（ステップ 3）：MCP のツールを一つ出す。ツールは、機能の名前と引数を受けて、そのまま qata-agent の `POST /call` に渡し、結果を MCP の結果に変えて返す。呼ぶ先の qata-agent は、設定で決めた一つ
 
-## MCP のツールを、機能ごとに作るか一つにまとめるか（仮）
+## MCP のツールを、機能ごとに作るか一つにまとめるか
 
-steps.md で、この要件で決めるとしたもの。**機能の名前と引数をそのまま渡す、一つのツールにする（仮）**。
+steps.md で、この要件で決めるとしたもの。**機能の名前と引数をそのまま qata-agent の `POST /call` に渡す、一つのツール `call_agent` にする**。人が決めた（2026-12-05）。ツールの名前 `call_agent` も、人が決めた名前。
 
 * 選んだ理由
   * 後のステップ（4〜16）で機能を足すとき、qata-server に要る手は、ツールの説明（クライアントに見せる `description`）に機能を一つ書き足すことだけになる。qata-server は仮の実装で、あとで作り直す前提（アイディアの「目的」）なので、機能ごとの手を qata-server に置かない
   * 機能の名前と引数の決まりは、qata-agent の契約一か所になる。qata-server が機能ごとの引数を写して持たないので、二つのアプリで食い違わない
   * MCP のツールと `POST /call` が同じ形（機能の名前と引数）になり、qata-server の役割が「呼ぶ先を決めて渡す」だけになる
 * とらなかった案：機能ごとにツールを作る（スクリーンショットなら `take_screenshot` のツール）。MCP のクライアントに機能ごとの引数の形（`inputSchema`）を見せられる利点はあるが、後のステップのたびに qata-server にツールを足すことになる。引数の形は、一つのツールの説明に書いて補う
-* 止めるものに当たらないと見た理由（スキル hold-or-stack）：後のステップの多くがこの形に乗るが、戻すときに変わるのは qata-server の MCP のツールの並びだけで、qata-agent の `POST /call`・保存するデータ・アプリの間の分担は変わらない。qata-server は作り直す前提で、このツールを使って保存したものもない
-* 後のステップへの響き：steps.md の 4〜6・8〜12・14〜16 の「受け持つアプリ」を、この決めに合わせて「qata-agent（qata-server はツールの説明に機能を足すだけ）」に直した
+* 後のステップへの響き：steps.md の 4〜6・8〜12・14〜16 は、どれも qata-agent に機能を足し、qata-server の `call_agent` の説明（`description`。MCP のインターフェースの一部）に機能を足す。そのため「受け持つアプリ」を「qata-agent・qata-server」にした
 
 ## アプリへの振り分け
 
@@ -63,14 +62,14 @@ qata-web は、アイディアのとおり扱わない。
 
 担当に振る前に、リードが次を入れる。今の `contracts/` は空なので、どれも新しく足すもの（今ある受け渡しは壊さない）。
 
-要件で決めるのは、外から見た振る舞い（何を受けて、何を返し、いつ断るか）まで。下の「契約に書く項目」は、形の細部で、リードが契約で決める。要件の中の名前・`code`・状態コードは、受け入れ条件を書くための案で、契約で変えてよい（変えたら、受け入れ条件は契約の名前で読む）。
+要件で決めるのは、外から見た振る舞い（何を受けて、何を返し、いつ断るか）まで。下の「契約に書く項目」は、形の細部で、リードが契約で決める。要件の中の名前・`code`・状態コードは、受け入れ条件を書くための案で、契約で変えてよい（変えたら、受け入れ条件は契約の名前で読む）。ただし、MCP のツールの名前 `call_agent` は人が決めた名前なので、案ではなく、契約でも変えない。
 
 ### 要件で決めること（外から見た振る舞い）
 
 * qata-agent のエンドポイントは `POST /call` だけ。呼び出しは「機能の名前」と「引数（JSON の object）」からなる
 * 断るときは、何も実行しない。断った理由は、RFC 9457 の Problem Details に qata のエラーコード（`code`）を足した形で返す（[contracts/README.md](../../contracts/README.md) の「形式」）
 * 成功の応答は、どの機能も同じ一つの形の JSON にする。画像は、その JSON の中に入れる（仮）。qata-server が機能ごとの手を持たずに、画像を MCP の画像に変えられるようにするため
-* qata-server の MCP のツールは、`call_agent` 一つ（仮）。引数は qata-agent の呼び出しと同じ「機能の名前」と「引数」。qata-agent が断った呼び出しは、qata-agent の `code` のまま、`isError` の結果で返す
+* qata-server の MCP のツールは、`call_agent` 一つ（人が決めた。上の「MCP のツールを、機能ごとに作るか一つにまとめるか」）。引数は qata-agent の呼び出しと同じ「機能の名前」と「引数」。qata-agent が断った呼び出しは、qata-agent の `code` のまま、`isError` の結果で返す
 * 下の各機能要件のファイルの「決まったこと」
 
 ### 契約に書く項目（形の細部。リードが書く）
@@ -87,6 +86,7 @@ qata-web は、アイディアのとおり扱わない。
 `contracts/qata-server/mcp.md`（新しく足す）
 
 * つなぎ方：MCP の Streamable HTTP、待ち受けのアドレス（`127.0.0.1`）・パス（案：`/mcp`）・既定のポート番号
+* ループバックでない `Origin` の要求を断るときの応答：HTTP の状態コード（案：403）と本文の形
 * ツール `call_agent` の名前・`description`（呼べる機能と、その引数を挙げる）・`inputSchema`
 * 結果の形：qata-agent の成功の結果のうち、画像は MCP の画像（`ImageContent`）に、それ以外は JSON の文字（`TextContent`）に変えること。並びの順
 * エラー：`isError` を `true` にし、文字の一行目に `code`、二行目から説明。qata-agent の `code` をそのまま渡すことと、qata-server が自分で返す `code`（下の「エラーの code」）
@@ -125,7 +125,7 @@ qata-agent を、引数を付けずに起動しておく。
 
 1. qata-agent が、`127.0.0.1` の既定のポートだけで待ち受けている（`Get-NetTCPConnection -State Listen` で、そのポートの `LocalAddress` が `127.0.0.1` だけ。`0.0.0.0` や端末のほかのアドレスがない）
 2. 起動の引数でポート番号を変えて、もう一つ qata-agent を起動すると、そのポートで待ち受ける。既定のポートを使っている間に、同じポートでもう一つ起動すると、理由を一行出して、0 でない終了コードで終わる（どちらも、確かめたら止める）
-3. `POST /call` に次を送ると、どれも、行ごとの状態コードと `code` の Problem Details が返る。どの行でも、スクリーンショットは撮られない（qata-agent のログに、機能を実行した記録がない）
+3. `POST /call` に次を送ると、どれも、行ごとの状態コードと `code` の Problem Details が返る。どの行でも、スクリーンショットは撮られない（qata-agent のログに、機能を実行した記録（qata-agent.md の「決まったこと」の、機能の名前の一行）がない。確かめの前に、正しいスクリーンショットの呼び出しを一度送り、その一行が出ることを見ておく。対話できるデスクトップの画面がなく `screen_unavailable` が返っても、機能は実行されるので、一行は出る）
    * 機能の名前 `no_such_function`、引数なし：`unknown_function`
    * 本文が `{`（JSON として読めない）：`invalid_request`
    * 本文が `[]`（object でない）：`invalid_request`
@@ -153,7 +153,9 @@ qata-agent を、引数を付けずに起動しておく。
 
 qata-server を、呼ぶ先の設定を付けずに（既定の呼ぶ先で）起動し、MCP のクライアント（MCP Inspector か Claude Code）から、契約のつなぎ方でつなぐ。12〜15 と 18 は、ロックしていないデスクトップで、ステップ 2 の qata-agent を動かしたまま行う。
 
-12. qata-server が、`127.0.0.1` だけで待ち受けている（1 と同じ確かめ方）
+12. qata-server の待ち受けと出どころ
+    * `127.0.0.1` だけで待ち受けている（1 と同じ確かめ方）
+    * 契約の MCP のパスに、ヘッダー `Origin: http://example.com` を付けて、MCP の `initialize` の JSON-RPC を `Invoke-WebRequest`（か curl）で送ると、契約の状態コード（案：403）と本文で断られる。同じ要求を `Origin` を付けずに送ると、断られない
 13. ツールの一覧（`tools/list`）に、`call_agent` だけがある。`inputSchema` が契約のとおりで、`description` に、呼べる機能（スクリーンショット）とその引数が書いてある
 14. `call_agent` を、スクリーンショットの機能の名前と空の引数で呼ぶと、`isError` でない結果が返り、中に PNG の画像（MCP の画像）が一つある。大きさが、5 で直接撮った画像と同じ
 15. `call_agent` を次で呼ぶと、どれも `isError` で、文字の一行目が行ごとの `code` の結果が返る（qata-agent の `code` がそのまま来る）
@@ -161,7 +163,7 @@ qata-server を、呼ぶ先の設定を付けずに（既定の呼ぶ先で）�
     * スクリーンショットの機能の名前と、引数 `{"no_such_argument": 1}`：`invalid_arguments`
 16. qata-agent を止めて、次を確かめる
     * `call_agent` をスクリーンショットの呼び出しで呼ぶと、`isError` で一行目が `agent_unreachable` の結果が返る。二行目からの説明に、qata-agent が動いているか・呼ぶ先の設定を見るように書いてある
-    * 機能の名前を渡さずに呼ぶと、`agent_unreachable` ではなく `invalid_arguments` が返る（qata-server が、qata-agent を呼ぶ前に断っている）
+    * 機能の名前を渡さずに呼ぶと、`agent_unreachable` が返らない（qata-server が、qata-agent を呼ぶ前に断っている）。MCP のクライアント（MCP Inspector など）が `inputSchema` を見て送る前に断るときは、MCP の `tools/call` の JSON-RPC を、契約の MCP のパスに直接送る（`Invoke-WebRequest` か curl。`initialize` から順に送る）。返るのは、`isError` で一行目が `invalid_arguments` の結果にする。ただし、qata-server の MCP のライブラリが、ツールのコードに渡す前に断る作りなら、ライブラリのエラー（JSON-RPC のエラーか、`isError` の結果）でもよく、どちらになるかを qata-server の仕様書に書く
 17. qata-server を止め、呼ぶ先の設定を、2 で使った「既定でないポート」の qata-agent に変えて起動し直す。そのポートで qata-agent を起動しておくと、`call_agent` でスクリーンショットが撮れる。既定のポートの qata-agent を止めていても撮れる
 18. Claude Code に qata-server をつなぎ、「スクリーンショットを撮って」と頼むと、Claude Code が `call_agent` を呼び、撮った画面を見て中身を答えられる（一つ目の区切り。人が確かめる）
 
