@@ -118,7 +118,7 @@ components:
         成功の応答。どの機能も同じ形で、機能の結果を result に入れる。
         result の値は、Image か、Image でない JSON の値か、それらを並べた配列。
         Image は、result そのものか、result の配列の要素としてだけ置く（object の中の欄には置かない）。
-        この版の qata-server は、この形だけを見て MCP の結果に変え、result の中身は読まない
+        qata-server は、この形だけを見て MCP の結果に変える（機能ごとの変え方を持たない）
       type: object
       required: [result]
       additionalProperties: false
