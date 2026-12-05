@@ -18,7 +18,7 @@
 * インターフェース（`mcp/`・`rest/`・qata-agent の `server/`・qata-web の `routes/`）→ 中身の向きだけ。中身はインターフェースを import しない。インターフェースどうしも import しない
 * `model.py` は I/O（DB・HTTP・ファイル・OS・`store.py`・`agent/`）を import しない
 * 機能のフォルダどうしは、`service.py` を通してだけ呼ぶ（ほかの機能の `store.py` を直接呼ばない）
-* qata-agent：ctypes・pywinauto などの Windows の API は `windows/` だけが import する。`windows/` は `features/`・`runtime/`・`server/` を import しない。`core/` は I/O と `runtime/` を import しない。`features/` の機能のファイルどうしは import しない
+* qata-agent：ctypes・pywinauto などの Windows の API は `windows/` だけが import する。`windows/` は `features/`・`runtime/`・`server/` を import しない（`core/` の型は import してよい）。`core/` は I/O と `runtime/` を import しない。`features/` の機能のファイルどうしは import しない
 * qata-web：`api/` の型とクライアントを使うのは `features/` だけ。`components/ui/` は `features/` と `routes/` を import しない。`routes/` は `features/` を通して画面を作る
 * まだないフォルダの決まりは、そのフォルダを作る PR で足す
 
