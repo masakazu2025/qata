@@ -140,7 +140,13 @@ function parseReply(text = "") {
   const status = text.match(/状態[：:]\s*(.+)/)?.[1] ?? "";
   const num = (re) => Number(text.match(re)?.[1] ?? 0);
   return {
-    status: status.startsWith("終わった") ? "done" : status.startsWith("人に聞く") ? "blocked" : "stopped",
+    status: status.startsWith("終わった")
+      ? "done"
+      : status.startsWith("人の確かめ待ち")
+        ? "awaiting"
+        : status.startsWith("人に聞く")
+          ? "blocked"
+          : "stopped",
     line: status.trim().slice(0, 120),
     provisional: num(/仮決め\s*(\d+)\s*件/),
     limits: num(/制限事項\s*(\d+)\s*件/),
@@ -270,6 +276,10 @@ async function main() {
       state.done.push(...group.map((s) => s.no));
       delete fails[key];
       saveState();
+    } else if (parsed.status === "awaiting") {
+      // 要件を閉じる PR は人が見てからマージする。次のステップはその上に作るので、ここで止める
+      reason = `ステップ ${label} の要件を閉じる PR が、人の確かめ待ち（${parsed.line}）`;
+      break;
     } else if (parsed.status === "blocked") {
       for (const s of group) blockedThisRun[s.no] = parsed.line || "人の判断";
     } else {
