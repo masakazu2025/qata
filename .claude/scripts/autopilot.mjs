@@ -277,8 +277,8 @@ async function main() {
       delete fails[key];
       saveState();
     } else if (parsed.status === "awaiting") {
-      // 要件を閉じる PR は人が見てからマージする。次のステップはその上に作るので、ここで止める
-      reason = `ステップ ${label} の要件を閉じる PR が、人の確かめ待ち（${parsed.line}）`;
+      // 要件の PR と要件を閉じる PR は人が見てからマージする。次はその上に作るので、ここで止める
+      reason = `ステップ ${label} の PR が、人の確かめ待ち（${parsed.line}）`;
       break;
     } else if (parsed.status === "blocked") {
       for (const s of group) blockedThisRun[s.no] = parsed.line || "人の判断";
