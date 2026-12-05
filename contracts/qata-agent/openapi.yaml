@@ -1,0 +1,154 @@
+openapi: 3.1.0
+info:
+  title: qata-agent
+  version: 0.1.0
+  description: |
+    Windows の端末で動き、機能（スクリーンショットなど）を実行して結果を返す。
+    エンドポイントは POST /call だけ。呼び出し（機能の名前と引数）を受け、ディスパッチャーを通して機能を実行する。
+
+    待ち受け
+      * 127.0.0.1 だけで待ち受け、同じ端末からの呼び出しだけを受ける
+      * 既定のポートは 8101。起動の引数で変えられる。qata-server の既定の呼ぶ先は http://127.0.0.1:8101
+      * POST /call のほかのパスとメソッドは、何も実行せずに 404 か 405 を返す（本文の形は決めない）
+
+    確かめる順（最初に当たったものだけを返す。どれかに当たったら、機能は実行しない）
+      1. ヘッダー Origin が付いている → 403 origin_not_allowed。値は見ない（ループバックの Origin も断る）。
+         ブラウザは POST に Origin を付けるので、ブラウザを通した、ほかのサイトからの呼び出しを、本文を読まずに断る
+      2. Content-Type のメディアタイプが application/json でない（ヘッダーがないときも含む） → 415 unsupported_media_type。
+         大文字と小文字は区別せず、charset などのパラメータは見ない
+      3. 本文が Call の形に合わない → 400 invalid_request
+      4. function が、下の「機能」にない名前 → 404 unknown_function
+      5. arguments が、その機能の引数の形に合わない → 400 invalid_arguments
+      6. 機能を実行する。機能のエラーは、機能ごとに下に挙げた code で返す
+
+    機能（function の値。機能の名前は snake_case の 動詞_名詞）
+      * take_screenshot：仮想画面（端末につないだすべてのモニターを合わせた四角）を一枚に撮り、PNG の画像で返す。
+        引数は TakeScreenshotArguments、結果は Image（PNG）一つ。撮った画像は端末のファイルに書かない
+          - 画面がロック中・画面に出ていない（ユーザーの切り替え・リモートデスクトップの切断）・ログオフ中 → 409 screen_unavailable
+          - ほかの理由で撮れない → 500 screenshot_failed
+
+    エラーの code の一覧
+      | code                   | 状態コード | どんなとき |
+      | invalid_request        | 400 | 本文が JSON として読めない・object でない、function がない・文字でない、arguments が object でない、ほかの欄がある |
+      | unsupported_media_type | 415 | Content-Type が application/json でない |
+      | origin_not_allowed     | 403 | Origin のヘッダーが付いている |
+      | unknown_function       | 404 | function が、qata-agent の知らない名前 |
+      | invalid_arguments      | 400 | arguments が、その機能の引数の形に合わない |
+      | screen_unavailable     | 409 | take_screenshot：画面がロック中・画面に出ていない・ログオフ中 |
+      | screenshot_failed      | 500 | take_screenshot：ほかの理由で撮れない |
+      | internal_error         | 500 | 予期しない例外。中の様子（スタック・ファイルの場所）を応答に出さない |
+servers:
+  - url: http://127.0.0.1:8101
+    description: 既定の待ち受け。同じ端末からだけ受ける
+paths:
+  /call:
+    post:
+      operationId: call
+      summary: 機能を一つ呼び出す
+      description: |
+        function の名前の機能に arguments を渡して実行し、結果を返す。確かめる順と断り方は、info の description のとおり。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Call"
+            examples:
+              takeScreenshot:
+                value: { "function": "take_screenshot", "arguments": {} }
+      responses:
+        "200":
+          description: 機能を実行できた。どの機能も同じ形
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CallResult"
+        "400":
+          description: invalid_request か invalid_arguments
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "403":
+          description: origin_not_allowed
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "404":
+          description: unknown_function
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "409":
+          description: screen_unavailable
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "415":
+          description: unsupported_media_type
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+        "500":
+          description: screenshot_failed か internal_error
+          content:
+            application/problem+json:
+              schema:
+                $ref: "../schemas/problem.schema.json"
+components:
+  schemas:
+    Call:
+      description: 呼び出し。機能の名前と引数からなる
+      type: object
+      required: [function]
+      additionalProperties: false
+      properties:
+        function:
+          type: string
+          description: 実行する機能の名前。info の description の「機能」にない名前は unknown_function
+        arguments:
+          type: object
+          description: 機能に渡す引数。形は機能ごと。省いたら空の object（{}）と同じ
+    CallResult:
+      description: |
+        成功の応答。どの機能も同じ形で、機能の結果を result に入れる。
+        result の値は、Image か、Image でない JSON の値か、それらを並べた配列。
+        Image は、result そのものか、result の配列の要素としてだけ置く（object の中の欄には置かない）。
+        qata-server は、この形だけを見て MCP の結果に変える（機能ごとの変え方を持たない）
+      type: object
+      required: [result]
+      additionalProperties: false
+      properties:
+        result:
+          description: 機能の結果。形は機能ごと（info の description の「機能」）
+    Image:
+      description: 画像。結果の中で、画像だと分かる形
+      type: object
+      required: [type, mime_type, data]
+      additionalProperties: false
+      properties:
+        type:
+          const: image
+        mime_type:
+          type: string
+          description: 画像の形式。この版では image/png だけ
+          enum: [image/png]
+        data:
+          type: string
+          contentEncoding: base64
+          description: 画像のバイト列を base64（RFC 4648 の 4 節。改行を入れない）にしたもの
+    TakeScreenshotArguments:
+      description: take_screenshot の引数。欄はない。ほかの欄があれば invalid_arguments
+      type: object
+      properties: {}
+      additionalProperties: false
+    TakeScreenshotResult:
+      description: |
+        take_screenshot の結果（CallResult の result の値）。PNG の画像一つ。
+        大きさは仮想画面の、拡大率で縮めない実際の画素。画像の左上は、仮想画面の左上
+      allOf:
+        - $ref: "#/components/schemas/Image"
