@@ -162,7 +162,7 @@ def test_invalid_body(
     body: bytes,
     detail: str,
 ):
-    """TAP-SEQ-02：本文の誤りは 400。タップしない。値は載せない。"""
+    """本文の誤りは 400。タップしない。値は載せない。"""
     res = client_for(taps).post(
         "/tap", content=body, headers={"Content-Type": "application/json"}
     )
@@ -186,7 +186,7 @@ def test_not_deliverable_is_input_failed(
     monkeypatch: pytest.MonkeyPatch,
     state: ScreenState,
 ):
-    """TAP-SEQ-03・TAP-COMB-01：タップする処理まで通して、できない状態は 503。"""
+    """TAP-COMB-01：タップする処理まで通して、できない状態は 503。"""
 
     def read_screen() -> object:
         raise AssertionError("範囲を見ない")
@@ -204,19 +204,19 @@ def test_not_deliverable_is_input_failed(
         pytest.param(
             PositionOutOfScreenError("位置が画面の外: 範囲"),
             Code.POSITION_OUT_OF_SCREEN,
-            id="TAP-SEQ-04",
+            id="TAP-COMB-04",
         ),
         pytest.param(
             InputError("タップできなかった: 受け付けない"),
             Code.INPUT_FAILED,
-            id="TAP-SEQ-05",
+            id="TAP-COMB-06",
         ),
     ],
 )
 def test_tap_errors_become_problems(
     problem_validator: Draft202012Validator, error: Exception, code: Code
 ):
-    """TAP-SEQ-04・TAP-SEQ-05：例外の文が detail になる。"""
+    """TAP-COMB-04・TAP-COMB-06：例外の文が detail になる。"""
 
     def tap(x: int, y: int) -> None:
         raise error
@@ -254,7 +254,7 @@ def test_timeout_then_busy_then_recovers(
     gate: Gate,
     caplog: pytest.LogCaptureFixture,
 ):
-    """TAP-SEQ-06・TAP-SEQ-07・TAP-WAIT-01・TAP-WAIT-02・TAP-WAIT-03。
+    """TAP-SEQ-06・TAP-WAIT-01・TAP-WAIT-02・TAP-WAIT-03。
 
     上限を過ぎたら 503、残っている間も 503、終われば戻る。
     """

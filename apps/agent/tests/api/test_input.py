@@ -159,7 +159,7 @@ def test_invalid_body(
     body: bytes,
     detail: str,
 ):
-    """KEY-SEQ-02：本文の誤りは 400。押さない。値は載せない。"""
+    """本文の誤りは 400。押さない。値は載せない。"""
     res = client_for(presses).post(
         "/key-press", content=body, headers={"Content-Type": "application/json"}
     )
@@ -183,7 +183,7 @@ def test_not_deliverable_is_input_failed(
     monkeypatch: pytest.MonkeyPatch,
     state: ScreenState,
 ):
-    """KEY-SEQ-03・KEY-COMB-01：押す処理まで通して、押せない状態は 503 input_failed。"""
+    """KEY-COMB-01：押す処理まで通して、押せない状態は 503 input_failed。"""
 
     def send(events: object) -> tuple[int, int]:
         raise AssertionError("送らない")
@@ -198,7 +198,7 @@ def test_not_deliverable_is_input_failed(
 def test_not_accepted_is_input_failed(
     problem_validator: Draft202012Validator, monkeypatch: pytest.MonkeyPatch
 ):
-    """KEY-SEQ-04：Windows が受け付けなければ 503 input_failed。"""
+    """KEY-COMB-04：Windows が受け付けなければ 503 input_failed。"""
     monkeypatch.setattr(win_input, "screen_state", lambda: ScreenState.AVAILABLE)
 
     def send(events: object) -> tuple[int, int]:
@@ -238,7 +238,7 @@ def test_timeout_then_busy_then_recovers(
     gate: Gate,
     caplog: pytest.LogCaptureFixture,
 ):
-    """KEY-SEQ-05・KEY-SEQ-06・KEY-WAIT-01・KEY-WAIT-02・KEY-WAIT-03。"""
+    """KEY-SEQ-05・KEY-WAIT-01・KEY-WAIT-02・KEY-WAIT-03。"""
     app = create_app(press=gate, input_timeout=0.3)
     client = make_client(app)
     runner: TimedRunner = app.state.key_press.runner

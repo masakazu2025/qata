@@ -9,9 +9,11 @@
 
 ## やり取り（シーケンス図）
 
-番号：`SHOT-SEQ-01`（撮れる）、`SHOT-SEQ-02`（撮る前から撮れない状態）、`SHOT-SEQ-03`（撮る処理が失敗する）、`SHOT-SEQ-04`（撮る間に撮れない状態になる）、`SHOT-SEQ-05`（撮る処理が待つ時間の上限までに終わらない）、`SHOT-SEQ-06`（上限を過ぎた撮る処理が残っている）
-
 撮る処理は、呼ばれるたびに新しいスレッドで始め、受け付けた側は待つ時間の上限（10 秒）まで待つ。待つ時間と、上限を過ぎた撮る処理が残っているかは、待つ処理（runner.py の `TimedRunner`）が受け持つ（下の SHOT-WAIT）。そうした理由は [ADR 0007](../adr/0007-capture-timeout.md)。
+
+図には、流れと、どこで分かれるかだけを書く。分かれた先の結果は、図の中の注が指す表にある。
+
+正常の流れ（`SHOT-SEQ-01`）：
 
 ```mermaid
 sequenceDiagram
@@ -25,52 +27,42 @@ sequenceDiagram
     C->>A: GET /screenshot
     A->>A: 相手がループバックか（違えば 403）
     A->>R: run()
-    alt SHOT-SEQ-06 上限を過ぎた撮る処理が残っている
-        R-->>A: ScreenshotError（前の撮る処理がまだ終わっていない）
-        A-->>C: 503 problem（screenshot_failed）。撮らない
-    else 残っていない
-        R->>S: 新しいスレッドで capture_png()
-        alt SHOT-SEQ-05 上限までに終わらない
-            R->>R: 上限まで待ち、撮る処理を「残っている」に数える
-            R-->>A: ScreenshotError（上限のうちに終わらなかった）
-            A-->>C: 503 problem（screenshot_failed）
-            Note over S: 撮る処理は止められないので回り続ける。終わったら「残っている」から外し、結果は捨てる
-        else 上限のうちに終わる
-            S->>W: screen_state()（撮る前）
-            alt SHOT-SEQ-02 撮る前から撮れない状態
-                W-->>S: LOCKED / DISCONNECTED / LOGGED_OFF
-                S-->>R: ScreenshotError（状態ごとの理由）
-                R-->>A: そのまま渡す
-                A-->>C: 503 problem（screenshot_failed）
-            else 撮れる状態
-                W-->>S: AVAILABLE
-                S->>P: ImageGrab.grab(all_screens=True)
-                alt SHOT-SEQ-03 撮る処理が失敗する
-                    P--xS: 例外
-                    S->>W: screen_state()（調べ直す）
-                    W-->>S: 状態
-                    S-->>R: ScreenshotError（撮れない状態ならその理由、撮れる状態なら例外の文）
-                    R-->>A: そのまま渡す
-                    A-->>C: 503 problem（screenshot_failed）
-                else 撮れた
-                    P-->>S: 画像
-                    S->>W: screen_state()（撮ったあと）
-                    alt SHOT-SEQ-01 撮れる
-                        W-->>S: AVAILABLE
-                        S->>S: PNG にする
-                        S-->>R: PNG のバイト列
-                        R-->>A: そのまま渡す
-                        A-->>C: 200 image/png
-                    else SHOT-SEQ-04 撮る間に撮れない状態になる
-                        W-->>S: LOCKED など
-                        S-->>R: ScreenshotError（状態ごとの理由）
-                        R-->>A: そのまま渡す
-                        A-->>C: 503 problem（screenshot_failed）
-                    end
-                end
-            end
-        end
-    end
+    Note over R: 分かれ道：上限を過ぎた撮る処理が残っているか（SHOT-WAIT）
+    R->>S: 新しいスレッドで capture_png()
+    Note over R,S: 分かれ道：上限のうちに終わるか（SHOT-WAIT）
+    S->>W: screen_state()（撮る前）
+    W-->>S: AVAILABLE
+    Note over S,W: 分かれ道：撮る前の状態（STATE-COMB、SHOT-COMB）
+    S->>P: ImageGrab.grab(all_screens=True)
+    P-->>S: 画像
+    Note over S,P: 分かれ道：撮れたか、例外か（SHOT-COMB）
+    S->>W: screen_state()（撮ったあと。例外のときは調べ直し）
+    W-->>S: AVAILABLE
+    Note over S,W: 分かれ道：撮ったあとの状態（STATE-COMB、SHOT-COMB）
+    S->>S: PNG にする
+    S-->>R: PNG のバイト列
+    R-->>A: そのまま渡す
+    A-->>C: 200 image/png
+```
+
+上限を過ぎる流れ（`SHOT-SEQ-05`）：
+
+```mermaid
+sequenceDiagram
+    participant C as 呼ぶ側（同じ端末）
+    participant A as エンドポイント（api/screenshot.py）
+    participant R as 待つ処理（runner.py）
+    participant S as 撮る処理（windows/screenshot.py、別のスレッド）
+
+    C->>A: GET /screenshot
+    A->>R: run()
+    R->>S: 新しいスレッドで capture_png()
+    R->>R: 上限まで待ち、撮る処理を「残っている」に数える
+    R-->>A: ScreenshotError（上限のうちに終わらなかった）
+    A-->>C: 503 problem（screenshot_failed）
+    Note over S: 撮る処理は止められないので回り続ける
+    S-->>R: あとで終わる
+    Note over R,S: 「残っている」から外し、結果は捨てる（SHOT-WAIT）
 ```
 
 `screen_state()` が例外を投げたときは、ログに警告を残して撮れる状態（AVAILABLE）として扱う（SHOT-COMB-06）。

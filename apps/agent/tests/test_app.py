@@ -262,7 +262,7 @@ def test_not_visible_screen_is_screenshot_failed(
     monkeypatch: pytest.MonkeyPatch,
     state: ScreenState,
 ):
-    """SHOT-SEQ-02：撮る処理まで通して、撮れない状態は 200 でなく 503 になる。"""
+    """SHOT-COMB-01：撮る処理まで通して、撮れない状態は 200 でなく 503 になる。"""
     monkeypatch.setattr(screenshot, "screen_state", lambda: state)
     res = client_for(capture_png).get("/screenshot")
     body = assert_problem(res, Code.SCREENSHOT_FAILED, problem_validator)

@@ -51,7 +51,7 @@ def grab_returns(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_not_visible_is_error_without_grabbing(
     monkeypatch: pytest.MonkeyPatch, state: ScreenState
 ):
-    """SHOT-COMB-01・SHOT-SEQ-02：撮る前に撮れなければ、撮らない。"""
+    """SHOT-COMB-01：撮る前に撮れなければ、撮らない。"""
     seen = states(monkeypatch, state)
 
     def grab(**kwargs: object) -> Image.Image:
@@ -85,7 +85,7 @@ def test_grabs_all_screens(monkeypatch: pytest.MonkeyPatch):
 def test_not_visible_after_grabbing_does_not_return_image(
     monkeypatch: pytest.MonkeyPatch, state: ScreenState
 ):
-    """SHOT-COMB-03・SHOT-SEQ-04：撮る間に撮れなくなったら返さない。"""
+    """SHOT-COMB-03：撮る間に撮れなくなったら返さない。"""
     seen = states(monkeypatch, ScreenState.AVAILABLE, state)
     grab_returns(monkeypatch)
     with pytest.raises(ScreenshotError) as info:
@@ -95,7 +95,7 @@ def test_not_visible_after_grabbing_does_not_return_image(
 
 
 def test_grab_failure_becomes_screenshot_error(monkeypatch: pytest.MonkeyPatch):
-    """SHOT-COMB-04・SHOT-SEQ-03：撮る処理の例外の文を detail に。"""
+    """SHOT-COMB-04：撮る処理の例外の文を detail に。"""
     seen = states(monkeypatch, ScreenState.AVAILABLE)
     grab_fails(monkeypatch)
     with pytest.raises(ScreenshotError) as info:

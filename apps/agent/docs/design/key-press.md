@@ -9,7 +9,9 @@
 
 ## やり取り（シーケンス図）
 
-番号：`KEY-SEQ-01`（押せた）、`KEY-SEQ-02`（本文の誤り）、`KEY-SEQ-03`（押せない状態）、`KEY-SEQ-04`（Windows が入力を受け付けない）、`KEY-SEQ-05`（押す処理が上限までに終わらない）、`KEY-SEQ-06`（上限を過ぎた押す処理が残っている）
+図には、流れと、どこで分かれるかだけを書く。分かれた先の結果は、図の中の注が指す表にある。
+
+正常の流れ（`KEY-SEQ-01`）：
 
 ```mermaid
 sequenceDiagram
@@ -22,42 +24,39 @@ sequenceDiagram
 
     C->>A: POST /key-press {"key": "KeyA"}
     A->>A: 相手がループバックか（違えば 403）
-    A->>A: 本文を確かめる
-    alt KEY-SEQ-02 本文の誤り
-        A-->>C: 400 problem（invalid_request）。押さない
-    else 本文が正しい
-        A->>R: run(押す処理)
-        alt KEY-SEQ-06 上限を過ぎた押す処理が残っている
-            R-->>A: InputError（前の押す処理がまだ終わっていない）
-            A-->>C: 503 problem（input_failed）。押さない
-        else 残っていない
-            R->>K: 新しいスレッドで press_key("KeyA")
-            alt KEY-SEQ-05 上限までに終わらない
-                R-->>A: InputError（上限のうちに終わらなかった）
-                A-->>C: 503 problem（input_failed）
-                Note over K: 押す処理は止められないので回り続ける。あとで押されることがある
-            else 上限のうちに終わる
-                K->>W: screen_state()
-                alt KEY-SEQ-03 押せない状態
-                    W-->>K: LOCKED / DISCONNECTED / LOGGED_OFF
-                    K-->>A: InputError（状態ごとの理由）
-                    A-->>C: 503 problem（input_failed）。押さない
-                else 押せる状態
-                    W-->>K: AVAILABLE
-                    K->>S: SendInput（押す・離すの 2 件）
-                    alt KEY-SEQ-01 押せた
-                        S-->>K: 2
-                        K-->>A: 終わり
-                        A-->>C: 200 {"key": "KeyA"}
-                    else KEY-SEQ-04 受け付けない
-                        S-->>K: 0 か 1
-                        K-->>A: InputError（受け付けた数）
-                        A-->>C: 503 problem（input_failed）
-                    end
-                end
-            end
-        end
-    end
+    A->>A: 本文を確かめる（誤りは 400。仕様書の API の例外処理）
+    A->>R: run(押す処理)
+    Note over R: 分かれ道：上限を過ぎた押す処理が残っているか（KEY-WAIT）
+    R->>K: 新しいスレッドで press_key("KeyA")
+    Note over R,K: 分かれ道：上限のうちに終わるか（KEY-WAIT）
+    K->>W: screen_state()
+    W-->>K: AVAILABLE
+    Note over K,W: 分かれ道：押す前の状態（STATE-COMB、KEY-COMB）
+    K->>S: SendInput（押す・離すの 2 件）
+    S-->>K: 2
+    Note over K,S: 分かれ道：Windows か、受け付けた数、例外（KEY-COMB）
+    K-->>R: 終わり
+    R-->>A: そのまま渡す
+    A-->>C: 200 {"key": "KeyA"}
+```
+
+上限を過ぎる流れ（`KEY-SEQ-05`）：
+
+```mermaid
+sequenceDiagram
+    participant C as 呼ぶ側（同じ端末）
+    participant A as エンドポイント（api/input.py）
+    participant R as 待つ処理（runner.py の TimedRunner）
+    participant K as 押す処理（windows/input.py、別のスレッド）
+
+    C->>A: POST /key-press {"key": "KeyA"}
+    A->>R: run(押す処理)
+    R->>K: 新しいスレッドで press_key("KeyA")
+    R-->>A: InputError（上限のうちに終わらなかった）
+    A-->>C: 503 problem（input_failed）
+    Note over K: 押す処理は止められないので回り続ける。あとで押されることがある
+    K-->>R: あとで終わる
+    Note over R,K: 「残っている」から外し、結果は捨てる（KEY-WAIT）
 ```
 
 ## 押す処理の分かれ道（デシジョンテーブル）

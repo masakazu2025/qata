@@ -133,7 +133,7 @@ def test_timeout_then_busy_then_recovers(
     gates: Gates,
     caplog: pytest.LogCaptureFixture,
 ):
-    """SHOT-SEQ-05・SHOT-SEQ-06・SHOT-WAIT-05・SHOT-WAIT-02・SHOT-WAIT-08：
+    """SHOT-SEQ-05・SHOT-WAIT-05・SHOT-WAIT-02・SHOT-WAIT-08：
     上限を過ぎたら 503。残っている間はすぐ 503。終われば次は撮れる。"""
     client, state = client_and_runner(gates)
 

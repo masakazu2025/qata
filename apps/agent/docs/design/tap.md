@@ -9,7 +9,9 @@
 
 ## やり取り（シーケンス図）
 
-番号：`TAP-SEQ-01`（タップできた）、`TAP-SEQ-02`（本文の誤り）、`TAP-SEQ-03`（タップできない状態）、`TAP-SEQ-04`（位置が画面の外）、`TAP-SEQ-05`（Windows がタッチの入力を受け付けない）、`TAP-SEQ-06`（上限までに終わらない）、`TAP-SEQ-07`（上限を過ぎたタップする処理が残っている）
+図には、流れと、どこで分かれるかだけを書く。分かれた先の結果は、図の中の注が指す表にある。
+
+正常の流れ（`TAP-SEQ-01`）：
 
 ```mermaid
 sequenceDiagram
@@ -23,45 +25,42 @@ sequenceDiagram
 
     C->>A: POST /tap {"x": 120, "y": 45}
     A->>A: 相手がループバックか（違えば 403）
-    A->>A: 本文を確かめる
-    alt TAP-SEQ-02 本文の誤り
-        A-->>C: 400 problem（invalid_request）。タップしない
-    else 本文が正しい
-        A->>R: run(タップする処理)
-        alt TAP-SEQ-07 上限を過ぎたタップする処理が残っている
-            R-->>A: InputError
-            A-->>C: 503 problem（input_failed）。タップしない
-        else 残っていない
-            R->>T: 新しいスレッドで tap(120, 45)
-            alt TAP-SEQ-06 上限までに終わらない
-                R-->>A: InputError（上限のうちに終わらなかった）
-                A-->>C: 503 problem（input_failed）
-                Note over T: 止められないので回り続ける。あとでタップされることがある
-            else 上限のうちに終わる
-                T->>W: screen_state()
-                alt TAP-SEQ-03 タップできない状態
-                    W-->>T: LOCKED / DISCONNECTED / LOGGED_OFF
-                    T-->>A: InputError（状態ごとの理由）
-                    A-->>C: 503 problem（input_failed）。タップしない
-                else タップできる状態
-                    T->>G: 仮想画面とモニターの四角を読む（拡大率で縮めない画素）
-                    alt TAP-SEQ-04 画面の外
-                        T-->>A: PositionOutOfScreenError（受け付ける範囲）
-                        A-->>C: 400 problem（position_out_of_screen）。タップしない
-                    else 画面の中
-                        T->>S: InitializeTouchInjection、触れる入力、離す入力
-                        alt TAP-SEQ-01 タップできた
-                            S-->>T: どれも受け付けた
-                            A-->>C: 200 {"x": 120, "y": 45}
-                        else TAP-SEQ-05 受け付けない
-                            S-->>T: FALSE（エラーの番号）
-                            A-->>C: 503 problem（input_failed）
-                        end
-                    end
-                end
-            end
-        end
-    end
+    A->>A: 本文を確かめる（誤りは 400。仕様書の API の例外処理）
+    A->>R: run(タップする処理)
+    Note over R: 分かれ道：上限を過ぎたタップする処理が残っているか（TAP-WAIT）
+    R->>T: 新しいスレッドで tap(120, 45)
+    Note over R,T: 分かれ道：上限のうちに終わるか（TAP-WAIT）
+    T->>W: screen_state()
+    W-->>T: AVAILABLE
+    Note over T,W: 分かれ道：タップする前の状態（STATE-COMB、TAP-COMB）
+    T->>G: 仮想画面とモニターの四角を読む（拡大率で縮めない画素）
+    G-->>T: 画面の形
+    Note over T,G: 分かれ道：読み取り（TAP-POS）、位置が画面の中か（TAP-POS）
+    T->>S: InitializeTouchInjection、触れる入力、離す入力
+    S-->>T: どれも受け付けた
+    Note over T,S: 分かれ道：受け付けたか、例外（TAP-COMB）
+    T-->>R: 終わり
+    R-->>A: そのまま渡す
+    A-->>C: 200 {"x": 120, "y": 45}
+```
+
+上限を過ぎる流れ（`TAP-SEQ-06`）：
+
+```mermaid
+sequenceDiagram
+    participant C as 呼ぶ側（同じ端末）
+    participant A as エンドポイント（api/tap.py）
+    participant R as 待つ処理（runner.py の TimedRunner）
+    participant T as タップする処理（windows/touch.py、別のスレッド）
+
+    C->>A: POST /tap {"x": 120, "y": 45}
+    A->>R: run(タップする処理)
+    R->>T: 新しいスレッドで tap(120, 45)
+    R-->>A: InputError（上限のうちに終わらなかった）
+    A-->>C: 503 problem（input_failed）
+    Note over T: 止められないので回り続ける。あとでタップされることがある
+    T-->>R: あとで終わる
+    Note over R,T: 「残っている」から外し、結果は捨てる（TAP-WAIT）
 ```
 
 ## 画面の形の読み取り（デシジョンテーブル）
