@@ -5,7 +5,7 @@ Pillow の撮る処理や Windows の API は、途中で止める手段がな�
 そういう処理が残っている間は、新しく始めずにすぐ返し、
 返らない呼び出しが積み重ならないようにする。
 
-docs/design/screenshot.md の SHOT-WAIT と SHOT-RANGE-02。理由は docs/adr/0007・0011。
+docs/design/screenshot.md の SHOT-WAIT。理由は docs/adr/0007・0011。
 """
 
 from __future__ import annotations
@@ -96,7 +96,7 @@ class TimedRunner:
         done = asyncio.Event()
         job: _Job[T] = _Job()
         notify = _notifier(asyncio.get_running_loop(), done)
-        # 呼んだエンドポイントのログの文脈を、処理のスレッドにも引き継ぐ（LOG-CTX-02）
+        # 呼んだエンドポイントのログの文脈を、処理のスレッドにも引き継ぐ
         context = contextvars.copy_context()
         threading.Thread(
             target=context.run,
@@ -130,7 +130,7 @@ class TimedRunner:
 
     def _late_outcome(self, error: BaseException | None) -> str:
         # 例外の型と文だけを添える。要求の中身は処理に渡す決まった値だけなので、
-        # 秘密は入らない（ERR-SECRET-02）
+        # 秘密は入らない
         if error is None:
             return self._wording.succeeded
         return f"例外で終わった: {type(error).__name__}: {error}"

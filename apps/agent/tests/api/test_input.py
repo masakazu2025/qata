@@ -47,7 +47,7 @@ def presses() -> Presses:
 
 @pytest.mark.parametrize("path", ["/key-press", "/key-press?x=1"])
 def test_press_returns_key(presses: Presses, path: str):
-    """KEY-ROUTE-01・KEY-SEQ-01・KEY-BODY-07：押せたら 200 と押したキーの名前。"""
+    """KEY-SEQ-01：押せたら 200 と押したキーの名前。"""
     res = client_for(presses).post(path, json={"key": "KeyA"})
     assert res.status_code == 200
     assert res.headers["content-type"] == "application/json"
@@ -57,7 +57,7 @@ def test_press_returns_key(presses: Presses, path: str):
 
 @pytest.mark.parametrize("content_type", ["text/plain", None])
 def test_content_type_is_not_checked(presses: Presses, content_type: str | None):
-    """KEY-BODY-08：Content-Type が JSON でなくても、本文が正しければ押す。"""
+    """Content-Type が JSON でなくても、本文が正しければ押す。"""
     headers = {"Content-Type": content_type} if content_type else {}
     res = client_for(presses).post(
         "/key-press", content=b'{"key": "Enter"}', headers=headers
@@ -67,14 +67,14 @@ def test_content_type_is_not_checked(presses: Presses, content_type: str | None)
 
 
 def test_utf8_bom_is_accepted(presses: Presses):
-    """KEY-BODY-01・KEY-BODY-07：頭の UTF-8 の BOM は外して読む。"""
+    """頭の UTF-8 の BOM は外して読む。"""
     body = '{"key": "KeyA"}'.encode("utf-8-sig")
     assert client_for(presses).post("/key-press", content=body).status_code == 200
     assert presses.keys == ["KeyA"]
 
 
 def test_large_body_is_accepted(presses: Presses):
-    """KEY-RANGE-04：本文の大きさに上限を置かない。"""
+    """本文の大きさに上限を置かない。"""
     body = b'{"key": "Tab"' + b" " * 1_000_000 + b"}"
     assert client_for(presses).post("/key-press", content=body).status_code == 200
 
@@ -83,7 +83,7 @@ def test_large_body_is_accepted(presses: Presses):
 def test_method_not_allowed(
     problem_validator: Draft202012Validator, presses: Presses, method: str
 ):
-    """KEY-ROUTE-02・ERR-CAUSE-04：POST 以外は 405、Allow: POST。押さない。"""
+    """POST 以外は 405、Allow: POST。押さない。"""
     res = client_for(presses).request(method, "/key-press")
     assert res.status_code == 405
     assert res.headers["allow"] == "POST"
@@ -96,7 +96,7 @@ def test_method_not_allowed(
 def test_trailing_slash_is_not_found(
     problem_validator: Draft202012Validator, presses: Presses, method: str
 ):
-    """KEY-ROUTE-03・ERR-CAUSE-03：/key-press/ は送り直さずに 404。押さない。"""
+    """/key-press/ は送り直さずに 404。押さない。"""
     res = client_for(presses).request(
         method, "/key-press/", json={"key": "KeyA"}, follow_redirects=False
     )
@@ -109,7 +109,7 @@ def test_trailing_slash_is_not_found(
 def test_other_clients_are_refused(
     problem_validator: Draft202012Validator, presses: Presses, host: str
 ):
-    """KEY-ROUTE-04・ERR-CAUSE-01・ERR-CAUSE-02：パスを見る前に 403。押さない。"""
+    """パスを見る前に 403。押さない。"""
     res = client_for(presses, client=(host, 50000)).post(
         "/key-press", json={"key": "KeyA"}
     )
@@ -130,32 +130,26 @@ NOT_LISTED = (
 @pytest.mark.parametrize(
     ("body", "detail"),
     [
-        pytest.param(b"", NOT_JSON, id="KEY-BODY-01-ERR-CAUSE-16-empty"),
-        pytest.param(b"key=s3cret", NOT_JSON, id="KEY-BODY-01-form"),
-        pytest.param(b'{"key": "KeyA"', NOT_JSON, id="KEY-BODY-01-broken"),
-        pytest.param(b'{"key": "\xff"}', NOT_JSON, id="KEY-BODY-01-not-utf8"),
-        pytest.param(
-            '{"key": "KeyA"}'.encode("utf-16"), NOT_JSON, id="KEY-BODY-01-utf16"
-        ),
-        pytest.param(
-            '{"key": "KeyA"}'.encode("utf-32"), NOT_JSON, id="KEY-BODY-01-utf32"
-        ),
-        pytest.param(b"[" * 100_000, NOT_JSON, id="KEY-BODY-01-too-deep"),
-        pytest.param(b'["KeyA"]', NOT_OBJECT, id="KEY-BODY-02-ERR-CAUSE-17-array"),
-        pytest.param(b'"KeyA"', NOT_OBJECT, id="KEY-BODY-02-string"),
-        pytest.param(b"null", NOT_OBJECT, id="KEY-BODY-02-null"),
-        pytest.param(
-            b'{"key": "KeyA", "s3cret": 1}', EXTRA, id="KEY-BODY-03-ERR-CAUSE-18"
-        ),
-        pytest.param(b'{"s3cret": "KeyA"}', EXTRA, id="KEY-BODY-03-no-key"),
-        pytest.param(b"{}", NO_KEY, id="KEY-BODY-04-ERR-CAUSE-19"),
-        pytest.param(b'{"key": 1}', NOT_STRING, id="KEY-BODY-05-ERR-CAUSE-20"),
-        pytest.param(b'{"key": null}', NOT_STRING, id="KEY-BODY-05-null"),
-        pytest.param(b'{"key": ["KeyA"]}', NOT_STRING, id="KEY-BODY-05-array"),
-        pytest.param(b'{"key": "Ctrl"}', NOT_LISTED, id="KEY-BODY-06-ERR-CAUSE-21"),
-        pytest.param(b'{"key": "keya"}', NOT_LISTED, id="KEY-BODY-06-lower"),
-        pytest.param(b'{"key": ""}', NOT_LISTED, id="KEY-BODY-06-empty"),
-        pytest.param(b'{"key": "s3cret"}', NOT_LISTED, id="KEY-BODY-06-secret"),
+        pytest.param(b"", NOT_JSON, id="empty"),
+        pytest.param(b"key=s3cret", NOT_JSON, id="form"),
+        pytest.param(b'{"key": "KeyA"', NOT_JSON, id="broken"),
+        pytest.param(b'{"key": "\xff"}', NOT_JSON, id="not-utf8"),
+        pytest.param('{"key": "KeyA"}'.encode("utf-16"), NOT_JSON, id="utf16"),
+        pytest.param('{"key": "KeyA"}'.encode("utf-32"), NOT_JSON, id="utf32"),
+        pytest.param(b"[" * 100_000, NOT_JSON, id="too-deep"),
+        pytest.param(b'["KeyA"]', NOT_OBJECT, id="array"),
+        pytest.param(b'"KeyA"', NOT_OBJECT, id="string"),
+        pytest.param(b"null", NOT_OBJECT, id="null"),
+        pytest.param(b'{"key": "KeyA", "s3cret": 1}', EXTRA, id="extra-field"),
+        pytest.param(b'{"s3cret": "KeyA"}', EXTRA, id="no-key"),
+        pytest.param(b"{}", NO_KEY, id="empty-object"),
+        pytest.param(b'{"key": 1}', NOT_STRING, id="key-number"),
+        pytest.param(b'{"key": null}', NOT_STRING, id="key-null"),
+        pytest.param(b'{"key": ["KeyA"]}', NOT_STRING, id="key-array"),
+        pytest.param(b'{"key": "Ctrl"}', NOT_LISTED, id="not-listed"),
+        pytest.param(b'{"key": "keya"}', NOT_LISTED, id="lower"),
+        pytest.param(b'{"key": ""}', NOT_LISTED, id="key-empty"),
+        pytest.param(b'{"key": "s3cret"}', NOT_LISTED, id="secret"),
     ],
 )
 def test_invalid_body(
@@ -165,7 +159,7 @@ def test_invalid_body(
     body: bytes,
     detail: str,
 ):
-    """KEY-SEQ-02・ERR-SECRET-02：本文の誤りは 400。押さない。値は載せない。"""
+    """本文の誤りは 400。押さない。値は載せない。"""
     res = client_for(presses).post(
         "/key-press", content=body, headers={"Content-Type": "application/json"}
     )
@@ -179,9 +173,9 @@ def test_invalid_body(
 @pytest.mark.parametrize(
     "state",
     [
-        pytest.param(ScreenState.LOCKED, id="ERR-CAUSE-22"),
-        pytest.param(ScreenState.DISCONNECTED, id="ERR-CAUSE-23"),
-        pytest.param(ScreenState.LOGGED_OFF, id="ERR-CAUSE-24"),
+        pytest.param(ScreenState.LOCKED, id="locked"),
+        pytest.param(ScreenState.DISCONNECTED, id="disconnected"),
+        pytest.param(ScreenState.LOGGED_OFF, id="logged-off"),
     ],
 )
 def test_not_deliverable_is_input_failed(
@@ -189,7 +183,7 @@ def test_not_deliverable_is_input_failed(
     monkeypatch: pytest.MonkeyPatch,
     state: ScreenState,
 ):
-    """KEY-SEQ-03・KEY-COMB-01：押す処理まで通して、押せない状態は 503 input_failed。"""
+    """KEY-COMB-01：押す処理まで通して、押せない状態は 503 input_failed。"""
 
     def send(events: object) -> tuple[int, int]:
         raise AssertionError("送らない")
@@ -204,7 +198,7 @@ def test_not_deliverable_is_input_failed(
 def test_not_accepted_is_input_failed(
     problem_validator: Draft202012Validator, monkeypatch: pytest.MonkeyPatch
 ):
-    """KEY-SEQ-04・ERR-CAUSE-25：Windows が受け付けなければ 503 input_failed。"""
+    """KEY-COMB-04：Windows が受け付けなければ 503 input_failed。"""
     monkeypatch.setattr(win_input, "screen_state", lambda: ScreenState.AVAILABLE)
 
     def send(events: object) -> tuple[int, int]:
@@ -244,7 +238,7 @@ def test_timeout_then_busy_then_recovers(
     gate: Gate,
     caplog: pytest.LogCaptureFixture,
 ):
-    """KEY-SEQ-05・KEY-SEQ-06・KEY-WAIT-01・KEY-WAIT-02・KEY-WAIT-03・ERR-CAUSE-26・ERR-CAUSE-27。"""
+    """KEY-SEQ-05・KEY-WAIT-01・KEY-WAIT-02・KEY-WAIT-03。"""
     app = create_app(press=gate, input_timeout=0.3)
     client = make_client(app)
     runner: TimedRunner = app.state.key_press.runner
@@ -296,14 +290,14 @@ def test_stuck_capture_does_not_block_press(presses: Presses):
 
 
 def test_press_timeout_is_shorter_than_server():
-    """KEY-RANGE-02：上限は 5 秒で、qata-server が待つ 15 秒より短い。"""
+    """上限は 5 秒で、qata-server が待つ 15 秒より短い。"""
     assert PRESS_TIMEOUT == 5.0
     runner: TimedRunner = create_app().state.key_press.runner
     assert runner.timeout == PRESS_TIMEOUT < 15
 
 
 def test_press_thread_has_operation(lines: Lines):
-    """LOG-CTX-06・LOG-LEVEL-06：押す処理のスレッドにも operation。前とあとに info。"""
+    """押す処理のスレッドにも operation。前とあとに info。"""
     seen: list[dict[str, str]] = []
 
     def press(key: str) -> None:
@@ -329,7 +323,7 @@ def test_press_thread_has_operation(lines: Lines):
 def test_errors_are_warned_with_operation_and_code(
     lines: Lines, monkeypatch: pytest.MonkeyPatch, body: dict[str, str], code: str
 ):
-    """LOG-LEVEL-05：invalid_request・input_failed の警告に operation と code。"""
+    """invalid_request・input_failed の警告に operation と code。"""
     monkeypatch.setattr(win_input, "screen_state", lambda: ScreenState.LOCKED)
     res = client_for(press_key).post("/key-press", json=body)
     assert res.json()["code"] == code

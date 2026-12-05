@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 PREFIX = "画面を撮れなかった: "
 
-# qata-server が qata-agent を待つ時間（15 秒）より短くする（SHOT-RANGE-02）
+# qata-server が qata-agent を待つ時間（15 秒）より短くする
 CAPTURE_TIMEOUT = 10.0
 
 

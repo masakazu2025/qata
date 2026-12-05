@@ -1,4 +1,4 @@
-"""画面の状態の見分け。docs/design/screen-state.md（STATE-COMB・STATE-READ）。"""
+"""画面の状態の見分け。docs/design/screen-state.md（STATE-COMB）。"""
 
 from __future__ import annotations
 
@@ -137,7 +137,7 @@ def test_classify(info: SessionInfo, expected: ScreenState):
 
 
 def test_not_windows_is_available(monkeypatch: pytest.MonkeyPatch):
-    """STATE-READ-08：Windows でなければ、調べずに撮れるとする。"""
+    """Windows でなければ、調べずに撮れるとする。"""
 
     def read() -> SessionInfo:
         raise AssertionError("調べない")
@@ -150,5 +150,5 @@ def test_not_windows_is_available(monkeypatch: pytest.MonkeyPatch):
 @pytest.mark.real_screen
 @windows_only
 def test_real_session_is_available():
-    """STATE-READ-01：本物のセッション。テストはロックしていないデスクトップで回す。"""
+    """本物のセッション。テストはロックしていないデスクトップで回す。"""
     assert screen_state() is ScreenState.AVAILABLE

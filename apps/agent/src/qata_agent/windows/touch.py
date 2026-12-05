@@ -1,4 +1,4 @@
-"""画面の位置を一つタップする。docs/design/tap.md（TAP-COMB・TAP-SEND）。
+"""画面の位置を一つタップする。docs/design/tap.md（TAP-COMB）と docs/os-boundary.md。
 
 送り方の理由は docs/adr/0014-touch-injection.md。
 """
@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 PREFIX = "タップできなかった: "
 
-# 触れる入力（DOWN・INRANGE・INCONTACT）と、離す入力（UP）の印（TAP-SEND-01）
+# 触れる入力（DOWN・INRANGE・INCONTACT）と、離す入力（UP）の印
 DOWN = 0x00010000 | 0x00000002 | 0x00000004
 UP = 0x00040000
 
@@ -64,7 +64,7 @@ def _rejected(what: str, error: int) -> InputError:
 
 
 def _touch(point: Point) -> None:
-    """初期化して、触れる入力と離す入力を続けて送る（TAP-SEND・TAP-RANGE-03）。"""
+    """初期化して、触れる入力と離す入力を続けて送る。"""
     ok, error = initialize()
     if not ok:  # TAP-COMB-05
         raise _rejected("タッチの入力を使えない", error)
@@ -104,7 +104,7 @@ def _call(work: Callable[[], tuple[bool, int]]) -> tuple[bool, int]:
 
 
 def initialize() -> tuple[bool, int]:
-    """タッチの入力を、指 1 本・跡を出さない形で使えるようにする（TAP-SEND-02）。"""
+    """タッチの入力を、指 1 本・跡を出さない形で使えるようにする。"""
     return _call(_initialize_windows)
 
 
@@ -168,7 +168,7 @@ if sys.platform == "win32":
         info.pointerInfo.pointerId = 0
         info.pointerInfo.pointerFlags = flags
         info.pointerInfo.ptPixelLocation = wintypes.POINT(*point)
-        # touchMask は 0（TOUCH_MASK_NONE）。触れる範囲は送らない（TAP-RANGE-04）
+        # touchMask は 0（TOUCH_MASK_NONE）。触れる範囲は送らない
         return info
 
     def _initialize_windows() -> tuple[bool, int]:

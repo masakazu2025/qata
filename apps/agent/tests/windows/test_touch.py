@@ -1,4 +1,4 @@
-"""タップする処理。docs/design/tap.md（TAP-COMB・TAP-SEND・TAP-POS-07）。"""
+"""タップする処理。docs/design/tap.md（TAP-COMB・TAP-POS-07）、docs/os-boundary.md。"""
 
 from __future__ import annotations
 
@@ -69,9 +69,9 @@ TAPPED = [("init", None, None), ("send", (-90, 5), DOWN), ("send", (-90, 5), UP)
 @pytest.mark.parametrize(
     "state",
     [
-        pytest.param(ScreenState.LOCKED, id="ERR-CAUSE-36"),
-        pytest.param(ScreenState.DISCONNECTED, id="ERR-CAUSE-37"),
-        pytest.param(ScreenState.LOGGED_OFF, id="ERR-CAUSE-38"),
+        pytest.param(ScreenState.LOCKED, id="locked"),
+        pytest.param(ScreenState.DISCONNECTED, id="disconnected"),
+        pytest.param(ScreenState.LOGGED_OFF, id="logged-off"),
     ],
 )
 def test_not_deliverable_is_error_without_sending(
@@ -86,7 +86,7 @@ def test_not_deliverable_is_error_without_sending(
 
 
 def test_touch_down_and_up(monkeypatch: pytest.MonkeyPatch):
-    """TAP-COMB-02・TAP-RANGE-03・TAP-SEND-01：初期化して、触れる・離すを続けて送る。"""
+    """TAP-COMB-02：初期化して、触れる・離すを続けて送る。"""
     f = fake(monkeypatch, ScreenState.AVAILABLE, (True, 0), (True, 0), (True, 0))
     tap(10, 5)
     assert f.calls == TAPPED
@@ -112,7 +112,7 @@ def test_out_of_screen_is_not_sent(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_screen_not_readable_is_input_failed(monkeypatch: pytest.MonkeyPatch):
-    """TAP-POS-07・ERR-CAUSE-47：画面の形を読めなければ、送らずに input_failed。"""
+    """TAP-POS-07：画面の形を読めなければ、送らずに input_failed。"""
     f = fake(monkeypatch)
 
     def fail() -> Screen:
@@ -132,7 +132,7 @@ REJECTED = "タップできなかった: Windows がタッチの入力を受け�
 
 
 def test_initialize_rejected(monkeypatch: pytest.MonkeyPatch):
-    """TAP-COMB-05・ERR-CAUSE-42：タッチの入力を使えなければ、触れずに input_failed。"""
+    """TAP-COMB-05：タッチの入力を使えなければ、触れずに input_failed。"""
     f = fake(monkeypatch, ScreenState.AVAILABLE, (False, 5))
     with pytest.raises(InputError) as info:
         tap(0, 0)
@@ -141,7 +141,7 @@ def test_initialize_rejected(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_down_rejected(monkeypatch: pytest.MonkeyPatch):
-    """TAP-COMB-06・ERR-CAUSE-41：触れる入力を受け付けなければ、離す入力は送らない。"""
+    """TAP-COMB-06：触れる入力を受け付けなければ、離す入力は送らない。"""
     f = fake(monkeypatch, ScreenState.AVAILABLE, (True, 0), (False, 87))
     with pytest.raises(InputError) as info:
         tap(10, 5)
@@ -152,7 +152,7 @@ def test_down_rejected(monkeypatch: pytest.MonkeyPatch):
 def test_up_rejected_releases_again(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ):
-    """TAP-COMB-07・ERR-CAUSE-41：離す入力を受け付けなければ、もう一度離す。"""
+    """TAP-COMB-07：離す入力を受け付けなければ、もう一度離す。"""
     f = fake(
         monkeypatch, ScreenState.AVAILABLE, (True, 0), (True, 0), (False, 5), (True, 0)
     )
@@ -163,6 +163,16 @@ def test_up_rejected_releases_again(
     assert "触れたまま" not in caplog.text
 
 
+def test_up_not_ready_releases_again(monkeypatch: pytest.MonkeyPatch):
+    """TAP-COMB-07：ERROR_NOT_READY（21）でも、一度送り直して input_failed。"""
+    f = fake(
+        monkeypatch, ScreenState.AVAILABLE, (True, 0), (True, 0), (False, 21), (True, 0)
+    )
+    with pytest.raises(InputError, match="離す入力。エラー 21"):
+        tap(10, 5)
+    assert f.calls == [*TAPPED, TAPPED[2]]
+
+
 @pytest.mark.parametrize(
     "again",
     [pytest.param((False, 5), id="rejected"), pytest.param(OSError("x"), id="raised")],
@@ -170,7 +180,7 @@ def test_up_rejected_releases_again(
 def test_release_not_accepted_is_logged(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture, again: Result
 ):
-    """TAP-COMB-08・LOG-LEVEL-10：離し直しも通らなければ、触れたままかもと警告。"""
+    """TAP-COMB-08：離し直しも通らなければ、触れたままかもと警告。"""
     fake(monkeypatch, ScreenState.AVAILABLE, (True, 0), (True, 0), (False, 5), again)
     with pytest.raises(InputError, match="離す入力"):
         tap(10, 5)
@@ -191,7 +201,7 @@ def test_up_call_raising_releases_again(
     again: Result,
     warned: bool,
 ):
-    """TAP-COMB-11・ERR-CAUSE-46：離す呼び出しが例外でも、離し直して input_failed。"""
+    """TAP-COMB-11：離す呼び出しが例外でも、離し直して input_failed。"""
     f = fake(
         monkeypatch, ScreenState.AVAILABLE, (True, 0), (True, 0), OSError("x"), again
     )
@@ -202,7 +212,7 @@ def test_up_call_raising_releases_again(
 
 
 def test_not_windows_cannot_send(monkeypatch: pytest.MonkeyPatch):
-    """TAP-COMB-09・ERR-CAUSE-45：Windows でなければ送らずに input_failed。"""
+    """TAP-COMB-09：Windows でなければ送らずに input_failed。"""
     f = fake(monkeypatch)
     monkeypatch.setattr(win_touch.sys, "platform", "linux")
     with pytest.raises(InputError) as info:
@@ -221,7 +231,7 @@ win = cast(Any, win_touch)
     "name", [pytest.param("_initialize", id="init"), pytest.param("_inject", id="send")]
 )
 def test_call_raising_is_input_failed(monkeypatch: pytest.MonkeyPatch, name: str):
-    """TAP-COMB-10・ERR-CAUSE-46：送る呼び出しが例外なら input_failed。"""
+    """TAP-COMB-10：送る呼び出しが例外なら input_failed。"""
 
     def fail(*args: object) -> int:
         raise OSError("access denied")
@@ -242,7 +252,7 @@ def test_call_raising_is_input_failed(monkeypatch: pytest.MonkeyPatch, name: str
 
 
 def test_touch_info_struct_size():
-    """TAP-SEND-01：InjectTouchInput に渡す形の大きさが、Windows と同じ。"""
+    """InjectTouchInput に渡す形の大きさが、Windows と同じ。"""
     expected = 144 if ctypes.sizeof(ctypes.c_void_p) == 8 else 136
     assert ctypes.sizeof(win._PointerTouchInfo) == expected
 
@@ -252,7 +262,7 @@ def test_touch_info_struct_size():
     [pytest.param(DOWN, id="down"), pytest.param(UP, id="up")],
 )
 def test_touch_info_is_one_finger_touch(flags: int):
-    """TAP-SEND-01・TAP-SEND-03・TAP-SEND-04・TAP-RANGE-04：タッチで、送る先を選ばない。"""
+    """タッチで、送る先を選ばない。"""
     info = win._touch_info((-90, 5), flags)
     p = info.pointerInfo
     assert (p.pointerType, p.pointerId, p.pointerFlags) == (2, 0, flags)
@@ -264,7 +274,7 @@ def test_touch_info_is_one_finger_touch(flags: int):
 
 
 def test_initialize_without_feedback(monkeypatch: pytest.MonkeyPatch):
-    """TAP-SEND-02：指 1 本・跡を出さない（TOUCH_FEEDBACK_NONE）で初期化する。"""
+    """指 1 本・跡を出さない（TOUCH_FEEDBACK_NONE）で初期化する。"""
     seen: list[tuple[int, int]] = []
 
     def initialize(count: int, mode: int) -> int:
@@ -278,7 +288,7 @@ def test_initialize_without_feedback(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_send_reports_result_and_error(monkeypatch: pytest.MonkeyPatch):
-    """ERR-CAUSE-41：受け付けたかと、Windows のエラーの番号を返す。"""
+    """受け付けたかと、Windows のエラーの番号を返す。"""
 
     def inject(count: int, info: object) -> int:
         ctypes.set_last_error(87)
@@ -290,7 +300,7 @@ def test_send_reports_result_and_error(monkeypatch: pytest.MonkeyPatch):
 
 @pytest.mark.real_screen
 def test_real_initialize_is_accepted():
-    """TAP-SEND-02：本物の画面で、Windows がタッチの入力の初期化を受け付ける。
+    """本物の画面で、Windows がタッチの入力の初期化を受け付ける。
 
     初期化だけで、タップはしない（人の前面のウィンドウに働きかけないため）。
     """

@@ -1,4 +1,4 @@
-"""Windows から画面の状態の値を読む。docs/design/screen-state.md（STATE-READ）。"""
+"""Windows から画面の状態の値を読む。docs/os-boundary.md。"""
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ def collect(into: list[int]) -> Callable[[int], None]:
 @pytest.mark.real_screen
 @windows_only
 def test_real_session_info_is_read():
-    """STATE-READ-01：本物のセッションで、どの値も読める。"""
+    """本物のセッションで、どの値も読める。"""
     info = win.read_session_info()
     assert info.user_name
     assert info.connect_state == WTS_ACTIVE
@@ -62,7 +62,7 @@ def freed(monkeypatch: pytest.MonkeyPatch) -> list[int | None]:
 def test_session_query_failure_is_unread(
     monkeypatch: pytest.MonkeyPatch, freed: list[int | None]
 ):
-    """STATE-READ-02：問い合わせが失敗したら、セッションの値は None。領域は放さない。"""
+    """問い合わせが失敗したら、セッションの値は None。領域は放さない。"""
     monkeypatch.setattr(win, "_query", returns(False))
     info = win.read_session_info()
     assert (info.user_name, info.connect_state, info.session_flags) == (
@@ -78,7 +78,7 @@ def test_session_query_failure_is_unread(
 def test_session_level_other_than_1_is_unread(
     monkeypatch: pytest.MonkeyPatch, freed: list[int | None]
 ):
-    """STATE-READ-03：Level が 1 でなければ、値は None。読んだ領域は放す。"""
+    """Level が 1 でなければ、値は None。読んだ領域は放す。"""
     data = win._WtsInfoExW()
     data.Level = 2
     address = ctypes.addressof(data)
@@ -96,7 +96,7 @@ def test_session_level_other_than_1_is_unread(
 def test_session_level_1_is_read(
     monkeypatch: pytest.MonkeyPatch, freed: list[int | None]
 ):
-    """STATE-READ-01：Level 1 の値を読み、読んだ領域は放す。"""
+    """Level 1 の値を読み、読んだ領域は放す。"""
     data = win._WtsInfoExW()
     data.Level = 1
     level1 = data.Data.WTSInfoExLevel1
@@ -116,7 +116,7 @@ def test_session_level_1_is_read(
 
 @windows_only
 def test_input_desktop_not_opened_is_unread(monkeypatch: pytest.MonkeyPatch):
-    """STATE-READ-04：入力のデスクトップを開けなければ None。閉じる処理は呼ばない。"""
+    """入力のデスクトップを開けなければ None。閉じる処理は呼ばない。"""
     closed: list[int] = []
     monkeypatch.setattr(win, "_open_input_desktop", returns(None))
     monkeypatch.setattr(win, "_close_desktop", collect(closed))
@@ -126,7 +126,7 @@ def test_input_desktop_not_opened_is_unread(monkeypatch: pytest.MonkeyPatch):
 
 @windows_only
 def test_input_desktop_name_unread_still_closes(monkeypatch: pytest.MonkeyPatch):
-    """STATE-READ-05：名前を読めなければ None。開いたデスクトップは閉じる。"""
+    """名前を読めなければ None。開いたデスクトップは閉じる。"""
     closed: list[int] = []
     monkeypatch.setattr(win, "_open_input_desktop", returns(1234))
     monkeypatch.setattr(win, "_get_object_info", returns(False))
@@ -138,9 +138,18 @@ def test_input_desktop_name_unread_still_closes(monkeypatch: pytest.MonkeyPatch)
 @windows_only
 @pytest.mark.parametrize("cause", ["no-handle", "no-name"])
 def test_own_desktop_unread(monkeypatch: pytest.MonkeyPatch, cause: str):
-    """STATE-READ-06：このプロセスのデスクトップを読めなければ None。"""
+    """このプロセスのデスクトップを読めなければ None。"""
     if cause == "no-handle":
         monkeypatch.setattr(win, "_get_thread_desktop", returns(None))
     else:
         monkeypatch.setattr(win, "_get_object_info", returns(False))
     assert win._own_desktop() is None
+
+
+@windows_only
+def test_close_desktop_failure_is_ignored(monkeypatch: pytest.MonkeyPatch):
+    """デスクトップを閉じる呼び出しが失敗しても、読んだ名前を使う。"""
+    monkeypatch.setattr(win, "_open_input_desktop", returns(1234))
+    monkeypatch.setattr(win, "_desktop_name", returns("Default"))
+    monkeypatch.setattr(win, "_close_desktop", returns(False))
+    assert win._input_desktop() == "Default"

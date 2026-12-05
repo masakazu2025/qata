@@ -1,4 +1,4 @@
-"""キーを一つ押して、すぐ離す。docs/design/key-press.md（KEY-COMB・KEY-SEND）。
+"""キーを一つ押して、すぐ離す。docs/design/key-press.md（KEY-COMB）。
 
 送り方の理由は docs/adr/0013-key-scan-codes.md。
 """
@@ -18,10 +18,10 @@ logger = logging.getLogger(__name__)
 
 PREFIX = "キーを押せなかった: "
 
-# qata-server が qata-agent を待つ時間（15 秒）より短くする（KEY-RANGE-02）
+# qata-server が qata-agent を待つ時間（15 秒）より短くする
 PRESS_TIMEOUT = 5.0
 
-# 押す入力と離す入力（KEY-RANGE-03）
+# 押す入力と離す入力
 EVENTS = 2
 
 

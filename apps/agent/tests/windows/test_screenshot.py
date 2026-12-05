@@ -1,4 +1,4 @@
-"""撮る処理の分かれ道。docs/design/screenshot.md（SHOT-COMB・SHOT-SEQ・SHOT-RANGE）。"""
+"""撮る処理の分かれ道。docs/design/screenshot.md（SHOT-COMB・SHOT-SEQ）。"""
 
 from __future__ import annotations
 
@@ -51,7 +51,7 @@ def grab_returns(monkeypatch: pytest.MonkeyPatch) -> None:
 def test_not_visible_is_error_without_grabbing(
     monkeypatch: pytest.MonkeyPatch, state: ScreenState
 ):
-    """SHOT-COMB-01・SHOT-SEQ-02・ERR-CAUSE-05・ERR-CAUSE-06・ERR-CAUSE-07：撮る前に撮れなければ、撮らない。"""
+    """SHOT-COMB-01：撮る前に撮れなければ、撮らない。"""
     seen = states(monkeypatch, state)
 
     def grab(**kwargs: object) -> Image.Image:
@@ -85,7 +85,7 @@ def test_grabs_all_screens(monkeypatch: pytest.MonkeyPatch):
 def test_not_visible_after_grabbing_does_not_return_image(
     monkeypatch: pytest.MonkeyPatch, state: ScreenState
 ):
-    """SHOT-COMB-03・SHOT-SEQ-04・ERR-CAUSE-08：撮る間に撮れなくなったら返さない。"""
+    """SHOT-COMB-03：撮る間に撮れなくなったら返さない。"""
     seen = states(monkeypatch, ScreenState.AVAILABLE, state)
     grab_returns(monkeypatch)
     with pytest.raises(ScreenshotError) as info:
@@ -95,7 +95,7 @@ def test_not_visible_after_grabbing_does_not_return_image(
 
 
 def test_grab_failure_becomes_screenshot_error(monkeypatch: pytest.MonkeyPatch):
-    """SHOT-COMB-04・SHOT-SEQ-03・ERR-CAUSE-09：撮る処理の例外の文を detail に。"""
+    """SHOT-COMB-04：撮る処理の例外の文を detail に。"""
     seen = states(monkeypatch, ScreenState.AVAILABLE)
     grab_fails(monkeypatch)
     with pytest.raises(ScreenshotError) as info:
@@ -108,7 +108,7 @@ def test_grab_failure_becomes_screenshot_error(monkeypatch: pytest.MonkeyPatch):
 def test_grab_failure_while_not_visible_reports_state(
     monkeypatch: pytest.MonkeyPatch, state: ScreenState
 ):
-    """SHOT-COMB-05・ERR-CAUSE-10：撮る処理が失敗し、調べ直すと撮れないなら、その理由。"""
+    """SHOT-COMB-05：撮る処理が失敗し、調べ直すと撮れないなら、その理由。"""
     states(monkeypatch, ScreenState.AVAILABLE, state)
     grab_fails(monkeypatch)
     with pytest.raises(ScreenshotError) as info:
@@ -119,7 +119,7 @@ def test_grab_failure_while_not_visible_reports_state(
 def test_state_check_failure_still_grabs(
     monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
 ):
-    """SHOT-COMB-06・STATE-READ-07・LOG-LEVEL-02：調べる処理が例外なら、警告に残して撮る。"""
+    """SHOT-COMB-06：調べる処理が例外なら、警告に残して撮る。"""
 
     def broken() -> ScreenState:
         raise OSError("query failed")
@@ -149,7 +149,7 @@ def test_png_encoding_failure_is_not_screenshot_error(monkeypatch: pytest.Monkey
 
 
 def test_every_state_but_available_has_reason():
-    """ERR-CAUSE-05・ERR-CAUSE-06・ERR-CAUSE-07：状態ごとに detail の文がある。"""
+    """状態ごとに detail の文がある。"""
     assert set(REASONS) == set(ScreenState) - {ScreenState.AVAILABLE}
     assert "ロック" in REASONS[ScreenState.LOCKED]
     assert "画面に出ていない" in REASONS[ScreenState.DISCONNECTED]
@@ -178,7 +178,7 @@ def virtual_screen_size() -> tuple[int, int]:
 @pytest.mark.real_screen
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows の画面を撮る")
 def test_real_capture_covers_all_monitors():
-    """SHOT-RANGE-01・SHOT-COMB-02：本物の画面で、仮想画面の実際の画素の大きさに撮る。"""
+    """SHOT-COMB-02：本物の画面で、仮想画面の実際の画素の大きさに撮る。"""
     image = Image.open(io.BytesIO(capture_png()))
     assert image.format == "PNG"
     assert image.size == virtual_screen_size()

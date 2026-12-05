@@ -26,4 +26,4 @@
 ## 影響
 
 * 契約の名前の一覧が変わると、`tests/windows/test_keys.py` が落ち、表を直すまで CI が通らない。名前を足すときは、表に一行足す
-* 前面のウィンドウが管理者の権限で動いていて Windows が入力を届けないとき（UIPI）は、`SendInput` が受け付けた数を減らさないので見分けられない（設計の [key-press.md](../design/key-press.md) の「要件の段への提案」）
+* 前面のウィンドウが管理者の権限で動いていて Windows が入力を届けないとき（UIPI）は、`SendInput` が受け付けた数を減らさないので見分けられない（[OS との境目の対応表](../os-boundary.md#sendinput)）
