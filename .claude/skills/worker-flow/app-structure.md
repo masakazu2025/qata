@@ -18,7 +18,7 @@
 * インターフェース（`mcp/`・`rest/`・qata-agent の `server/`・qata-web の `routes/`）→ 中身の向きだけ。中身はインターフェースを import しない。インターフェースどうしも import しない
 * `model.py` は I/O（DB・HTTP・ファイル・OS・`store.py`・`agent/`）を import しない
 * 機能のフォルダどうしは、`service.py` を通してだけ呼ぶ（ほかの機能の `store.py` を直接呼ばない）
-* qata-agent：ctypes・pywinauto などの Windows の API は、`windows/` と各機能の `windows.py` だけが import する。`core/` は I/O と `runtime/` を import しない
+* qata-agent：ctypes・pywinauto などの Windows の API は、`windows/` と各機能の `windows.py` だけが import する。`core/` は I/O と `runtime/` を import しない。`features/` の機能のフォルダどうしは import しない（service.py を通しても呼ばない）
 * qata-web：`api/` の型とクライアントを使うのは `features/` だけ。`components/ui/` は `features/` と `routes/` を import しない。`routes/` は `features/` を通して画面を作る
 * まだないフォルダの決まりは、そのフォルダを作る PR で足す
 
@@ -86,7 +86,7 @@ tests/ は src と同じ分け方（対話できるデスクトップの画面�
 
 * 機能は、名前で登録の表に載る。入口は表から機能を引く。機能を一つ足すのは、フォルダを一つ足すだけ
 * どの入口から来た呼び出しも、gate を通してから機能を実行する。機能は受け付けの決め方を持たず、機能どうしは呼び合わない
-* 常駐（トレイ・端末の画面）と、シナリオ・記録の機能は、アイディア [0002](../../../ideas/) の後ろに回した段で足す
+* 常駐（トレイ・端末の画面）と、シナリオ・記録の機能は、アイディア [0002](../../../ideas/0002-agent-rebuild/steps.md) の後ろに回した段で足す
 
 ## qata-web
 
@@ -108,4 +108,4 @@ tests/ は features/ と同じ分け方（ほかに、型の突き合わせの a
 
 | アプリ | 移すもの | 移すとき | 頼む相手 |
 | --- | --- | --- | --- |
-| qata-agent | 全体を、上の「qata-agent」の形に作り直す（機能ごとのエンドポイントをやめる） | アイディア 0002 のステップ 1〜3 の要件 | qata-agent |
+| qata-agent | 全体を、上の「qata-agent」の形に作り直す（機能ごとのエンドポイントをやめる） | アイディア [0002](../../../ideas/0002-agent-rebuild/steps.md) のステップ 1〜3 の要件 | qata-agent |
