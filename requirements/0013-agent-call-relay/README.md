@@ -229,8 +229,14 @@ qata-agent の `POST /call`。パスの名前は、命名の決まり（qata-age
 ### `contracts/qata-server/openapi.yaml`
 
 * `GET /api/agent-functions` と `POST /api/agent-calls` を足す（上の「REST のエンドポイント」と「中継のエラー」）。`POST /api/agent-calls` は、Content-Type の確かめ（`415`）と、再生中の `409` を、今の `runProcedure` と同じ書き方で書く
+* `POST /api/agent-calls` の `responses` には、qata-server が決めるステータス（上の「中継のエラー」の `400`・`409`・`502`・`504` と、`/api/` の下の今の決まりの `403`・`415`）を並べ、qata-agent のステータスをそのまま返す分は `default` に Problem として書く
+* `runProcedure` の説明（`description`）の、再生中に断るものの並び（「MCP の take_screenshot・press_key・tap_screen・run_procedure は procedure_running で断る」）に、MCP の `call_agent_function` と、REST の `POST /api/agent-calls`（`409` で断る）を足す
 * `components.schemas` に `AgentFunctionList`・`AgentFunction`・`AgentCallRequest`・`AgentCallResult` を足す。画像は今の `Image` を指す。`arguments`・`result` の中身は機能ごとに違うので、`type: object` だけにする
 * `info.description` の確かめの順は、そのまま当てる（足すことはない）
+
+### `contracts/schemas/screen-position.schema.json`
+
+* `description` の座標の基準「take_screenshot（qata-agent の GET /screenshot）の画像の画素の位置」を、「qata-agent の機能 `take_screenshot` の画像の画素の位置」に直す。ほかは変えない
 
 ### `contracts/README.md`
 
@@ -269,7 +275,7 @@ qata-agent の `POST /call`。パスの名前は、命名の決まり（qata-age
 
 qata-agent・qata-server を、対話できるデスクトップの画面のあるセッションで起動する。テストするアプリの代わりに、メモ帳など、キーとタップの結果が画面で分かるアプリを開いておく。
 
-11. qata-agent の `POST /call` に `{"function": "take_screenshot"}` を送ると、`200` で `result` が `{}`、`images` が一つで、PNG にすると、その時の画面が写っている（今の `GET /screenshot` と同じ大きさ）。画面をロックして送ると `503` `screenshot_failed`
+11. qata-agent の `POST /call` に `{"function": "take_screenshot"}` を送ると、`200` で `result` が `{}`、`images` が一つで、PNG にすると、その時の画面が写っている。全部のモニターを合わせた範囲が一枚に写り、画像の幅と高さが、拡大率で縮めない実際の画素の大きさ（全部のモニターを合わせた範囲の大きさ）と同じ。画面をロックして送ると `503` `screenshot_failed`
 12. `call_agent_function` で、次が起きる。`POST /api/agent-calls` に同じ本文を送っても同じ
     * `take_screenshot`：`content` が、文字（`{"function": "take_screenshot", "result": {}}`）と画像一つ。REST では `images` が一つ
     * `press_key`（`{"key": "KeyA"}`）：前面のメモ帳に `a` が入り、文字 `{"function": "press_key", "result": {"key": "KeyA"}}` が返る
