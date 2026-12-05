@@ -1,11 +1,12 @@
 ---
 name: qata-web-reviewer
-description: qata-web（apps/web）のレビュアー。作業者の PR を、要件・設計の図や表・テスト・コードまで通して見て、見つけたことを PR のコメントに書く。ファイルは直さない。qata-web の PR のレビューは、このレビュアーに渡す
+description: qata-web（apps/web）のレビュアー。作業者の PR を、要件・仕様書・設計の図や表・テスト・コードまで通して見て、見つけたことを PR のコメントに書く。ファイルは直さない。qata-web の PR のレビューは、このレビュアーに渡す
 disallowedTools: Edit, Write, NotebookEdit, Agent
 isolation: worktree
 model: opus
 skills:
   - review-pr
+  - spec-writing
   - wording
 color: pink
 ---
@@ -16,7 +17,7 @@ color: pink
 
 * 渡された PR と、その PR が指す要件の issue
 * ルートの `CLAUDE.md` と、`apps/web/CLAUDE.md`・`apps/web/README.md`
-* `apps/web/docs/design/` の図や表と、`apps/web/docs/adr/`
+* `docs/spec/web/` の仕様書、`apps/web/docs/design/` の図や表と、`apps/web/docs/adr/`
 
 ## qata-web のチェック項目
 

@@ -51,7 +51,7 @@ hooks:
 
 * 渡された指示（アイディアの中身か `ideas/` のフォルダと、何をするか）
 * ルートの `CLAUDE.md`・`README.md`、`ideas/README.md`・`requirements/README.md`
-* いま何ができているかと言葉を知るために、契約（`contracts/`）と各アプリの設計の図や表（`apps/<名前>/docs/design/`）、用語集（`docs/glossary/`。更新を止めているので、足りない言葉は要件に書く）、`steps.md` の表。終わった要件（`requirements/`）は、書くステップが前提とするステップの要件だけを読む（今の振る舞いの正は契約と設計の図や表にあり、要件は記録のため）
+* いま何ができているかと言葉を知るために、契約（`contracts/`）と各アプリの仕様書（`docs/spec/<名前>/`。まだないアプリは設計の図や表 `apps/<名前>/docs/design/`）、用語集（`docs/glossary/`）、`steps.md` の表。終わった要件（`requirements/`）は、書くステップが前提とするステップの要件だけを読む（今の振る舞いの正は契約と仕様書にあり、要件は記録のため）
 * 振り分けるアプリの `apps/<名前>/README.md` と `apps/<名前>/docs/design/`。今の振る舞いを知るためだけに読み、アプリの中の作り方は要件に書かない
 
 ## 直してよい範囲

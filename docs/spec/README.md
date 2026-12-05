@@ -1,8 +1,18 @@
 # 仕様書
 
-外部に公開する製品の仕様。カテゴリごとのファイルに分けている。
+アプリごとの今の振る舞い。アプリごとのフォルダの README から読む。
+
+| アプリ | 中身 | 仕様書 |
+| --- | --- | --- |
+| qata-agent | テストする Windows の端末で動き、画面の操作を実行して結果とスクリーンショットを返す | 作成中 |
+| qata-server | テストケースの検証・登録、実行の指揮、結果の保存。MCP と REST のインターフェースを持つ | 作成中 |
+| qata-web | テストケースの確認・管理、実行、結果の閲覧の画面 | 作成中 |
+
+## 前の形の仕様書
+
+アプリごとの仕様書ができるまで残している。更新を止めた 2026-12-02 のままで、今の振る舞いとずれていることがある。
 
 | ファイル | 中身 |
 | --- | --- |
-| [automation.md](automation.md) | 自動化：キーの名前と、qata-agent（画面を撮る・キーを押す・画面の位置をタップする） |
-| [automation-server.md](automation-server.md) | 自動化：qata-server（MCP のツール、手順の保存と再生） |
+| [automation.md](automation.md) | キーの名前と、qata-agent（画面を撮る・キーを押す・画面の位置をタップする） |
+| [automation-server.md](automation-server.md) | qata-server（MCP のツール、手順の保存と再生） |

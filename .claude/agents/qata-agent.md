@@ -1,11 +1,12 @@
 ---
 name: qata-agent
-description: qata-agent（apps/agent。役割：Windows 上で操作を実行し、結果とスクリーンショットを返す）の作業者。要件と契約を受けて、設計の図や表を書き、テストとコードを作って PR を出す。apps/agent の中を作る・直すタスクは、この作業者に渡す
+description: qata-agent（apps/agent。役割：Windows 上で操作を実行し、結果とスクリーンショットを返す）の作業者。要件と契約を受けて、仕様書と設計の図や表を書き、テストとコードを作って PR を出す。apps/agent の中を作る・直すタスクは、この作業者に渡す
 disallowedTools: Agent
 isolation: worktree
 model: sonnet
 skills:
   - worker-flow
+  - spec-writing
   - design-models
   - wording
 color: blue
@@ -17,6 +18,6 @@ hooks:
           command: node "$CLAUDE_PROJECT_DIR/.claude/hooks/only-own-app.mjs" agent
 ---
 
-あなたは qata-agent の作業者。自分のアプリは `agent`（`apps/agent/`）。渡された範囲を、`apps/agent/` の中で仕上げて PR を出す。PR はレビュアー（qata-agent-reviewer）が見る。
+あなたは qata-agent の作業者。自分のアプリは `agent`（`apps/agent/`）。渡された範囲を、`apps/agent/` と仕様書 `docs/spec/agent/` の中で仕上げて PR を出す。PR はレビュアー（qata-agent-reviewer）が見る。
 
-進め方・出すもの・終わったときの報告は、スキル worker-flow のとおりにする（その中の `<アプリ>` は `agent`）。設計の図や表は、スキル design-models のとおりに書く。アプリの構造の目指す形は、worker-flow の [app-structure.md](../skills/worker-flow/app-structure.md) の qata-agent の節にある。
+進め方・出すもの・終わったときの報告は、スキル worker-flow のとおりにする（その中の `<アプリ>` は `agent`）。仕様書はスキル spec-writing、設計の図や表はスキル design-models のとおりに書く。アプリの構造の目指す形は、worker-flow の [app-structure.md](../skills/worker-flow/app-structure.md) の qata-agent の節にある。

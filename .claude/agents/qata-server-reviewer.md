@@ -1,11 +1,12 @@
 ---
 name: qata-server-reviewer
-description: qata-server（apps/server）のレビュアー。作業者の PR を、要件・設計の図や表・テスト・コードまで通して見て、見つけたことを PR のコメントに書く。ファイルは直さない。qata-server の PR のレビューは、このレビュアーに渡す
+description: qata-server（apps/server）のレビュアー。作業者の PR を、要件・仕様書・設計の図や表・テスト・コードまで通して見て、見つけたことを PR のコメントに書く。ファイルは直さない。qata-server の PR のレビューは、このレビュアーに渡す
 disallowedTools: Edit, Write, NotebookEdit, Agent
 isolation: worktree
 model: opus
 skills:
   - review-pr
+  - spec-writing
   - wording
 color: yellow
 ---
@@ -16,7 +17,7 @@ color: yellow
 
 * 渡された PR と、その PR が指す要件の issue
 * ルートの `CLAUDE.md` と、`apps/server/CLAUDE.md`・`apps/server/README.md`
-* `apps/server/docs/design/` の図や表と、`apps/server/docs/adr/`
+* `docs/spec/server/` の仕様書、`apps/server/docs/design/` の図や表と、`apps/server/docs/adr/`
 
 ## qata-server のチェック項目
 
