@@ -18,8 +18,8 @@ npm run build
 npm run e2e           # 初めは npx playwright install chromium でブラウザを入れる
 ```
 
-* コードがない間は、テスト・`dev`・`build`・`e2e` は実行する対象がないので通らない（CI も飛ばす）。型チェック・lint・format は通る
-* 大きさの上限は、リポジトリの根で `python -I .github/scripts/check_code_size.py web --strict` を実行して確かめる
+- コードがない間は、テスト・`dev`・`build`・`e2e` は実行する対象がないので通らない（CI も飛ばす）。型チェック・lint・format は通る
+- 大きさの上限は、リポジトリの根で `python -I .github/scripts/check_code_size.py web --strict` を実行して確かめる
 
 ## ライセンス
 
