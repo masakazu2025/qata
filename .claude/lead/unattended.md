@@ -76,7 +76,7 @@ autopilot で回すときも、手で進めるときも同じ。
 
 ## 回し続ける仕組み（autopilot）
 
-人が離れるときに、窓口か人が始める：`node .claude/scripts/autopilot.mjs --background --sleep-when-done [--max-runs N] [--last-step N] [--bundle N]`。`--last-step` を付けると、その番号より後のステップは始めない。`--bundle N` を付けると、番号が続き、カテゴリが同じステップを N まで束ねて、一つの仕事のセッションで回す（小さいステップで、要件・レビュー・製品ドキュメント・振り返りの一回りぶんの費用を減らすため）。ただし `--bundle` は steps.md の要件のまとまり（スキル steps-format）を読まず、状態・ルールの段や重い段も束ねてしまうので、読むように直すまで使わない。窓口から始めるときは、必ず `--background` を付ける（切り離して起動し直すので、Bash のツールの時間切れで切られない）。試すときは `--dry-run`。待つ時間などの数は、`autopilot.mjs` と `lib/` の定数だけに置く。
+人が離れるときに、窓口か人が始める：`node .claude/scripts/autopilot.mjs --background --sleep-when-done [--max-runs N] [--last-step N] [--bundle N]`。`--last-step` を付けると、その番号より後のステップは始めない。`--bundle N` を付けると、番号が続き、カテゴリが同じステップを N まで束ねて、一つの仕事のセッションで回す（小さいステップで、要件・レビュー・製品ドキュメント・振り返りの一回りぶんの費用を減らすため）。ただし `--bundle` は steps.md の要件のまとまり（スキル steps-format）を読まず、ルールの段や重い段も束ねてしまうので、読むように直すまで使わない。窓口から始めるときは、必ず `--background` を付ける（切り離して起動し直すので、Bash のツールの時間切れで切られない）。試すときは `--dry-run`。待つ時間などの数は、`autopilot.mjs` と `lib/` の定数だけに置く。
 
 * Claude のセッションではなく、普通の node のスクリプトが回す。利用の上限で、仕事のセッションも、その中の担当も、窓口も止まるため
 * steps.md（origin/main）の、まだ完了でないステップを一つずつ（束ねるときは束ごとに）、`step-<番号>`（束は `steps-<番号>-<番号>`）の仕事のセッションで回す。頼むことの型は [autopilot-prompt.md](autopilot-prompt.md)。一度に一つだけ立てる（ステップは前のステップの上に作るので、並べても速くならない。worktree はセッションごとなので、窓口がほかの仕事を同時に立ててもぶつからない）
