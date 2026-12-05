@@ -10,7 +10,7 @@ const changed = (process.env.CHANGED ?? "").split("\n").map((s) => s.trim()).fil
 // 要件を閉じる PR は、製品ドキュメントの作業者のブランチ（docs/<要件の issue の番号>-<短い名前>）から出る。
 // 人の判断の issue などを決まりの PR で閉じるときは確かめない
 // 製品ドキュメントを止めている間（docs/README.md）は、リードの retro/<番号>- のブランチから出し、docs/ の変更は求めない
-const DOCS_FROZEN = true;
+const DOCS_FROZEN = false;
 const closingBranch = DOCS_FROZEN ? /^(docs|retro)\/\d+-/ : /^docs\/\d+-/;
 if (!closingBranch.test(branch) || !/\b(Closes|Close|Closed|Fixes|Fix|Fixed|Resolves|Resolve|Resolved) #\d+/i.test(body)) {
   console.log("要件の issue を閉じる PR（docs/<番号>- か retro/<番号>- のブランチで Closes のあるもの）ではないので、確かめない");

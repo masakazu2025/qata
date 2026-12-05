@@ -28,7 +28,7 @@ if (/\b(Closes|Close|Closed|Fixes|Fix|Fixed|Resolves|Resolve|Resolved) #\d+/i.te
   problems.push("`Closes` などは書かない（一つの要件に PR が何本も付くので、要件の issue はリードが閉じる）");
 }
 
-const SECTIONS = ["受け持った範囲", "設計の図や表", "要件の段への提案", "動かし方", "足した ADR"];
+const SECTIONS = ["受け持った範囲", "仕様書", "設計の図や表", "要件の段への提案", "動かし方", "足した ADR"];
 for (const s of SECTIONS) {
   if (!new RegExp(`^##\\s+${s}\\s*$`, "m").test(body)) problems.push(`節「## ${s}」を置く（書くことがなければ「なし」）`);
 }

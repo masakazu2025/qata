@@ -32,7 +32,7 @@ jobs:
       - run: node .github/scripts/check-agent-models.mjs
 
   closing-pr:
-    # 要件の issue を閉じる PR に、振り返りの「決まりの見直し」の節と、docs/ の変更（DOCS_FROZEN の間は求めない）があるか
+    # 要件の issue を閉じる PR に、振り返りの「決まりの見直し」の節と、docs/ の変更があるか（DOCS_FROZEN の間は求めない）
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
