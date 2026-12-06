@@ -1,6 +1,6 @@
 # 画面の状態の見分け
 
-撮る前と撮った後に、このプロセスのセッションとデスクトップを Windows に問い合わせ、撮れる状態かを見分ける。値を読むのは `windows/`、値から状態を決めるのは `core/`（副作用なし）。
+撮る前と撮った後に、このプロセスのセッションとデスクトップを Windows に問い合わせ、撮れる状態かを見分ける。値を読むのは `windows/session.py`、値から状態を決める（`classify`）のは `windows/screen_state.py`（副作用なし）。
 
 仕様書：docs/spec/agent/functions/screenshot.md
 関わる契約：contracts/qata-agent/openapi.yaml

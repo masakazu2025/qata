@@ -1,14 +1,17 @@
-"""このプロセスのセッションとデスクトップを Windows に問い合わせて読む。
+"""このプロセスのセッションとデスクトップを Windows に問い合わせて読み、状態を見分ける。
 
-値から状態を決めるのは core/screen.py。
+値から状態を決めるのは screen_state.py。
 """
 
 from __future__ import annotations
 
 import ctypes
+import logging
 import sys
 
-from ..core.screen import SessionInfo
+from .screen_state import SessionInfo
+
+logger = logging.getLogger(__name__)
 
 if sys.platform == "win32":
     from ctypes import wintypes
@@ -94,10 +97,20 @@ if sys.platform == "win32":
             ctypes.byref(buffer),
             ctypes.byref(size),
         ):
+            logger.warning(
+                "WTSQuerySessionInformationW が失敗した（エラー %d）。"
+                "セッションの値は読めなかったとして続ける",
+                ctypes.get_last_error(),
+            )
             return None
         try:
             info = ctypes.cast(buffer, ctypes.POINTER(_WtsInfoExW)).contents
             if info.Level != 1:
+                logger.warning(
+                    "WTSSessionInfoEx の Level が 1 でない（%d）。"
+                    "セッションの値は読めなかったとして続ける",
+                    info.Level,
+                )
                 return None
             level1 = info.Data.WTSInfoExLevel1
             return level1.UserName, level1.SessionState, level1.SessionFlags
@@ -110,15 +123,22 @@ if sys.platform == "win32":
         if not _get_object_info(
             handle, _UOI_NAME, name, ctypes.sizeof(name), ctypes.byref(needed)
         ):
+            logger.warning(
+                "GetUserObjectInformationW が失敗した（エラー %d）。"
+                "デスクトップの名前は読めなかったとして続ける",
+                ctypes.get_last_error(),
+            )
             return None
         return name.value
 
     def _input_desktop() -> str | None:
         handle = _open_input_desktop(0, False, _DESKTOP_READOBJECTS)
         if not handle:
-            return (
-                None  # ロック中のほか、対話でないウィンドウステーションなどでも開けない
+            # ロック中のほか、対話でないウィンドウステーションなどでも開けない
+            logger.debug(
+                "OpenInputDesktop が開けなかった（エラー %d）", ctypes.get_last_error()
             )
+            return None
         try:
             return _desktop_name(handle)
         finally:

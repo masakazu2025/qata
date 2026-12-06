@@ -6,7 +6,8 @@ import io
 
 from PIL import ImageGrab
 
-from ..core.screen import ScreenState, classify
+from ..core.screen import ScreenState
+from .screen_state import classify
 from .session import read_session_info
 
 

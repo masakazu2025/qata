@@ -1,9 +1,9 @@
 import pytest
 
-from qata_agent.core.screen import (
+from qata_agent.core.screen import ScreenState
+from qata_agent.windows.screen_state import (
     WTS_ACTIVE,
     WTS_SESSIONSTATE_LOCK,
-    ScreenState,
     SessionInfo,
     classify,
 )

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import json
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import Any
 
@@ -61,7 +61,7 @@ class Client:
         self,
         method: str,
         path: str,
-        content: str | bytes | None = None,
+        content: str | bytes | Iterable[bytes] | None = None,
         headers: dict[str, str] | None = None,
     ) -> Reply:
         res: Any = self._client.request(method, path, content=content, headers=headers)

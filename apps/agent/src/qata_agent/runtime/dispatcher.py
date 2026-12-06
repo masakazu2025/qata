@@ -32,16 +32,18 @@ class Dispatcher:
         try:
             parsed = feature.arguments.model_validate(arguments)
         except ValidationError as e:  # CALL-RULE-06
-            raise InvalidArgumentsError(describe(e)) from None
+            raise InvalidArgumentsError(f"引数が誤っている（{describe(e)}）") from None
         with log.context(operation=function):
             logger.info("execute function=%s", function)  # CALL-SEQ-01
             return feature.run(parsed)
 
 
 def describe(error: ValidationError) -> str:
-    """何が誤りかを、欄の名前と種類だけで書く。送られた値は載せない。"""
-    items = [
-        f"{'.'.join(str(p) for p in e['loc']) or '(arguments)'}: {e['type']}"
+    """何が誤りかを、欄の名前と種類だけで書く。送られた値は載せない。
+
+    本文の全体が誤っている（欄の名前がない）ときは「(全体)」と書く。
+    """
+    return "、".join(
+        f"{'.'.join(str(p) for p in e['loc']) or '(全体)'}: {e['type']}"
         for e in error.errors()
-    ]
-    return "引数が誤っている（" + "、".join(items) + "）"
+    )

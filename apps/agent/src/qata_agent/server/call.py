@@ -71,7 +71,9 @@ def parse_call(body: bytes) -> Call:
     try:
         return Call.model_validate_json(body)
     except ValidationError as e:
-        raise InvalidRequestError("呼び出しの形が誤っている。" + describe(e)) from None
+        raise InvalidRequestError(
+            f"呼び出しの形が誤っている（{describe(e)}）"
+        ) from None
 
 
 def build_router(dispatcher: Dispatcher) -> APIRouter:
@@ -86,13 +88,16 @@ def build_router(dispatcher: Dispatcher) -> APIRouter:
             result = await run_in_threadpool(
                 dispatcher.dispatch, parsed.function, parsed.arguments
             )
+            response = JSONResponse({"result": encode_result(result)})
             logger.info("response status=200")
-            return JSONResponse({"result": encode_result(result)})
+            return response
         except Exception as e:
             problem = to_problem(e)
             with log.context(code=problem.body["code"]):
                 if not isinstance(e, QataError):
                     logger.exception("unexpected error")
+                elif e.__cause__ is not None:  # 機能が元の例外を包んで断った
+                    logger.warning("cause of %s", problem.body["code"], exc_info=e)
                 logger.info("response status=%d", problem.status)
             return JSONResponse(
                 problem.body,

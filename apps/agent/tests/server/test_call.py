@@ -2,6 +2,12 @@ import base64
 
 import pytest
 
+from qata_agent.core.feature import Image
+from qata_agent.core.problem import (
+    QataError,
+    ScreenshotFailedError,
+    ScreenUnavailableError,
+)
 from tests.conftest import Client, Recorder, Reply
 
 JSON = {"Content-Type": "application/json"}
@@ -35,11 +41,19 @@ def test_引数を省いたら空の引数と同じに実行する(
     assert len(recorder.calls) == 1
 
 
-def test_画像でない結果はそのまま入れ画像の配列は要素だけ変える(
-    client: Client, recorder: Recorder
-) -> None:
+def test_画像でない結果はそのまま入れる(client: Client, recorder: Recorder) -> None:
     recorder.behavior = lambda: {"ok": True}
     assert post(client, VALID).json() == {"result": {"ok": True}}
+
+
+def test_結果が配列なら画像の要素だけ画像の形にしてほかの値はそのまま入れる(
+    client: Client, recorder: Recorder
+) -> None:
+    recorder.behavior = lambda: [Image("image/png", b"PNG-bytes"), {"ok": True}, 3]
+    result = post(client, VALID).json()["result"]
+    assert result[0]["type"] == "image"
+    assert result[0]["data"] == base64.b64encode(b"PNG-bytes").decode()
+    assert result[1:] == [{"ok": True}, 3]
 
 
 @pytest.mark.parametrize(
@@ -206,3 +220,87 @@ def test_POST_callのほかのパスとメソッドは何も実行せず404か40
     res = client.request(method, path, VALID, JSON)
     assert res.status_code in (404, 405)
     assert recorder.calls == []
+
+
+def test_CALL_RULE_03_Content_Lengthのない分割の本文も上限を超えたら断る(
+    client: Client, recorder: Recorder
+) -> None:
+    """CALL-RULE-03"""
+    chunk = b"x" * (256 * 1024)
+    res = client.request("POST", "/call", (chunk for _ in range(5)), JSON)
+    assert res.status_code == 400
+    assert res.json()["code"] == "invalid_request"
+    assert "大きすぎる" in res.json()["detail"]
+    assert recorder.calls == []
+
+
+def test_Content_Lengthのない分割の本文も上限以内なら読んで実行する(
+    client: Client, recorder: Recorder
+) -> None:
+    """CALL-RULE-03"""
+    body = VALID.encode()
+    parts = (body[i : i + 7] for i in range(0, len(body), 7))
+    res = client.request("POST", "/call", parts, JSON)
+    assert res.status_code == 200
+    assert len(recorder.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        pytest.param(
+            ScreenshotFailedError("画面を撮れなかった（OSError）"),
+            (500, "screenshot_failed"),
+            id="screenshot_failed",
+        ),
+        pytest.param(
+            ScreenUnavailableError("画面がロックされている"),
+            (409, "screen_unavailable"),
+            id="screen_unavailable",
+        ),
+    ],
+)
+def test_機能のcodeを持つ例外はHTTPでもそのcodeと状態コードで返す(
+    client: Client, recorder: Recorder, error: QataError, expected: tuple[int, str]
+) -> None:
+    """CALL-SEQ-03"""
+
+    def fail() -> object:
+        raise error
+
+    recorder.behavior = fail
+    res = post(client, VALID)
+    assert (res.status_code, res.json()["code"]) == expected
+    assert res.content_type == "application/problem+json"
+
+
+def test_本文が誤っているときのdetailは引数が誤っているとは書かない(
+    client: Client,
+) -> None:
+    detail = post(client, "[]").json()["detail"]
+    assert "引数" not in detail
+    assert detail.startswith("呼び出しの形が誤っている")
+
+
+def test_機能が元の例外を包んで断ったら元の例外をログに残す(
+    client: Client, recorder: Recorder, caplog: pytest.LogCaptureFixture
+) -> None:
+    def fail() -> object:
+        raise ScreenshotFailedError("画面を撮れなかった（OSError）") from OSError(
+            "元の理由"
+        )
+
+    recorder.behavior = fail
+    with caplog.at_level("WARNING"):
+        post(client, VALID)
+    assert "元の理由" in caplog.text
+
+
+def test_結果をJSONにできず500にしたときは200の応答のログを出さない(
+    client: Client, recorder: Recorder, caplog: pytest.LogCaptureFixture
+) -> None:
+    recorder.behavior = lambda: {"bad": object()}
+    with caplog.at_level("INFO"):
+        res = post(client, VALID)
+    assert res.status_code == 500
+    assert "response status=200" not in caplog.text
