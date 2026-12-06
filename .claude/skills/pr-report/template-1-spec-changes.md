@@ -1,6 +1,6 @@
 # 1 枚目：仕様書の変更点
 
-この要件で変えた仕様書の節だけを、仕様書のページ順に抜き出す。見本は [examples/agent-0014-1-spec-changes.md](examples/agent-0014-1-spec-changes.md)。正は `docs/spec/<アプリ>/` で、ここはその時点の写し。
+この PR で変えた仕様書の節だけを、仕様書のページ順に抜き出す。見本は [examples/agent-0014-1-spec-changes.md](examples/agent-0014-1-spec-changes.md)。正は `docs/spec/<アプリ>/` で、ここはその時点の写し。
 
 * 仕様書のページごとに、スキル spec-writing の段の名前で見出しを立て、そのページへのリンクを付ける
 * 見出しの下に、変えた節だけを、仕様書と同じ節の見出しで置く。変えていないページと節は出さない
