@@ -58,6 +58,6 @@
 | 画面の状態を読めない環境（対話でないウィンドウステーションなど）では、ロック中でも黒い画像を成功として返しうる | [ADR 0003](../../../../apps/agent/docs/adr/0003-screen-state-fail-open.md)・[境目の表](../../../../apps/agent/docs/os-boundary.md#wtsquerysessioninformationw) | 対話ログオンしたデスクトップで起動する | |
 | 撮っている最中にロックされ、撮った後の確認までの間に戻った場合は、黒い画像が成功で返りうる | [境目の表](../../../../apps/agent/docs/os-boundary.md#pillow-imagegrabgraball_screenstrue) | なし | まれ |
 | キャプチャを禁止したウィンドウ・全画面の DirectX・ハードウェアの重ね合わせは、黒い・古い内容で写ることがあり、成功が返る | OS の仕様（[境目の表](../../../../apps/agent/docs/os-boundary.md#pillow-imagegrabgraball_screenstrue)） | 撮った画像を呼び出し側で確認する | |
-| 撮る処理が Windows の側で返らないことがあり、時間切れで止める手段がない。返らない呼び出しが溜まると、ほかの呼び出しにも応答しなくなる | [ADR 0001](../../../../apps/agent/docs/adr/0001-feature-registry.md)・[境目の表](../../../../apps/agent/docs/os-boundary.md#pillow-imagegrabgraball_screenstrue) | 応答しなくなったら qata-agent を起動し直す | 時間切れは後のステップ |
+| 撮る処理が Windows の側で返らないことがあり、時間切れで止める仕組みがない。返らない呼び出しが溜まると、ほかの呼び出しにも応答しなくなる | [ADR 0001](../../../../apps/agent/docs/adr/0001-feature-registry.md)・[境目の表](../../../../apps/agent/docs/os-boundary.md#pillow-imagegrabgraball_screenstrue) | 応答しなくなったら qata-agent を起動し直す | |
 | マウスのカーソルが写らないことがある | OS の仕様（未確認） | なし | |
 | 拡大率の違うモニターを混在させたときの大きさは、実機で確かめていない | [境目の表](../../../../apps/agent/docs/os-boundary.md#pillow-imagegrabgraball_screenstrue) | 人が撮った画像の大きさを確かめる | |
