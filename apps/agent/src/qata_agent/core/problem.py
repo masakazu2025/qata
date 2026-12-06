@@ -1,0 +1,93 @@
+"""エラーの形（契約の problem）と、例外を契約の code に変える表（ここ一か所）。"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from enum import StrEnum
+
+
+class Code(StrEnum):
+    INVALID_REQUEST = "invalid_request"
+    UNSUPPORTED_MEDIA_TYPE = "unsupported_media_type"
+    ORIGIN_NOT_ALLOWED = "origin_not_allowed"
+    UNKNOWN_FUNCTION = "unknown_function"
+    INVALID_ARGUMENTS = "invalid_arguments"
+    SCREEN_UNAVAILABLE = "screen_unavailable"
+    SCREENSHOT_FAILED = "screenshot_failed"
+    INTERNAL_ERROR = "internal_error"
+
+
+# code ごとの（状態コード, title）。契約の「エラーの code の一覧」と同じ
+_TABLE: dict[Code, tuple[int, str]] = {
+    Code.INVALID_REQUEST: (400, "Invalid request"),
+    Code.UNSUPPORTED_MEDIA_TYPE: (415, "Unsupported media type"),
+    Code.ORIGIN_NOT_ALLOWED: (403, "Origin not allowed"),
+    Code.UNKNOWN_FUNCTION: (404, "Unknown function"),
+    Code.INVALID_ARGUMENTS: (400, "Invalid arguments"),
+    Code.SCREEN_UNAVAILABLE: (409, "Screen unavailable"),
+    Code.SCREENSHOT_FAILED: (500, "Screenshot failed"),
+    Code.INTERNAL_ERROR: (500, "Internal error"),
+}
+
+INTERNAL_DETAIL = "予期しないエラーが起きた。qata-agent のログを見る"
+
+
+class QataError(Exception):
+    """契約の code を持つ例外。HTTP の状態や応答の形は知らない。"""
+
+    code: Code = Code.INTERNAL_ERROR
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(detail)
+        self.detail = detail
+
+
+class OriginNotAllowedError(QataError):
+    code = Code.ORIGIN_NOT_ALLOWED
+
+
+class UnsupportedMediaTypeError(QataError):
+    code = Code.UNSUPPORTED_MEDIA_TYPE
+
+
+class InvalidRequestError(QataError):
+    code = Code.INVALID_REQUEST
+
+
+class UnknownFunctionError(QataError):
+    code = Code.UNKNOWN_FUNCTION
+
+
+class InvalidArgumentsError(QataError):
+    code = Code.INVALID_ARGUMENTS
+
+
+class ScreenUnavailableError(QataError):
+    code = Code.SCREEN_UNAVAILABLE
+
+
+class ScreenshotFailedError(QataError):
+    code = Code.SCREENSHOT_FAILED
+
+
+@dataclass(frozen=True)
+class Problem:
+    status: int
+    body: dict[str, str | int]
+
+
+def to_problem(error: Exception) -> Problem:
+    """例外を応答にする。QataError 以外は internal_error にし、中の様子を載せない。"""
+    if isinstance(error, QataError):
+        code, detail = error.code, error.detail
+    else:
+        code, detail = Code.INTERNAL_ERROR, INTERNAL_DETAIL
+    status, title = _TABLE[code]
+    body: dict[str, str | int] = {
+        "type": "about:blank",
+        "title": title,
+        "status": status,
+        "code": code.value,
+        "detail": detail,
+    }
+    return Problem(status, body)
