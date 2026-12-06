@@ -69,7 +69,7 @@ qata-agent の成功の `result` の形だけで決める。機能の名前は�
 
 | 事象 | 処理 | `code` | 備考 |
 | --- | --- | --- | --- |
-| qata-agent につながらない・応答の途中で切れた | `isError` で返す | `agent_unreachable` | 説明に、つなぎに行った URL と、qata-agent が動いているか・`--agent-url` を見るように書く |
+| qata-agent につながらない・応答の途中で切れた | `isError` で返す | `agent_unreachable` | つなぐのは 10 秒まで待つ。`--agent-url` が応答しないホストを指すと、60 秒でなく 10 秒でこの行になる。説明に、つなぎに行った URL と、qata-agent が動いているか・`--agent-url` を見るように書く |
 | qata-agent の応答を 60 秒待っても返らない | 待つのをやめて、`isError` で返す | `agent_timeout` | qata-agent の側の実行は止めない（制約事項を参照） |
 | qata-agent の応答が HTTP として読めない・契約の形に合わない | `isError` で返す | `agent_bad_response` | 契約の形に合わない：状態コードが 200 でも 400 以上でもない／200 で本文が `result` だけの object でない（JSON でない・欄が足りない・余る）／画像の形が違う／400 以上で本文が `code` を持つ object でない |
 | qata-agent が Problem Details（状態コード 400 以上）を返した | `isError` で返す | qata-agent の `code` | 説明は qata-agent の `detail`（なければ空） |
@@ -82,3 +82,4 @@ qata-agent の成功の `result` の形だけで決める。機能の名前は�
 | `agent_timeout` を返しても、qata-agent の側の実行は止まらない。呼び直すと、返らない呼び出しが qata-agent に溜まりうる | 要件 0014 の「決まったこと」。[qata-agent の制約事項](../agent/call.md#制約事項とリスク)（時間切れで止める仕組みがない） | 呼び直す前に qata-agent の状態を見る。応答しなくなったら qata-agent を起動し直す | 待つ時間（60 秒）は変えられない |
 | 1 回の呼び出しで実行できるのは一つの機能だけ | [qata-agent の制約事項](../agent/call.md#制約事項とリスク) | 順に呼ぶ | |
 | 画像は base64 のまま MCP の結果に載るので、PNG より約 1.33 倍の大きさになる | [qata-agent の API](../agent/api.md#制約事項とリスク) | なし | |
+| qata-agent の応答の大きさに上限がなく、全部をメモリに読んでから MCP の結果に変える。仮想画面が大きいと、MCP のクライアントが画像の大きさで断ることがある | [qata-agent の API](../agent/api.md#制約事項とリスク) | なし | |

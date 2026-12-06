@@ -57,6 +57,21 @@ def test_ループバックでない_Origin_は_403_で断り中身を呼ばな�
     assert res.text == "origin_not_allowed"
 
 
+@pytest.mark.parametrize(
+    ("origins", "status"),
+    [
+        pytest.param(["http://127.0.0.1", "http://localhost:1"], 200, id="両方"),
+        pytest.param(["http://127.0.0.1", "http://evil.example"], 403, id="後が外"),
+        pytest.param(["http://evil.example", "http://127.0.0.1"], 403, id="先が外"),
+    ],
+)
+def test_Origin_が複数あるときは一つでもループバックでなければ断る(
+    origins: list[str], status: int
+) -> None:
+    headers = [("Origin", origin) for origin in origins]
+    assert client().post("/mcp", headers=headers).status_code == status
+
+
 def test_GET_でも_Origin_を確かめる() -> None:
     assert (
         client().get("/mcp", headers={"Origin": "http://evil.example"}).status_code

@@ -9,19 +9,21 @@ import uvicorn
 
 from qata_server import log
 from qata_server.app import create_app
-from qata_server.settings import HOST, parse_args
+from qata_server.settings import HOST, Settings, parse_args
 
 
-def main(argv: list[str] | None = None) -> None:
-    settings = parse_args(argv)
-    config = uvicorn.Config(
+def build_config(settings: Settings) -> uvicorn.Config:
+    return uvicorn.Config(
         create_app(settings),
         host=HOST,
         port=settings.port,
         log_config=log.config(),
         access_log=False,
     )
-    uvicorn.Server(config).run()
+
+
+def main(argv: list[str] | None = None) -> None:
+    uvicorn.Server(build_config(parse_args(argv))).run()
 
 
 if __name__ == "__main__":

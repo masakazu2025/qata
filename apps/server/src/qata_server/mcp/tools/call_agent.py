@@ -29,12 +29,12 @@ DESCRIPTION = (
 
 
 async def run(
-    client: AgentClient, function: str, arguments: dict[str, Any] | None
+    client: AgentClient, function: str, arguments: dict[str, Any]
 ) -> CallToolResult:
     with log.context(operation=NAME):
         logger.info("受けた function=%s", function)
         try:
-            result = answers.success(await client.call(function, arguments or {}))
+            result = answers.success(await client.call(function, arguments))
         except Exception as error:
             code = error.code if isinstance(error, QataError) else Code.INTERNAL_ERROR
             with log.context(code=code):

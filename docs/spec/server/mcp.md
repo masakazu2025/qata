@@ -55,9 +55,8 @@ qata-server が自分で返す `code`：
 
 | 事象 | 処理 | `code` | 備考 |
 | --- | --- | --- | --- |
-| `Origin` のヘッダーがあり、ループバック（`127.0.0.1`・`localhost`・`[::1]`。`http` か `https`。ポートは任意）でない | HTTP の 403 で断る。MCP の要求として扱わない | なし（本文は `origin_not_allowed`） | `Origin` のない要求は断らない。ブラウザを通した、ほかのサイトからの呼び出しを断るため |
-| `function` がない・文字でない、`arguments` が object でない | qata-agent を呼ばず、`isError` で返す | なし | MCP のライブラリが、ツールの引数を検証して断る。文は `Error executing tool call_agent:` で始まり、`code` の行はない。上の三つ以外の欄は、断らずに無視する |
-| qata-agent につながらない・応答の途中で切れた | `isError` で返す | `agent_unreachable` | 説明に、つなぎに行った URL と、qata-agent が動いているか・`--agent-url` を見るように書く |
+| `Origin` のヘッダーがあり、ループバック（`127.0.0.1`・`localhost`・`[::1]`。`http` か `https`。ポートは任意）でない | HTTP の 403 で断る。MCP の要求として扱わない | なし（本文は `origin_not_allowed`） | `Origin` のない要求は断らない。`Origin` が複数あるときは、一つでもループバックでなければ断る。ブラウザを通した、ほかのサイトからの呼び出しを断るため |
+| `function` がない・文字でない、`arguments` が object でない（`null` を含む） | qata-agent を呼ばず、`isError` で返す | なし | MCP のライブラリが、ツールの引数を検証して断る。文は `Error executing tool call_agent:` で始まり、`code` の行はない。上の三つ以外の欄は、断らずに無視する |
 
 ## 制約事項とリスク
 
@@ -65,4 +64,5 @@ qata-server が自分で返す `code`：
 | --- | --- | --- | --- |
 | `Host` のヘッダーは確かめない（`Origin` だけ確かめる） | 要件 0014 の「決まったこと」（`Origin` を確かめる）。[ADR 0002](../../../apps/server/docs/adr/0002-origin-guard.md) | なし | 待ち受けは `127.0.0.1` だけ |
 | ツールの引数の誤りは、`code` のない文で返る（`invalid_arguments` ではない） | [ADR 0001](../../../apps/server/docs/adr/0001-mcp-library-and-http-client.md) | `isError` が `true` で `code` の行がなければ、引数の形の誤りと読む | |
+| `arguments` に、JSON を入れた文字（`"{\"a\":1}"`）を渡すと、JSON として読んで object として受ける（`"s"` のように JSON として読めない文字は断る） | [ADR 0001](../../../apps/server/docs/adr/0001-mcp-library-and-http-client.md) | `arguments` には object をそのまま渡す | クライアントの誤りが成功として返りうる |
 | `function`・`arguments` 以外の欄を付けても、断らずに無視する | [ADR 0001](../../../apps/server/docs/adr/0001-mcp-library-and-http-client.md) | なし | 綴りを誤った欄（`argument` など）は黙って無視され、`arguments` を省いたのと同じになる |

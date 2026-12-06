@@ -6,7 +6,7 @@ import pytest
 from mcp.client import Client
 from mcp.types import ImageContent, TextContent
 
-from qata_server.agent.client import AgentClient
+from qata_server.agent.client import TIMEOUT_SECONDS, AgentClient
 from qata_server.mcp.server import build_server
 from tests.conftest import PNG, Recorder, problem
 
@@ -129,6 +129,7 @@ async def test_CALL_SEQ_04_時間切れは_agent_timeout() -> None:
             {"function": "x", "arguments": []}, id="arguments が object でない"
         ),
         pytest.param({"function": "x", "arguments": "s"}, id="arguments が文字"),
+        pytest.param({"function": "x", "arguments": None}, id="arguments が null"),
     ],
 )
 async def test_CALL_SEQ_06_ツールの引数の形の誤りは_qata_agent_を呼ばず_isError(
@@ -139,6 +140,33 @@ async def test_CALL_SEQ_06_ツールの引数の形の誤りは_qata_agent_を�
     result = await call(rec, arguments)
     assert result.is_error
     assert rec.requests == []
+    # ライブラリの文のまま返る。code の行はない（ライブラリを替えたときに気づくため）
+    assert text(result).startswith("Error executing tool call_agent:")
+
+
+async def test_CALL_SEQ_06_JSON_の文字の_arguments_は_object_として受ける() -> None:
+    """CALL-SEQ-06（断らない側。ライブラリが文字を JSON として読み直す）"""
+    rec = Recorder()
+    await call(rec, {"function": "x", "arguments": '{"a":1}'})
+    assert rec.requests[0].content == b'{"function":"x","arguments":{"a":1}}'
+
+
+async def test_CALL_SEQ_06_function_と_arguments_以外の欄は断らず無視する() -> None:
+    """CALL-SEQ-06（断らない側）"""
+    rec = Recorder()
+    result = await call(rec, {"function": "x", "argument": {"a": 1}})
+    assert not result.is_error
+    assert rec.requests[0].content == b'{"function":"x","arguments":{}}'
+
+
+async def test_CALL_SEQ_04_待つ時間は全体_60_秒でつなぐのは_10_秒() -> None:
+    """CALL-SEQ-04（本物の 60 秒は待たず、要求に付く値を見る）"""
+    assert TIMEOUT_SECONDS == 60.0
+    rec = Recorder()
+    await call(rec, {"function": "x"})
+    timeout = rec.requests[0].extensions["timeout"]
+    assert timeout["connect"] == 10.0
+    assert timeout["read"] is None
 
 
 async def test_CALL_SEQ_07_予期しない例外は_internal_error_で中の様子を出さない(
