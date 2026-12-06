@@ -1,0 +1,200 @@
+"""契約（openapi.yaml）の code・状態コードと、コードの表・応答の形が合っているか。"""
+
+import json
+import re
+from pathlib import Path
+from typing import Any
+
+import pytest
+import yaml
+from fastapi.testclient import TestClient
+from jsonschema.validators import Draft202012Validator
+
+from qata_agent.app import create_app
+from qata_agent.core.feature import Feature, Image
+from qata_agent.core.problem import (
+    Code,
+    QataError,
+    ScreenshotFailedError,
+    ScreenUnavailableError,
+    to_problem,
+)
+from qata_agent.core.screen import ScreenState
+from qata_agent.features.screenshot import TakeScreenshotArguments, take_screenshot
+from tests.conftest import Client, Recorder
+
+CONTRACTS = Path(__file__).parents[3] / "contracts"
+OPENAPI = CONTRACTS / "qata-agent" / "openapi.yaml"
+PROBLEM_SCHEMA = CONTRACTS / "schemas" / "problem.schema.json"
+JSON = {"Content-Type": "application/json"}
+
+
+def contract_codes() -> dict[str, int]:
+    description = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))["info"][
+        "description"
+    ]
+    rows = re.findall(r"^\s*\|\s*([a-z_]+)\s*\|\s*(\d{3})\s*\|", description, re.M)
+    return {code: int(status) for code, status in rows}
+
+
+def schema_validator(name: str) -> Any:
+    """契約の components.schemas の一つそのもの（JSON Schema 2020-12）。"""
+    components = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))["components"]
+    return Draft202012Validator(
+        {"$ref": f"#/components/schemas/{name}", "components": components}
+    )
+
+
+def result_validator() -> Any:
+    return schema_validator("CallResult")
+
+
+def problem_validator() -> Any:
+    return Draft202012Validator(json.loads(PROBLEM_SCHEMA.read_text(encoding="utf-8")))
+
+
+def test_コードの_code_はみな契約にあり状態コードが同じ() -> None:
+    expected = contract_codes()
+    assert expected  # 契約から読めている
+    actual = {code.value: to_problem(_error(code)).status for code in Code}
+    # 契約に code が先に足されても落ちないよう、コードの側が部分集合であることを見る
+    assert expected.items() >= actual.items()
+
+
+@pytest.mark.parametrize(
+    "result",
+    [
+        pytest.param(Image("image/png", b"PNG-bytes"), id="画像"),
+        pytest.param([Image("image/png", b"PNG-bytes"), {"ok": True}], id="配列"),
+        pytest.param({"ok": True}, id="画像でない値"),
+    ],
+)
+def test_成功の応答は契約のCallResultのスキーマに合う(
+    client: Client, recorder: Recorder, result: object
+) -> None:
+    recorder.behavior = lambda: result
+    res = client.request("POST", "/call", '{"function": "echo"}', JSON)
+    assert res.status_code == 200
+    result_validator().validate(res.json())
+
+
+def _result_of(client: Client, recorder: Recorder, result: object) -> Any:
+    recorder.behavior = lambda: result
+    res = client.request("POST", "/call", '{"function": "echo"}', JSON)
+    assert res.status_code == 200
+    return res.json()["result"]
+
+
+def test_成功の応答の画像はImageのスキーマに合う(
+    client: Client, recorder: Recorder
+) -> None:
+    result = _result_of(client, recorder, Image("image/png", b"PNG-bytes"))
+    schema_validator("Image").validate(result)
+
+
+def test_成功の応答の配列の画像の要素はImageのスキーマに合う(
+    client: Client, recorder: Recorder
+) -> None:
+    result = _result_of(client, recorder, [Image("image/png", b"PNG-bytes"), {"a": 1}])
+    schema_validator("Image").validate(result[0])
+
+
+def test_take_screenshotの結果はTakeScreenshotResultのスキーマに合う() -> None:
+    class Screen:
+        def read_state(self) -> ScreenState:
+            return ScreenState.AVAILABLE
+
+        def capture_png(self) -> bytes:
+            return b"\x89PNG-bytes"
+
+    feature = Feature(
+        "take_screenshot",
+        TakeScreenshotArguments,
+        lambda _args: take_screenshot(Screen()),
+    )
+    test_client: Any = TestClient(
+        create_app({"take_screenshot": feature}), raise_server_exceptions=False
+    )
+    res = test_client.post(
+        "/call", content='{"function": "take_screenshot"}', headers=JSON
+    )
+    assert res.status_code == 200
+    result = res.json()["result"]
+    schema_validator("TakeScreenshotResult").validate(result)
+    assert result["mime_type"] == "image/png"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"type": "image", "mime_type": "image/png"},
+        {"type": "image", "mime_type": "image/jpeg", "data": "AA=="},
+        {"type": "image", "mime_type": "image/png", "data": "AA==", "extra": 1},
+        {"mime_type": "image/png", "data": "AA=="},
+    ],
+    ids=["dataがない", "mime_typeが列挙の外", "余分な欄", "typeがない"],
+)
+def test_契約のImageのスキーマは欄の足りない画像と余分な欄のある画像を断る(
+    bad: object,
+) -> None:
+    assert list(schema_validator("Image").iter_errors(bad))
+    assert list(schema_validator("TakeScreenshotResult").iter_errors(bad))
+
+
+def test_契約のスキーマはresultのない成功の応答を断る() -> None:
+    """スキーマの突き合わせが、何でも通す形になっていないこと。"""
+    assert list(result_validator().iter_errors({"ok": True}))
+
+
+@pytest.mark.parametrize(
+    ("body", "headers", "code"),
+    [
+        ('{"function": "echo"}', {"Origin": "http://x"}, "origin_not_allowed"),
+        (
+            '{"function": "echo"}',
+            {"Content-Type": "text/plain"},
+            "unsupported_media_type",
+        ),
+        ("[]", {}, "invalid_request"),
+        ('{"function": "nothing"}', {}, "unknown_function"),
+        ('{"function": "echo", "arguments": {"x": 1}}', {}, "invalid_arguments"),
+    ],
+)
+def test_断りの応答は契約のProblemのスキーマに合いcodeが一致する(
+    client: Client, body: str, headers: dict[str, str], code: str
+) -> None:
+    res = client.request("POST", "/call", body, {**JSON, **headers})
+    problem: Any = res.json()
+    problem_validator().validate(problem)
+    assert problem["code"] == code
+    assert problem["status"] == res.status_code
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        ScreenUnavailableError("ロック中"),
+        ScreenshotFailedError("撮れない"),
+        OSError("x"),
+    ],
+)
+def test_機能のエラーと予期しない例外の応答も契約のProblemのスキーマに合う(
+    client: Client, recorder: Recorder, error: Exception
+) -> None:
+    def fail() -> object:
+        raise error
+
+    recorder.behavior = fail
+    res = client.request("POST", "/call", '{"function": "echo"}', JSON)
+    problem_validator().validate(res.json())
+
+
+def test_契約のProblemのスキーマはcodeのない応答を断る() -> None:
+    bad = {"type": "about:blank", "title": "t", "status": 400}
+    assert list(problem_validator().iter_errors(bad))
+
+
+def _error(code: Code) -> QataError:
+    error = QataError("x")
+    error.code = code
+    return error

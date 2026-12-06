@@ -19,10 +19,8 @@ dependencies = [
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
 
-[tool.uv]
-# まだコードがないので、パッケージとして組み立てない。コードを置くときに消し、[project.scripts] と
-# [tool.importlinter] を足す
-package = false
+[project.scripts]
+qata-agent = "qata_agent.__main__:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -51,8 +49,9 @@ max-complexity = 10
 max-args = 5
 
 [tool.ruff.lint.per-file-ignores]
-# テストは assert で確かめ（S101）、決まった値を並べて期待と比べる（PLR2004）
-"tests/**" = ["S101", "PLR2004"]
+# テストは assert で確かめ（S101）、決まった値を並べて期待と比べる（PLR2004）。
+# テスト名は何を試すかが読める日本語の文にする（N802）
+"tests/**" = ["S101", "PLR2004", "N802"]
 
 [tool.pyright]
 pythonVersion = "3.12"
@@ -70,3 +69,43 @@ dev = [
     "types-jsonschema>=4.26.0.20261006",
     "types-pyyaml>=6.0.12.20261122",
 ]
+
+# import の向き（app-structure.md の「import の向き」）。PYTHONUTF8=1 uv run lint-imports で確かめる
+[tool.importlinter]
+root_package = "qata_agent"
+
+[[tool.importlinter.contracts]]
+name = "core は I/O・runtime・features・windows・server を import しない"
+type = "forbidden"
+source_modules = ["qata_agent.core"]
+forbidden_modules = [
+    "qata_agent.runtime",
+    "qata_agent.features",
+    "qata_agent.windows",
+    "qata_agent.server",
+    "qata_agent.app",
+    "qata_agent.__main__",
+]
+
+[[tool.importlinter.contracts]]
+name = "windows は features・runtime・server を import しない"
+type = "forbidden"
+source_modules = ["qata_agent.windows"]
+forbidden_modules = ["qata_agent.features", "qata_agent.runtime", "qata_agent.server", "qata_agent.app"]
+
+[[tool.importlinter.contracts]]
+name = "features・runtime は server と起動を import しない"
+type = "forbidden"
+source_modules = ["qata_agent.features", "qata_agent.runtime"]
+forbidden_modules = ["qata_agent.server", "qata_agent.app", "qata_agent.__main__"]
+
+[[tool.importlinter.contracts]]
+name = "server は組み立てと起動を import しない"
+type = "forbidden"
+source_modules = ["qata_agent.server"]
+forbidden_modules = ["qata_agent.app", "qata_agent.__main__"]
+
+[[tool.importlinter.contracts]]
+name = "features の機能のファイルどうしは import しない"
+type = "independence"
+modules = ["qata_agent.features.*"]
