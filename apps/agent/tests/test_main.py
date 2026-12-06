@@ -48,6 +48,9 @@ def test_使われているポートは理由を一行出して終わる() -> No
         message = str(e.value)
         assert "ほかのプロセスが使っている" in message
         assert "\n" not in message
+        # os-boundary: bind の TIME_WAIT の行（待つか別のポートが分かる）
+        assert "しばらく待つか" in message
+        assert "--port" in message
     finally:
         first.close()
 

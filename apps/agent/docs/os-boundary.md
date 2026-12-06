@@ -18,7 +18,7 @@ qata-agent が呼ぶ Windows API・ライブラリごとに、起こりうる状
 | ロック中・撮る間にロックされた | 黒い画像を例外なしに返しうる | 実機（手動） | — | 撮る前と撮った後に[画面の状態](#wtsquerysessioninformationw)を見て、使えなければ `screen_unavailable` |
 | 呼び出しが返らない | 返らない。途中で止める手段がない | 未確認 | — | 待ち続ける（時間切れは後のステップ。制約事項に書く） |
 | `SetWindowDisplayAffinity` でキャプチャを禁止したウィンドウ・全画面の DirectX・ハードウェアの重ね合わせ | その部分が黒い・古い内容になることがある | 文書のみ | — | 成功を返す（黙って間違う。制約事項に書く） |
-| ほかの例外 | 例外 | — | — | `screenshot_failed` |
+| ほかの例外 | 例外 | 未確認 | — | `screenshot_failed` |
 
 ## WTSQuerySessionInformationW
 
@@ -31,7 +31,7 @@ qata-agent が呼ぶ Windows API・ライブラリごとに、起こりうる状
 | 失敗する | FALSE を返す | 文書のみ | — | 値は `None`（使える側に倒す）。API の名前とエラーの番号を警告でログに出す |
 | `SessionFlags` が不明（`WTS_SESSIONSTATE_UNKNOWN`） | ロックの値と取り違える・取りこぼす | 文書のみ | — | `SessionFlags` に加えてデスクトップの名前でも見る |
 | Windows 7・Windows Server 2008 R2 の逆の値 | ロックしていないときにロックの値（0）が返る | 文書のみ | — | 防げない。毎回ロック中とみなして `screen_unavailable` にする。対応する Windows を仕様書に書く（Windows 8・Windows Server 2012 以降） |
-| ctypes の呼び出しが例外 | 例外 | — | — | 使える側に倒し、警告をログに出す |
+| ctypes の呼び出しが例外 | 例外 | 未確認 | — | 使える側に倒し、警告をログに出す |
 
 ## OpenInputDesktop・GetThreadDesktop・GetUserObjectInformationW
 
@@ -55,5 +55,6 @@ qata-agent が呼ぶ Windows API・ライブラリごとに、起こりうる状
 | ほかのプロセスが `0.0.0.0` で待ち受けている・bind しているだけ（排他でない） | `127.0.0.1` への bind は通る。`0.0.0.0` への排他の bind は 10048 | 実機（自動） | Windows 11 | `0.0.0.0` の確かめで断り、理由を一行出し、終了コード 1 で終わる |
 | ほかのプロセスが `0.0.0.0` を排他（`SO_EXCLUSIVEADDRUSE`）で使っている | `WSAEACCES`（10013） | 実機（自動） | Windows 11 | 理由を一行出し、終了コード 1 で終わる |
 | 自分が排他で bind したあと、ほかのプロセスが同じアドレスを bind する | ほかのプロセスの bind が 10013 か 10048 で断られる | 実機（自動） | Windows 11 | 何もしない（断られるのは相手の側。制約事項に書く） |
+| 自分が前に排他で待ち受けたポートに、受け付けた接続（TIME_WAIT を含む）が残っている | 排他の bind が、その接続がなくなるまで（既定で数分）10013 か 10048 で断られる（[Using SO_REUSEADDR and SO_EXCLUSIVEADDRUSE](https://learn.microsoft.com/windows/win32/winsock/using-so-reuseaddr-and-so-exclusiveaddruse)） | 文書のみ | — | ほかのプロセスが使っているときと同じ理由で、終了コード 1 で終わる。理由の文に「止めた直後なら、しばらく待つか、`--port` でほかのポートを選ぶ」を足す（制約事項に書く） |
 | 権限で禁じられている | `WSAEACCES` | 文書のみ | — | 理由（使われているか権限）を一行出し、終了コード 1 で終わる |
-| ほかのエラー | `OSError` | — | — | 理由を一行出し、終了コード 1 で終わる |
+| ほかのエラー | `OSError` | 未確認 | — | 理由を一行出し、終了コード 1 で終わる |

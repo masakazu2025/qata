@@ -7,9 +7,11 @@ from typing import Any
 
 import pytest
 import yaml
+from fastapi.testclient import TestClient
 from jsonschema.validators import Draft202012Validator
 
-from qata_agent.core.feature import Image
+from qata_agent.app import create_app
+from qata_agent.core.feature import Feature, Image
 from qata_agent.core.problem import (
     Code,
     QataError,
@@ -17,6 +19,8 @@ from qata_agent.core.problem import (
     ScreenUnavailableError,
     to_problem,
 )
+from qata_agent.core.screen import ScreenState
+from qata_agent.features.screenshot import TakeScreenshotArguments, take_screenshot
 from tests.conftest import Client, Recorder
 
 CONTRACTS = Path(__file__).parents[3] / "contracts"
@@ -33,12 +37,16 @@ def contract_codes() -> dict[str, int]:
     return {code: int(status) for code, status in rows}
 
 
-def result_validator() -> Any:
-    """契約の CallResult そのもの（OpenAPI 3.1 の schema は JSON Schema 2020-12）。"""
+def schema_validator(name: str) -> Any:
+    """契約の components.schemas の一つそのもの（JSON Schema 2020-12）。"""
     components = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))["components"]
     return Draft202012Validator(
-        {"$ref": "#/components/schemas/CallResult", "components": components}
+        {"$ref": f"#/components/schemas/{name}", "components": components}
     )
+
+
+def result_validator() -> Any:
+    return schema_validator("CallResult")
 
 
 def problem_validator() -> Any:
@@ -68,6 +76,69 @@ def test_成功の応答は契約のCallResultのスキーマに合う(
     res = client.request("POST", "/call", '{"function": "echo"}', JSON)
     assert res.status_code == 200
     result_validator().validate(res.json())
+
+
+def _result_of(client: Client, recorder: Recorder, result: object) -> Any:
+    recorder.behavior = lambda: result
+    res = client.request("POST", "/call", '{"function": "echo"}', JSON)
+    assert res.status_code == 200
+    return res.json()["result"]
+
+
+def test_成功の応答の画像はImageのスキーマに合う(
+    client: Client, recorder: Recorder
+) -> None:
+    result = _result_of(client, recorder, Image("image/png", b"PNG-bytes"))
+    schema_validator("Image").validate(result)
+
+
+def test_成功の応答の配列の画像の要素はImageのスキーマに合う(
+    client: Client, recorder: Recorder
+) -> None:
+    result = _result_of(client, recorder, [Image("image/png", b"PNG-bytes"), {"a": 1}])
+    schema_validator("Image").validate(result[0])
+
+
+def test_take_screenshotの結果はTakeScreenshotResultのスキーマに合う() -> None:
+    class Screen:
+        def read_state(self) -> ScreenState:
+            return ScreenState.AVAILABLE
+
+        def capture_png(self) -> bytes:
+            return b"\x89PNG-bytes"
+
+    feature = Feature(
+        "take_screenshot",
+        TakeScreenshotArguments,
+        lambda _args: take_screenshot(Screen()),
+    )
+    test_client: Any = TestClient(
+        create_app({"take_screenshot": feature}), raise_server_exceptions=False
+    )
+    res = test_client.post(
+        "/call", content='{"function": "take_screenshot"}', headers=JSON
+    )
+    assert res.status_code == 200
+    result = res.json()["result"]
+    schema_validator("TakeScreenshotResult").validate(result)
+    assert result["mime_type"] == "image/png"
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"type": "image", "mime_type": "image/png"},
+        {"type": "image", "mime_type": "image/jpeg", "data": "AA=="},
+        {"type": "image", "mime_type": "image/png", "data": "AA==", "extra": 1},
+        {"mime_type": "image/png", "data": "AA=="},
+    ],
+    ids=["dataがない", "mime_typeが列挙の外", "余分な欄", "typeがない"],
+)
+def test_契約のImageのスキーマは欄の足りない画像と余分な欄のある画像を断る(
+    bad: object,
+) -> None:
+    assert list(schema_validator("Image").iter_errors(bad))
+    assert list(schema_validator("TakeScreenshotResult").iter_errors(bad))
 
 
 def test_契約のスキーマはresultのない成功の応答を断る() -> None:

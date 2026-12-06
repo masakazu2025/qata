@@ -76,7 +76,8 @@ def _bind(host: str, port: int) -> socket.socket:
         else:
             reason = f"待ち受けられない（{e.strerror or type(e).__name__}）"
         raise SystemExit(
-            f"ポート {port} は{reason}。--port でほかのポートを選ぶ"
+            f"ポート {port} は{reason}。止めた直後なら、しばらく待つか、"
+            "--port でほかのポートを選ぶ"
         ) from None
     return sock
 

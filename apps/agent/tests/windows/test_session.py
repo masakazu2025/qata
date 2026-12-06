@@ -15,8 +15,6 @@ if sys.platform == "win32":
     from qata_agent.windows.screen_state import SessionInfo, classify
     from qata_agent.windows.session import read_session_info
 
-UNLOCK = 1
-
 
 def _returns(value: object) -> Any:
     def fake(*_args: object) -> object:
@@ -113,4 +111,3 @@ def test_SessionFlagsが逆の値でロックしていないのにロック中�
     """os-boundary: Windows 7 系の逆の値。デスクトップの名前でも防げない向き"""
     info = SessionInfo("u", 0, 0, "Default", "Default")
     assert classify(info) is ScreenState.LOCKED
-    assert UNLOCK != 0

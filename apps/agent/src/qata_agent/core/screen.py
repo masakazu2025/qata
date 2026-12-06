@@ -1,4 +1,4 @@
-"""画面の状態と、画面を扱う部品の形。状態の見分けは windows/session.py。"""
+"""画面の状態と、画面を扱う部品の形。状態の見分けは windows/screen_state.py。"""
 
 from __future__ import annotations
 
