@@ -19,4 +19,4 @@ qata-server は仮の実装で、qata-agent を MCP のクライアント（Clau
 * 成功：qata-agent の `result` が画像なら MCP の画像に、それ以外は JSON の文字にする。配列なら要素ごとに同じようにする
 * エラー：`isError` を `true` にし、文字の一行目に `code`、二行目から説明
   * qata-agent が Problem Details を返したら、その `code` と `detail` をそのまま使う
-  * qata-agent につながらない：`agent_unreachable`。時間切れ：`agent_timeout`。応答の形がおかしい：`agent_bad_response`。引数の形の誤り：`invalid_arguments`（MCP のライブラリがツールのコードに渡す前に `inputSchema` で断るときは、ライブラリのエラーのまま。どちらかは仕様書に書く）。予期しない例外：`internal_error`
+  * qata-agent につながらない：`agent_unreachable`。時間切れ：`agent_timeout`。応答の形がおかしい：`agent_bad_response`。引数の形の誤り：`invalid_arguments`（MCP のライブラリがツールのコードに渡す前に `inputSchema` で断るときは、ライブラリのエラーのまま。どちらかは仕様書に書く。`arguments` に JSON を入れた文字が来て、ライブラリが object として読み直すときは、その object として受ける）。予期しない例外：`internal_error`
