@@ -79,7 +79,7 @@
 | 3 | qata-server が MCP のツールを出し、qata-agent の `POST /call` を通してスクリーンショットを撮って、結果を返す。呼ぶ先の qata-agent は一つで、設定で決める | qata-server | qata-server の MCP。はじめ要件 0014 に束ねていたが、2026-12-07 に要件から外して保留にし、同じ日にアイディアからも外した |
 | 13 | スクリーンショットを qata-server に保存でき、保存したものを MCP のツールで読み出せる | qata-server（qata-agent は要件で見る） | 保存先が qata-server |
 | 22 | qata-server に端末（qata-agent）を何台か登録し、ツールを呼ぶときに呼ぶ先を選べる。同時に動かすことは対象外 | qata-server | 端末の登録は qata-server の機能 |
-| 26 | 起動した qata-agent が qata-server に知らせ、qata-server が登録した端末に反映する | qata-agent・qata-server | 知らせる先が qata-server で、登録した端末（22）の上に積む段 |
+| 26 | 起動した qata-agent が qata-server に知らせ、qata-server が登録した端末に反映する | qata-agent・qata-server | 知らせる先が qata-server で、登録した端末（22）を前提にする段 |
 
 ## 並べた理由
 
