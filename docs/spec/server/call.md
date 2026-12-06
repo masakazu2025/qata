@@ -1,0 +1,76 @@
+# 機能の呼び出し
+
+MCP のツール `call_agent` で、qata-agent の機能を一つ指定して 1 回実行する。qata-server は、機能の名前と引数の中身を見ずに、そのまま qata-agent の `POST /call` に渡す。機能の名前が qata-agent にあるか、引数が機能に合うかは、qata-agent が決める。
+
+## ユースケース
+
+| 操作 | 呼び出し |
+| --- | --- |
+| 今の画面を確認する | `function` に `take_screenshot` を渡す（[スクリーンショット](../agent/functions/screenshot.md)） |
+| 呼べる機能を確かめる | MCP の `tools/list` で `call_agent` の `description` を読む（機能と、機能ごとの引数が書いてある） |
+
+## リクエストとレスポンス
+
+リクエスト（`tools/call`）：
+
+```json
+{
+  "name": "call_agent",
+  "arguments": {
+    "function": "take_screenshot",
+    "arguments": {}
+  }
+}
+```
+
+成功のレスポンス（結果の `content`）：
+
+```json
+[
+  {
+    "type": "image",
+    "mimeType": "image/png",
+    "data": "<PNG を base64 にしたもの>"
+  }
+]
+```
+
+失敗のレスポンス（`isError` が `true`）：
+
+```json
+{
+  "isError": true,
+  "content": [
+    {
+      "type": "text",
+      "text": "screen_unavailable\n画面がロックされている"
+    }
+  ]
+}
+```
+
+## 結果の変え方
+
+qata-agent の成功の `result` の形だけで決める。機能の名前は見ない。
+
+| `result` の形 | `content` |
+| --- | --- |
+| 画像（`type` が `image`） | MCP の画像（`ImageContent`）一つ |
+| 画像でない JSON の値（文字・数・真偽・`null`・object） | JSON の文字（`TextContent`）一つ。object の中に画像があっても、画像にはしない |
+| 配列 | 要素ごとに上の二つを当てて並べる。空の配列は、`content` が空 |
+
+スクリーンショットは画像一つなので、MCP の画像一つが返る。
+
+失敗は、[MCP のインターフェースのエラー](mcp.md#エラー)のとおり。
+
+## 例外処理
+
+機能を実行してからの失敗は、[MCP のインターフェースの例外処理](mcp.md#例外処理)にある。qata-agent への要求は一回だけ送り、失敗しても再送しない。
+
+## 制約事項とリスク
+
+| 事象 | 根拠 | 回避策 | 備考 |
+| --- | --- | --- | --- |
+| `agent_timeout` を返しても、qata-agent の側の実行は止まらない。呼び直すと、返らない呼び出しが qata-agent に溜まりうる | 要件 0014 の「決まったこと」。[qata-agent の制約事項](../agent/call.md#制約事項とリスク)（時間切れで止める仕組みがない） | 呼び直す前に qata-agent の状態を見る。応答しなくなったら qata-agent を起動し直す | 待つ時間（60 秒）は変えられない |
+| 1 回の呼び出しで実行できるのは一つの機能だけ | [qata-agent の制約事項](../agent/call.md#制約事項とリスク) | 順に呼ぶ | |
+| 画像は base64 のまま MCP の結果に載るので、PNG より約 1.33 倍の大きさになる | [qata-agent の API](../agent/api.md#制約事項とリスク) | なし | |

@@ -21,10 +21,8 @@ dependencies = [
 requires = ["uv_build>=0.12.5,<0.13.0"]
 build-backend = "uv_build"
 
-[tool.uv]
-# まだコードがないので、パッケージとして組み立てない。コードを置くときに消し、[project.scripts] と
-# [tool.importlinter] を足す
-package = false
+[project.scripts]
+qata-server = "qata_server.__main__:main"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -51,8 +49,9 @@ max-complexity = 10
 max-args = 5
 
 [tool.ruff.lint.per-file-ignores]
-# テストは assert で確かめる（S101）。期待する値は、表の値をそのまま書く（PLR2004）
-"tests/**" = ["S101", "PLR2004"]
+# テストは assert で確かめる（S101）。期待する値は、表の値をそのまま書く（PLR2004）。
+# テスト名は何を試すかが読める日本語の文にする（N802）
+"tests/**" = ["S101", "PLR2004", "N802"]
 
 [tool.pyright]
 pythonVersion = "3.12"
@@ -70,3 +69,26 @@ dev = [
     "types-jsonschema>=4.26.0.20261006",
     "types-pyyaml>=6.0.12.20261122",
 ]
+
+# import の向き（app-structure.md の「import の向き」）。PYTHONUTF8=1 uv run lint-imports で確かめる
+[tool.importlinter]
+root_package = "qata_server"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "中身（errors・agent）は MCP と起動を import しない"
+type = "forbidden"
+source_modules = ["qata_server.errors", "qata_server.agent"]
+forbidden_modules = ["qata_server.mcp", "qata_server.app", "qata_server.__main__"]
+
+[[tool.importlinter.contracts]]
+name = "model は I/O（HTTP・client）を import しない"
+type = "forbidden"
+source_modules = ["qata_server.agent.model"]
+forbidden_modules = ["qata_server.agent.client", "httpx"]
+
+[[tool.importlinter.contracts]]
+name = "MCP は組み立てと起動を import しない"
+type = "forbidden"
+source_modules = ["qata_server.mcp"]
+forbidden_modules = ["qata_server.app", "qata_server.__main__"]

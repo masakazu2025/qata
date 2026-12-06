@@ -4,7 +4,11 @@ qata のアプリの一つ。テストケースの検証・登録、実行の指
 
 qata の全体はルートの [README.md](../../README.md) に、決まりは [CLAUDE.md](CLAUDE.md) にある。
 
-作り直すので、今はコードがない（ツールの設定だけを置いている）。作り直しの前のものは、タグ `archive/before-rebuild-2026-12-05` にある。
+作り直している途中。作り直しの前のものは、タグ `archive/before-rebuild-2026-12-05` にある。
+
+* 使い方・MCP のインターフェース・エラーは[仕様書](../../docs/spec/server/README.md)にある
+* 起動：`uv run qata-server [--port 8100] [--agent-url http://127.0.0.1:8101]`
+* 設計の図や表は [docs/design/](docs/design/README.md)、設計判断記録は [docs/adr/](docs/adr/README.md)
 
 ## 開発
 
@@ -19,8 +23,6 @@ uv run pyright
 uv run lint-imports
 ```
 
-* コードがない間は、`pytest`・`pyright`・`lint-imports` は実行する対象がないので通らない（CI も飛ばす）
-* コードを置くときは、`pyproject.toml` の `[tool.uv] package = false` を消し、`[project.scripts]` と `[tool.importlinter]` を足す
 * Windows で `lint-imports` を実行するときは、`PYTHONUTF8=1` を付ける
 * 大きさの上限は、リポジトリの根で `python -I .github/scripts/check_code_size.py server --strict` を実行して確かめる
 
