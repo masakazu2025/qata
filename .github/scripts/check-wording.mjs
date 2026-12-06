@@ -1,7 +1,6 @@
 // 用語集（general）の「避ける言い方」の表にある言い方が、書いたものに出ていないかを知らせる。
 // 決まりはスキル wording（.claude/skills/wording/SKILL.md）。知らせるだけで、落とさない。
-// 見ないところ：アイディアの README の `## 人の言葉` の節（人の言葉をそのまま写す場所）、
-// 「避ける言い方」の表そのもの、「」と `` で囲んだところ（言い方そのものを話すとき）、``` で囲んだコードの塊。
+// 見ないところ：「避ける言い方」の表そのもの、「」と `` で囲んだところ（言い方そのものを話すとき）、``` で囲んだコードの塊。
 // 表の言い方は部分一致で探すので、一文字の言い方は前後を付けた形で表に書く（例：`MCP の口`）。
 // 使い方（リポジトリの根で回す）：
 //   node .github/scripts/check-wording.mjs          PR で足した行（BASE_REF との差分）と PR の説明（PR_BODY）
@@ -11,7 +10,6 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 
 const GLOSSARY = "docs/glossary/general.md";
 const TABLE_HEADING = /^##\s+避ける言い方/;
-const HUMAN_HEADING = /^##\s+人の言葉/;
 
 // 「避ける言い方」の表：一列目の `` で囲んだものが探す言い方、二列目が使う言葉
 function readRules() {
@@ -28,14 +26,14 @@ function readRules() {
   return rules;
 }
 
-// 行ごとに、見ない節（人の言葉・避ける言い方の表）の中かどうか
+// 行ごとに、見ない節（避ける言い方の表）の中かどうか
 function skippedLines(text) {
   let skip = false;
   let fence = false;
   return text.split("\n").map((line) => {
     if (/^\s*```/.test(line)) { fence = !fence; return true; }
     if (fence) return true;
-    if (/^#{1,2}\s/.test(line)) skip = HUMAN_HEADING.test(line) || TABLE_HEADING.test(line);
+    if (/^#{1,2}\s/.test(line)) skip = TABLE_HEADING.test(line);
     return skip;
   });
 }
