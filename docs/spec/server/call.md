@@ -61,11 +61,19 @@ qata-agent の成功の `result` の形だけで決める。機能の名前は�
 
 スクリーンショットは画像一つなので、MCP の画像一つが返る。
 
-失敗は、[MCP のインターフェースのエラー](mcp.md#エラー)のとおり。
+失敗の `code` は、[MCP のインターフェースのエラー](mcp.md#エラー)にある。
 
 ## 例外処理
 
-機能を実行してからの失敗は、[MCP のインターフェースの例外処理](mcp.md#例外処理)にある。qata-agent への要求は一回だけ送り、失敗しても再送しない。
+`call_agent` の引数が受け付けられてから、上から順に確かめる。最初に当たった行だけを返す。qata-agent への要求は一回だけ送り、失敗しても再送しない。引数の形の誤りと `Origin` の拒否は、[MCP のインターフェースの例外処理](mcp.md#例外処理)にある。
+
+| 事象 | 処理 | `code` | 備考 |
+| --- | --- | --- | --- |
+| qata-agent につながらない・応答の途中で切れた | `isError` で返す | `agent_unreachable` | 説明に、つなぎに行った URL と、qata-agent が動いているか・`--agent-url` を見るように書く |
+| qata-agent の応答を 60 秒待っても返らない | 待つのをやめて、`isError` で返す | `agent_timeout` | qata-agent の側の実行は止めない（制約事項を参照） |
+| qata-agent の応答が HTTP として読めない・契約の形に合わない | `isError` で返す | `agent_bad_response` | 契約の形に合わない：状態コードが 200 でも 400 以上でもない／200 で本文が `result` だけの object でない（JSON でない・欄が足りない・余る）／画像の形が違う／400 以上で本文が `code` を持つ object でない |
+| qata-agent が Problem Details（状態コード 400 以上）を返した | `isError` で返す | qata-agent の `code` | 説明は qata-agent の `detail`（なければ空） |
+| 予期しない例外 | `isError` で返す | `internal_error` | スタック・ファイルの場所は結果に出さず、ログに残す |
 
 ## 制約事項とリスク
 

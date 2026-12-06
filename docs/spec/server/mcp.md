@@ -51,17 +51,13 @@ qata-server が自分で返す `code`：
 
 ## 例外処理
 
-`call_agent` を呼んだときに、上から順に確かめる。最初に当たった行だけを返す。
+`call_agent` を呼んだときに、上から順に確かめる。最初に当たった行だけを返す。このあとの、qata-agent を呼んでからの失敗は、[機能の呼び出しの例外処理](call.md#例外処理)にある。
 
 | 事象 | 処理 | `code` | 備考 |
 | --- | --- | --- | --- |
 | `Origin` のヘッダーがあり、ループバック（`127.0.0.1`・`localhost`・`[::1]`。`http` か `https`。ポートは任意）でない | HTTP の 403 で断る。MCP の要求として扱わない | なし（本文は `origin_not_allowed`） | `Origin` のない要求は断らない。ブラウザを通した、ほかのサイトからの呼び出しを断るため |
 | `function` がない・文字でない、`arguments` が object でない | qata-agent を呼ばず、`isError` で返す | なし | MCP のライブラリが、ツールの引数を検証して断る。文は `Error executing tool call_agent:` で始まり、`code` の行はない。上の三つ以外の欄は、断らずに無視する |
 | qata-agent につながらない・応答の途中で切れた | `isError` で返す | `agent_unreachable` | 説明に、つなぎに行った URL と、qata-agent が動いているか・`--agent-url` を見るように書く |
-| qata-agent の応答を 60 秒待っても返らない | 待つのをやめて、`isError` で返す | `agent_timeout` | qata-agent の側の実行は止めない（制約事項を参照） |
-| qata-agent の応答が HTTP として読めない・契約の形に合わない | `isError` で返す | `agent_bad_response` | 契約の形に合わない：状態コードが 200 でも 400 以上でもない／200 で本文が `result` だけの object でない（JSON でない・欄が足りない・余る）／画像の形が違う／400 以上で本文が `code` を持つ object でない |
-| qata-agent が Problem Details（状態コード 400 以上）を返した | `isError` で返す | qata-agent の `code` | 説明は qata-agent の `detail`（なければ空） |
-| 予期しない例外 | `isError` で返す | `internal_error` | スタック・ファイルの場所は結果に出さず、ログに残す |
 
 ## 制約事項とリスク
 
