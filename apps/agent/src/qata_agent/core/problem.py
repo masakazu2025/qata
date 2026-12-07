@@ -13,6 +13,7 @@ class Code(StrEnum):
     UNKNOWN_FUNCTION = "unknown_function"
     INVALID_ARGUMENTS = "invalid_arguments"
     SCREENSHOT_FAILED = "screenshot_failed"
+    KEY_INPUT_FAILED = "key_input_failed"
     INTERNAL_ERROR = "internal_error"
 
 
@@ -24,6 +25,7 @@ _TABLE: dict[Code, tuple[int, str]] = {
     Code.UNKNOWN_FUNCTION: (404, "Unknown function"),
     Code.INVALID_ARGUMENTS: (400, "Invalid arguments"),
     Code.SCREENSHOT_FAILED: (500, "Screenshot failed"),
+    Code.KEY_INPUT_FAILED: (500, "Key input failed"),
     Code.INTERNAL_ERROR: (500, "Internal error"),
 }
 
@@ -62,6 +64,10 @@ class InvalidArgumentsError(QataError):
 
 class ScreenshotFailedError(QataError):
     code = Code.SCREENSHOT_FAILED
+
+
+class KeyInputFailedError(QataError):
+    code = Code.KEY_INPUT_FAILED
 
 
 @dataclass(frozen=True)

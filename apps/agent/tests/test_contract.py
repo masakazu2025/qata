@@ -12,12 +12,15 @@ from jsonschema.validators import Draft202012Validator
 
 from qata_agent.app import create_app
 from qata_agent.core.feature import Feature, Image
+from qata_agent.core.keys import KEY_NAMES
 from qata_agent.core.problem import (
     Code,
+    KeyInputFailedError,
     QataError,
     ScreenshotFailedError,
     to_problem,
 )
+from qata_agent.features.key import PressKeyArguments, press_key
 from qata_agent.features.screenshot import TakeScreenshotArguments, take_screenshot
 from tests.conftest import Client, Recorder
 
@@ -119,6 +122,43 @@ def test_take_screenshotの結果はTakeScreenshotResultのスキーマに合う
     assert result["mime_type"] == "image/png"
 
 
+def test_press_keyの結果はPressKeyResultのスキーマに合いnullになる() -> None:
+    class Keyboard:
+        def press(self, key: str) -> None:
+            pass
+
+    feature = Feature(
+        "press_key",
+        PressKeyArguments,
+        lambda args: press_key(args, Keyboard()),
+    )
+    test_client: Any = TestClient(
+        create_app({"press_key": feature}), raise_server_exceptions=False
+    )
+    res = test_client.post(
+        "/call",
+        content='{"function": "press_key", "arguments": {"key": "RETURN"}}',
+        headers=JSON,
+    )
+    assert res.status_code == 200
+    body = res.json()
+    assert "result" in body
+    schema_validator("PressKeyResult").validate(body["result"])
+    assert body["result"] is None
+
+
+def test_キーの名前の一覧は契約のKeyNameと同じ() -> None:
+    components = yaml.safe_load(OPENAPI.read_text(encoding="utf-8"))["components"]
+    assert tuple(components["schemas"]["KeyName"]["enum"]) == KEY_NAMES
+
+
+def test_引数の形は契約のPressKeyArgumentsと同じ名前を断る() -> None:
+    validator = schema_validator("PressKeyArguments")
+    validator.validate({"key": "A"})
+    assert list(validator.iter_errors({"key": "ENTER"}))
+    assert list(validator.iter_errors({"key": "A", "x": 1}))
+
+
 @pytest.mark.parametrize(
     "bad",
     [
@@ -169,6 +209,7 @@ def test_断りの応答は契約のProblemのスキーマに合いcodeが一致
     "error",
     [
         ScreenshotFailedError("撮れない"),
+        KeyInputFailedError("送れない"),
         OSError("x"),
     ],
 )

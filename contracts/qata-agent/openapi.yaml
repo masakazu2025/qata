@@ -26,6 +26,11 @@ info:
         引数は TakeScreenshotArguments、結果は Image（PNG）一つ。撮った画像は端末のファイルに書かない
           - 撮れない → 500 screenshot_failed（理由は見分けない）
           - 画面の状態（ロック中・画面に出ていない・ログオフ中）は見ない。ロック中などに撮ると、黒い画像が成功で返りうる
+      * press_key：キーを一つ、押して離す。キーは文字（仮想キーコード）で送り、位置（スキャンコード）では送らない。
+        引数は PressKeyArguments、結果は null。いま前にあるウィンドウに入る（どのウィンドウかは見ない）
+          - Windows がキーの入力を受け付けない → 500 key_input_failed（理由は見分けない）
+          - 画面の状態（ロック中など）は見ない。ロック中や、権限の高いウィンドウが前にあるときは、成功で返っても効かないことがある。
+            効いたかは、呼ぶ側がスクリーンショットで確かめる
 
     エラーの code の一覧
       | code                   | 状態コード | どんなとき |
@@ -35,6 +40,7 @@ info:
       | unknown_function       | 404 | function が、qata-agent の知らない名前 |
       | invalid_arguments      | 400 | arguments が、その機能の引数の形に合わない |
       | screenshot_failed      | 500 | take_screenshot：撮れない |
+      | key_input_failed       | 500 | press_key：Windows がキーの入力を受け付けない |
       | internal_error         | 500 | 予期しない例外。中の様子（スタック・ファイルの場所）を応答に出さない |
 servers:
   - url: http://127.0.0.1:8101
@@ -55,6 +61,8 @@ paths:
             examples:
               takeScreenshot:
                 value: { "function": "take_screenshot", "arguments": {} }
+              pressKey:
+                value: { "function": "press_key", "arguments": { "key": "RETURN" } }
       responses:
         "200":
           description: 機能を実行できた。どの機能も同じ形
@@ -87,7 +95,7 @@ paths:
               schema:
                 $ref: "../schemas/problem.schema.json"
         "500":
-          description: screenshot_failed か internal_error
+          description: screenshot_failed か key_input_failed か internal_error
           content:
             application/problem+json:
               schema:
@@ -145,3 +153,32 @@ components:
         大きさは仮想画面の、拡大率で縮めない実際の画素。画像の左上は、仮想画面の左上
       allOf:
         - $ref: "#/components/schemas/Image"
+    PressKeyArguments:
+      description: press_key の引数。ほかの欄があれば invalid_arguments
+      type: object
+      required: [key]
+      additionalProperties: false
+      properties:
+        key:
+          $ref: "#/components/schemas/KeyName"
+    KeyName:
+      description: |
+        キーの名前。Windows の仮想キーコードの名前から VK_ を外したもの（数字と英字は、その文字一つ）。
+        別名（ALT・ENTER など）は持たない。一覧にない名前は invalid_arguments。
+        配列で入る文字が変わる OEM のキー（OEM_1 など）は、この版では入れない
+      type: string
+      enum:
+        [
+          "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T",
+          "U", "V", "W", "X", "Y", "Z", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "F1", "F2", "F3",
+          "F4", "F5", "F6", "F7", "F8", "F9", "F10", "F11", "F12", "F13", "F14", "F15", "F16", "F17", "F18",
+          "F19", "F20", "F21", "F22", "F23", "F24", "NUMPAD0", "NUMPAD1", "NUMPAD2", "NUMPAD3", "NUMPAD4",
+          "NUMPAD5", "NUMPAD6", "NUMPAD7", "NUMPAD8", "NUMPAD9", "MULTIPLY", "ADD", "SUBTRACT", "DECIMAL",
+          "DIVIDE", "RETURN", "ESCAPE", "TAB", "SPACE", "BACK", "DELETE", "INSERT", "HOME", "END", "PRIOR",
+          "NEXT", "LEFT", "UP", "RIGHT", "DOWN", "SHIFT", "LSHIFT", "RSHIFT", "CONTROL", "LCONTROL",
+          "RCONTROL", "MENU", "LMENU", "RMENU", "LWIN", "RWIN", "APPS", "CAPITAL", "NUMLOCK", "SCROLL",
+          "SNAPSHOT", "PAUSE"
+        ]
+    PressKeyResult:
+      description: press_key の結果（CallResult の result の値）。null
+      type: "null"
