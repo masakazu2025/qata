@@ -10,28 +10,7 @@
 
 ## リクエストとレスポンス
 
-[POST /call](api.md#post-call) に、機能の名前と引数を送る。
-
-```json
-{
-  "function": "take_screenshot",
-  "arguments": {}
-}
-```
-
-実行が終わると、機能の結果が返る。
-
-```json
-{
-  "result": {
-    "type": "image",
-    "mime_type": "image/png",
-    "data": "<PNG を base64 にしたもの>"
-  }
-}
-```
-
-機能の名前と引数は、各機能のページにある（[スクリーンショット](functions/screenshot.md)）。
+[POST /call](api.md#post-call) に、機能の名前と引数を送る。実行が終わると、機能の結果が `result` に入って返る。機能ごとの具体例は、各機能のページにある（[スクリーンショット](functions/screenshot.md#リクエストとレスポンス)）。
 
 ## 制約事項とリスク
 
