@@ -39,6 +39,5 @@ qata-agent [--port <ポート>]
 | --- | --- | --- | --- |
 | 同じ端末からしか呼べない（認証もない） | 要件 0014 の「扱わないこと」（別の端末からの呼び出しと認証） | 呼び出し元を同じ端末で動かす | |
 | 対話ログオンしたセッションでしか動かない（サービスとしては動かない） | OS の仕様 | テストに使うユーザーでログオンし、そのデスクトップで起動する | [境目の表](../../../apps/agent/docs/os-boundary.md) |
-| 対応する Windows は、`SessionFlags` を正しく返す Windows 8・Windows Server 2012 以降。Windows 7・Windows Server 2008 R2 では、ロックしていなくても `SessionFlags` がロックの値になり、撮るたびに `screen_unavailable` で断る | [境目の表](../../../apps/agent/docs/os-boundary.md#wtsquerysessioninformationw) | なし | 外から見ると、ロック中と区別がつかない |
 | 止めた直後は、同じポートで起動し直せないことがある。ポートに、受け付けた接続（TIME_WAIT）が残っている間（既定で数分）、排他の bind が断られ、「ほかのプロセスが使っている」と同じ理由で終了コード 1 になる | [境目の表](../../../apps/agent/docs/os-boundary.md#bindwinsock) | しばらく待ってから起動し直す。または別のポートで起動する（`--port`） | |
 | 自分より後に同じポートを使おうとするほかのプロセスは、起動できない（排他で bind するため） | [境目の表](../../../apps/agent/docs/os-boundary.md#bindwinsock) | ポートを使うほかのプロセスは、別のポートにする | |

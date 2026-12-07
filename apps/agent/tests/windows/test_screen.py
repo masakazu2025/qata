@@ -5,17 +5,12 @@ import sys
 import pytest
 from PIL import Image
 
-from qata_agent.core.screen import ScreenState
 from qata_agent.windows.screen import WindowsScreen
 
 pytestmark = [
     pytest.mark.real_screen,
     pytest.mark.skipif(sys.platform != "win32", reason="Windows だけ"),
 ]
-
-
-def test_ロックしていないデスクトップで画面の状態を読むと使えるになる() -> None:
-    assert WindowsScreen().read_state() is ScreenState.AVAILABLE
 
 
 def test_撮った画像は仮想画面の実際の画素の大きさのPNGになる() -> None:

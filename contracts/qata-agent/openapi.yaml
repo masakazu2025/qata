@@ -24,8 +24,8 @@ info:
     機能（function の値。機能の名前は snake_case の 動詞_名詞）
       * take_screenshot：仮想画面（端末につないだすべてのモニターを合わせた四角）を一枚に撮り、PNG の画像で返す。
         引数は TakeScreenshotArguments、結果は Image（PNG）一つ。撮った画像は端末のファイルに書かない
-          - 画面がロック中・画面に出ていない（ユーザーの切り替え・リモートデスクトップの切断）・ログオフ中 → 409 screen_unavailable
-          - ほかの理由で撮れない → 500 screenshot_failed
+          - 撮れない → 500 screenshot_failed（理由は見分けない）
+          - 画面の状態（ロック中・画面に出ていない・ログオフ中）は見ない。ロック中などに撮ると、黒い画像が成功で返りうる
 
     エラーの code の一覧
       | code                   | 状態コード | どんなとき |
@@ -34,8 +34,7 @@ info:
       | origin_not_allowed     | 403 | Origin のヘッダーが付いている |
       | unknown_function       | 404 | function が、qata-agent の知らない名前 |
       | invalid_arguments      | 400 | arguments が、その機能の引数の形に合わない |
-      | screen_unavailable     | 409 | take_screenshot：画面がロック中・画面に出ていない・ログオフ中 |
-      | screenshot_failed      | 500 | take_screenshot：ほかの理由で撮れない |
+      | screenshot_failed      | 500 | take_screenshot：撮れない |
       | internal_error         | 500 | 予期しない例外。中の様子（スタック・ファイルの場所）を応答に出さない |
 servers:
   - url: http://127.0.0.1:8101
@@ -77,12 +76,6 @@ paths:
                 $ref: "../schemas/problem.schema.json"
         "404":
           description: unknown_function
-          content:
-            application/problem+json:
-              schema:
-                $ref: "../schemas/problem.schema.json"
-        "409":
-          description: screen_unavailable
           content:
             application/problem+json:
               schema:

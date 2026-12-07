@@ -16,10 +16,8 @@ from qata_agent.core.problem import (
     Code,
     QataError,
     ScreenshotFailedError,
-    ScreenUnavailableError,
     to_problem,
 )
-from qata_agent.core.screen import ScreenState
 from qata_agent.features.screenshot import TakeScreenshotArguments, take_screenshot
 from tests.conftest import Client, Recorder
 
@@ -101,9 +99,6 @@ def test_成功の応答の配列の画像の要素はImageのスキーマに合
 
 def test_take_screenshotの結果はTakeScreenshotResultのスキーマに合う() -> None:
     class Screen:
-        def read_state(self) -> ScreenState:
-            return ScreenState.AVAILABLE
-
         def capture_png(self) -> bytes:
             return b"\x89PNG-bytes"
 
@@ -173,7 +168,6 @@ def test_断りの応答は契約のProblemのスキーマに合いcodeが一致
 @pytest.mark.parametrize(
     "error",
     [
-        ScreenUnavailableError("ロック中"),
         ScreenshotFailedError("撮れない"),
         OSError("x"),
     ],
