@@ -2,6 +2,7 @@
 
 import contextlib
 import os
+import stat
 import subprocess
 import sys
 import threading
@@ -53,13 +54,9 @@ def test_WRITE_SEQ_04_置き換えても元の属性を保つ(tmp_path: Path) ->
     subprocess.run(["attrib", "+h", str(f)], check=True)  # noqa: S603, S607  固定の引数のテスト用コマンド
     WindowsFileWriter().write(str(f), b"new")
     assert f.read_bytes() == b"new"
-    out = subprocess.run(  # noqa: S603  固定の引数のテスト用コマンド
-        ["attrib", str(f)],  # noqa: S607  Windows 標準のコマンド
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
-    assert "H" in out.split(str(f))[0]
+    assert (
+        os.stat(f).st_file_attributes & stat.FILE_ATTRIBUTE_HIDDEN
+    )  # 文字コードに左右されない
 
 
 def test_WRITE_SEQ_05_読み取り専用の元は変えずに断り一時ファイルを残さない(

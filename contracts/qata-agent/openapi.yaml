@@ -65,6 +65,17 @@ info:
         引数は ListDirectoryArguments、結果は ListDirectoryResult。隠し・システムの属性のものも含める
           - フォルダがない・ファイルである → 404 directory_not_found
           - エラーは区分「ファイル」の invalid_path・file_access_denied・file_read_failed
+      * run_command：コマンドを実行し、終わるのを待って、終了コードと出力を返す。合否は判断しない。
+        引数は RunCommandArguments、結果は RunCommandResult。シェルを通さずに argv の配列で起動する
+        （cmd の内部コマンドやリダイレクトを使うなら、呼ぶ側が ["cmd", "/c", ...] で渡す）。
+        標準入力は空で閉じる（入力を待つコマンドで止まらない）。ウィンドウは出さない。昇格しない。
+        上限は 30 秒。超えたら、プロセスとその子孫を止めて command_timed_out。
+        出力は cp932 で読み、読めないバイトは置き換える（U+FFFD。ただし 0x80・0xA0・0xFD〜0xFF など、Windows の cp932 の変換が文字に割り当てる 1 バイトは、その文字になる）。stdout・stderr はそれぞれ 1 MiB（読む前のバイト数）まで
+          - argv[0] が .bat・.cmd → 400 invalid_arguments（cmd.exe を通ると引数が変わって届くため。呼ぶ側が ["cmd", "/c", ...] で渡す）
+          - argv[0] のプログラムが見つからない → 404 command_not_found
+          - 上限の 30 秒を超えた → 500 command_timed_out
+          - ほかの理由で起動できない → 500 command_start_failed
+          - cwd がない → 404 directory_not_found。cwd の決まりは read_file の path と同じ（invalid_path）
 
     エラーの code の一覧（区分の名前は、仕様書の機能一覧に合わせる）
       共通
@@ -85,6 +96,11 @@ info:
         | code                   | 状態コード | どんなとき |
         | position_out_of_screen | 400 | 位置が仮想画面の外か、モニターの間の隙間 |
         | touch_input_failed     | 500 | Windows がタッチの入力を受け付けない・画面の形を読めない |
+      コマンド（run_command）
+        | code                   | 状態コード | どんなとき |
+        | command_not_found      | 404 | argv[0] のプログラムが見つからない |
+        | command_timed_out      | 500 | 上限の 30 秒を超えた。プロセスとその子孫を止めた |
+        | command_start_failed   | 500 | ほかの理由で起動できない |
       ファイル（read_file・get_file_info・list_directory・write_file）
         | code                   | 状態コード | どんなとき |
         | invalid_path           | 400 | path が絶対パスでない |
@@ -128,6 +144,8 @@ paths:
                 value: { "function": "get_file_info", "arguments": { "path": "C:\\app\\app.exe", "hash": true } }
               writeFile:
                 value: { "function": "write_file", "arguments": { "path": "C:\\app\\settings.ini", "content": "[main]\r\nmode=test\r\n", "encoding": "cp932" } }
+              runCommand:
+                value: { "function": "run_command", "arguments": { "argv": ["reg", "query", "HKCU\\Software\\Example"] } }
               listDirectory:
                 value: { "function": "list_directory", "arguments": { "path": "C:\\app" } }
       responses:
@@ -408,3 +426,39 @@ components:
     WriteFileResult:
       description: write_file の結果（CallResult の result の値）。null
       type: "null"
+    RunCommandArguments:
+      description: run_command の引数
+      type: object
+      required: [argv]
+      additionalProperties: false
+      properties:
+        argv:
+          description: 起動するプログラムと引数。argv[0] は絶対パスか、PATH で探せる名前。引数は Windows の決まりで引用符を付けて渡す（空白や " を含んでもそのまま届く）
+          type: array
+          minItems: 1
+          items:
+            type: string
+        cwd:
+          description: 作業フォルダの絶対パス。省いたら qata-agent の作業フォルダ
+          type: string
+    RunCommandResult:
+      description: run_command の結果（CallResult の result の値）
+      type: object
+      required: [exit_code, stdout, stderr, stdout_truncated, stderr_truncated]
+      additionalProperties: false
+      properties:
+        exit_code:
+          description: 終了コード（符号なし 32 ビットの値をそのまま。0 以外でもエラーにしない）
+          type: integer
+        stdout:
+          description: 標準出力。cp932 で読み、改行は変えない
+          type: string
+        stderr:
+          description: 標準エラー出力。stdout と同じ
+          type: string
+        stdout_truncated:
+          description: stdout を上限の 1 MiB で切ったら true
+          type: boolean
+        stderr_truncated:
+          description: stderr を上限の 1 MiB で切ったら true
+          type: boolean

@@ -46,3 +46,9 @@
 | アクセス権・属性（`write_file`） | 隠しの属性と、独自のアクセス権（`icacls`）を付けたファイルへ書き、`attrib` と `icacls` で書く前と比べる | 属性とアクセス権が同じ |
 | Program Files など（`write_file`） | 管理者でないユーザーで動かした qata-agent から `C:\Program Files\...` へ書く | `file_access_denied`（403） |
 | アプリが読む（`write_file`） | `cp932`・BOM 付き `utf-8`・`utf-16` で設定ファイルを書き、テスト対象のアプリに読ませる | アプリが文字を正しく読む。BOM の有無・CRLF が書いたとおりに保たれる |
+| 日本語の出力（`run_command`） | 日本語の Windows で `reg query HKCU\Software\NoSuchKey`・`ipconfig /all` を `run_command` で呼ぶ | `stderr`・`stdout` の日本語が文字化けせず、`exit_code` が 1・0。コマンドプロンプトで見た出力と合う |
+| 終了コードの大きな値（`run_command`） | 異常終了するプログラム（アクセス違反で落ちるテスト用の exe など）を呼ぶ | `exit_code` が `3221225477` などの符号なしの値で、成功の応答 |
+| ウィンドウが出ない（`run_command`） | GUI のプログラム（`notepad` など）を、上限で止まるまで呼ぶ | 呼んでいる間、画面に新しいウィンドウが出ない。`command_timed_out` で返り、`notepad` が残らない |
+| `PATH` と引用（`run_command`） | `PATH` にある名前（`reg`）と、空白を含むフォルダの exe の絶対パス、空白・`"` を含む引数で呼ぶ | 起動でき、引数が崩れずに届く |
+| 作業フォルダ（`run_command`） | `cwd` に存在しないフォルダと、UNC のパスを渡して `cmd /c cd` を呼ぶ | ないフォルダは `directory_not_found`。UNC は応答するか・`cmd` が警告するかを記録する |
+| 探す順（`run_command`） | qata-agent の作業フォルダに `reg.exe` の名前の別の実行ファイルを置き、`argv[0]` を `reg` で呼ぶ。続けて `.bat` を `argv[0]` にして呼ぶ | 作業フォルダの実行ファイルが先に動く。`.bat` は `invalid_arguments`（400） |
