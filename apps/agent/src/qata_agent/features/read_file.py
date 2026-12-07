@@ -5,6 +5,7 @@ docs/design/file.md。読むだけで開き、改行は変えない。昇格し�
 
 from __future__ import annotations
 
+import codecs
 from pathlib import PureWindowsPath
 from typing import Literal
 
@@ -36,6 +37,8 @@ class ReadFileArguments(BaseModel):
 
 
 def read_file(args: ReadFileArguments, files: FilePort) -> str:
+    if "\0" in args.path:  # FILE-SEQ-02。NUL で切れて別のファイルを開かないため
+        raise InvalidPathError("path に NUL は使えない")
     if not PureWindowsPath(args.path).is_absolute():  # FILE-SEQ-02
         raise InvalidPathError("path は絶対パスだけを受け付ける")
     try:
@@ -53,8 +56,10 @@ def read_file(args: ReadFileArguments, files: FilePort) -> str:
     try:
         return data.decode(_CODECS[args.encoding])  # FILE-SEQ-01
     except UnicodeDecodeError as e:  # FILE-SEQ-06
+        bom = len(codecs.BOM_UTF8) if data.startswith(codecs.BOM_UTF8) else 0
+        position = e.start + (bom if args.encoding == "utf-8" else 0)
         raise TextDecodeFailedError(
-            f"{args.encoding} で読めない（{e.start} バイト目）"
+            f"{args.encoding} で読めない（{position} バイト目）"
         ) from None
 
 

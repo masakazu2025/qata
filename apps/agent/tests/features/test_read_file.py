@@ -135,3 +135,18 @@ def test_FILE_SEQ_07_ほかの理由で読めなければ読めないで断る()
 def test_引数はpathと決めた文字コードだけを通しそれ以外を断る(bad: object) -> None:
     with pytest.raises(ValueError, match=r"path|encoding|extra"):
         FEATURE.arguments.model_validate(bad)
+
+
+def test_FILE_SEQ_02_pathにNULがあれば開かずに断る() -> None:
+    """FILE-SEQ-02。NUL の確かめを外すと落ちる"""
+    files = FakeFiles(b"x")
+    with pytest.raises(InvalidPathError):
+        read_file(ReadFileArguments(path="C:\a.log\0.other"), files)
+    assert files.calls == []
+
+
+def test_FILE_SEQ_06_utf8のBOMがあっても誤りの位置はファイルの先頭から数える() -> None:
+    """FILE-SEQ-06"""
+    with pytest.raises(TextDecodeFailedError) as e:
+        _read(b"\xef\xbb\xbfab\xff")
+    assert "5 バイト目" in e.value.detail
