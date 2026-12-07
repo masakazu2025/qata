@@ -37,49 +37,44 @@ class FakeScreen:
         return self.capture
 
 
-def test_SHOT_COMB_01_撮る前も後も使えるなら画像を返す() -> None:
+def test_SHOT_COMB_01_撮れたら画面の状態を読まずに画像を返す() -> None:
     """SHOT-COMB-01、SHOT-SEQ-01"""
-    assert take_screenshot(FakeScreen([A, A])) == Image("image/png", PNG)
+    screen = FakeScreen([])
+    assert take_screenshot(screen) == Image("image/png", PNG)
+    assert screen.captures == 1
 
 
-def test_SHOT_COMB_02_撮った後に使えなくなったら画像を捨てて断る() -> None:
-    """SHOT-COMB-02、SHOT-SEQ-03"""
-    with pytest.raises(ScreenUnavailableError):
-        take_screenshot(FakeScreen([A, LOCKED]))
+def test_SHOT_COMB_01_ロック中でも撮れたら画像を成功で返す() -> None:
+    """SHOT-COMB-01、SHOT-SEQ-01（状態を読まないので、黒い画像も成功で返る）"""
+    assert take_screenshot(FakeScreen([LOCKED])) == Image("image/png", PNG)
 
 
-def test_SHOT_COMB_03_撮る処理が例外なら撮れなかったとして断る() -> None:
+def test_SHOT_COMB_03_撮る処理が例外で画面が使えるなら撮れなかったとして断る() -> None:
     """SHOT-COMB-03、SHOT-SEQ-03"""
     with pytest.raises(ScreenshotFailedError):
-        take_screenshot(FakeScreen([A, A], capture=OSError("x")))
-
-
-def test_SHOT_COMB_04_撮る処理が例外で後に使えないなら画面が使えないとして断る() -> (
-    None
-):
-    """SHOT-COMB-04、SHOT-SEQ-03"""
-    with pytest.raises(ScreenUnavailableError):
-        take_screenshot(FakeScreen([A, LOCKED], capture=OSError("x")))
+        take_screenshot(FakeScreen([A], capture=OSError("x")))
 
 
 @pytest.mark.parametrize(
     "state", [LOCKED, ScreenState.DISCONNECTED, ScreenState.LOGGED_OFF]
 )
-def test_SHOT_COMB_05_撮る前に使えないなら撮らずに断る(state: ScreenState) -> None:
-    """SHOT-COMB-05、SHOT-SEQ-02"""
-    screen = FakeScreen([state])
+def test_SHOT_COMB_04_撮る処理が例外で画面が使えないなら画面が使えないとして断る(
+    state: ScreenState,
+) -> None:
+    """SHOT-COMB-04、SHOT-SEQ-03"""
     with pytest.raises(ScreenUnavailableError) as e:
-        take_screenshot(screen)
-    assert screen.captures == 0
+        take_screenshot(FakeScreen([state], capture=OSError("x")))
     assert e.value.detail == REASONS[state]
 
 
-def test_画面の状態を読む処理が例外なら警告を出して撮ってみる(
+def test_SHOT_COMB_06_撮る処理が例外で画面の状態を読めないなら撮れなかったとして断り警告を出す(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
-    screen = FakeScreen([RuntimeError("x"), RuntimeError("y")])
-    assert take_screenshot(screen) == Image("image/png", PNG)
-    assert "撮ってみる" in caplog.text
+    """SHOT-COMB-06、SHOT-SEQ-03"""
+    screen = FakeScreen([RuntimeError("y")], capture=OSError("x"))
+    with pytest.raises(ScreenshotFailedError):
+        take_screenshot(screen)
+    assert "読めなかった" in caplog.text
 
 
 def test_引数に欄があると断り空の引数は通す() -> None:

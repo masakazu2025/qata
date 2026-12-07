@@ -15,7 +15,7 @@ qata-agent が呼ぶ Windows API・ライブラリごとに、起こりうる状
 | 拡大率の違うモニターが混在する | 実際の画素の大きさ（Pillow が撮る間だけモニターごとの DPI を意識した状態にする） | 未確認 | — | そのまま返す（人が確かめる） |
 | デスクトップのないセッションなど | `OSError` | 未確認 | — | `screenshot_failed` |
 | UAC の確認画面（安全なデスクトップ）が出ている | 黒い画像を返すか `OSError` かは不明 | 未確認 | — | 成功を返しうる（黙って間違う。制約事項に書く）。`OSError` なら `screenshot_failed` |
-| ロック中・撮る間にロックされた | 黒い画像を例外なしに返しうる | 実機（手動） | — | 撮る前と撮った後に[画面の状態](#wtsquerysessioninformationw)を見て、使えなければ `screen_unavailable` |
+| ロック中・撮る間にロックされた | 黒い画像を例外なしに返しうる | 実機（手動） | — | 成功として返す（黙って間違う。制約事項に書く）。撮る処理が例外のときだけ[画面の状態](#wtsquerysessioninformationw)を見て、使えなければ `screen_unavailable` |
 | 呼び出しが返らない | 返らない。途中で止める手段がない | 未確認 | — | 待ち続ける（時間切れは後のステップ。制約事項に書く） |
 | `SetWindowDisplayAffinity` でキャプチャを禁止したウィンドウ・全画面の DirectX・ハードウェアの重ね合わせ | その部分が黒い・古い内容になることがある | 文書のみ | — | 成功を返す（黙って間違う。制約事項に書く） |
 | ほかの例外 | 例外 | 未確認 | — | `screenshot_failed` |
@@ -30,7 +30,7 @@ qata-agent が呼ぶ Windows API・ライブラリごとに、起こりうる状
 | 成功したが `Level` が 1 でない | 値を読めない | 文書のみ | — | 値は `None`（使える側に倒す）。メモリは放し、警告でログに出す |
 | 失敗する | FALSE を返す | 文書のみ | — | 値は `None`（使える側に倒す）。API の名前とエラーの番号を警告でログに出す |
 | `SessionFlags` が不明（`WTS_SESSIONSTATE_UNKNOWN`） | ロックの値と取り違える・取りこぼす | 文書のみ | — | `SessionFlags` に加えてデスクトップの名前でも見る |
-| Windows 7・Windows Server 2008 R2 の逆の値 | ロックしていないときにロックの値（0）が返る | 文書のみ | — | 防げない。毎回ロック中とみなして `screen_unavailable` にする。対応する Windows を仕様書に書く（Windows 8・Windows Server 2012 以降） |
+| Windows 7・Windows Server 2008 R2 の逆の値 | ロックしていないときにロックの値（0）が返る | 文書のみ | — | 防げない。状態を読んだときは毎回ロック中とみなして `screen_unavailable` にする。対応する Windows を仕様書に書く（Windows 8・Windows Server 2012 以降） |
 | ctypes の呼び出しが例外 | 例外 | 未確認 | — | 使える側に倒し、警告をログに出す |
 
 ## OpenInputDesktop・GetThreadDesktop・GetUserObjectInformationW

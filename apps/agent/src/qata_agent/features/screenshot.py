@@ -24,18 +24,19 @@ class TakeScreenshotArguments(BaseModel):
 
 
 def ensure_available(screen: ScreenPort) -> None:
-    """使えない状態なら ScreenUnavailableError。読む処理が失敗したら使える側に倒す。"""
+    """使えない状態なら ScreenUnavailableError。読む処理が失敗したら何も投げない。"""
     try:
         state = screen.read_state()
     except Exception:
-        logger.warning("画面の状態を読めなかったので、撮ってみる", exc_info=True)
-        return
+        logger.warning(
+            "画面の状態を読めなかったので、撮れなかった原因とみなさない", exc_info=True
+        )
+        return  # SHOT-COMB-06
     if state is not ScreenState.AVAILABLE:
         raise ScreenUnavailableError(REASONS[state])
 
 
 def take_screenshot(screen: ScreenPort) -> Image:
-    ensure_available(screen)  # SHOT-COMB-05
     try:
         png = screen.capture_png()
     except Exception as e:
@@ -43,7 +44,6 @@ def take_screenshot(screen: ScreenPort) -> Image:
         raise ScreenshotFailedError(
             f"画面を撮れなかった（{type(e).__name__}）"
         ) from e  # SHOT-COMB-03
-    ensure_available(screen)  # SHOT-COMB-02
     return Image("image/png", png)  # SHOT-COMB-01
 
 
