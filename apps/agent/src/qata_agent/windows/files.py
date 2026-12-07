@@ -9,16 +9,16 @@ import ctypes
 import ntpath
 from ctypes import wintypes
 
-_GENERIC_READ = 0x80000000
-_SHARE_ALL = 0x1 | 0x2 | 0x4  # READ | WRITE | DELETE
-_OPEN_EXISTING = 3
-_FILE_ATTRIBUTE_NORMAL = 0x80
+GENERIC_READ = 0x80000000
+SHARE_ALL = 0x1 | 0x2 | 0x4  # READ | WRITE | DELETE
+OPEN_EXISTING = 3
+FILE_ATTRIBUTE_NORMAL = 0x80
 _FILE_ATTRIBUTE_DIRECTORY = 0x10
 _INVALID_ATTRIBUTES = 0xFFFFFFFF
 
 _NOT_FOUND = {2, 3, 123}  # ファイルがない・道がない・名前に使えない文字
 _DENIED = {5, 32, 33}  # 権限がない・共有違反・ロック違反
-_CHUNK = 1024 * 1024
+CHUNK = 1024 * 1024
 
 
 def extended_path(path: str) -> str:
@@ -31,7 +31,7 @@ def extended_path(path: str) -> str:
     return "\\\\?\\" + path
 
 
-def _kernel32() -> ctypes.WinDLL:
+def kernel32() -> ctypes.WinDLL:
     k = ctypes.WinDLL("kernel32", use_last_error=True)
     k.CreateFileW.restype = wintypes.HANDLE
     k.CreateFileW.argtypes = (
@@ -58,19 +58,19 @@ def _kernel32() -> ctypes.WinDLL:
 
 class WindowsFiles:
     def read_head(self, path: str, limit: int) -> bytes:
-        k = _kernel32()
+        k = kernel32()
         full = extended_path(path)
         handle = k.CreateFileW(
             full,
-            _GENERIC_READ,
-            _SHARE_ALL,
+            GENERIC_READ,
+            SHARE_ALL,
             None,
-            _OPEN_EXISTING,
-            _FILE_ATTRIBUTE_NORMAL,
+            OPEN_EXISTING,
+            FILE_ATTRIBUTE_NORMAL,
             None,
         )
         if handle is None or handle == wintypes.HANDLE(-1).value:
-            raise _error(k, full, ctypes.get_last_error())
+            raise open_error(k, full, ctypes.get_last_error())
         try:
             return _read_all(k, handle, limit)
         finally:
@@ -81,12 +81,12 @@ def _read_all(k: ctypes.WinDLL, handle: int, limit: int) -> bytes:
     parts: list[bytes] = []
     total = 0
     while total < limit:
-        size = min(_CHUNK, limit - total)
+        size = min(CHUNK, limit - total)
         buffer = ctypes.create_string_buffer(size)
         read = wintypes.DWORD(0)
         if not k.ReadFile(handle, buffer, size, ctypes.byref(read), None):
             code = ctypes.get_last_error()
-            raise _error(k, "", code)
+            raise open_error(k, "", code)
         if read.value == 0:
             break
         parts.append(buffer.raw[: read.value])
@@ -94,7 +94,7 @@ def _read_all(k: ctypes.WinDLL, handle: int, limit: int) -> bytes:
     return b"".join(parts)
 
 
-def _error(k: ctypes.WinDLL, full: str, code: int) -> OSError:
+def open_error(k: ctypes.WinDLL, full: str, code: int) -> OSError:
     if code in _NOT_FOUND:
         return FileNotFoundError(code, "not found")
     if code in _DENIED:
