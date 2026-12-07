@@ -12,7 +12,6 @@ class Code(StrEnum):
     ORIGIN_NOT_ALLOWED = "origin_not_allowed"
     UNKNOWN_FUNCTION = "unknown_function"
     INVALID_ARGUMENTS = "invalid_arguments"
-    SCREEN_UNAVAILABLE = "screen_unavailable"
     SCREENSHOT_FAILED = "screenshot_failed"
     INTERNAL_ERROR = "internal_error"
 
@@ -24,7 +23,6 @@ _TABLE: dict[Code, tuple[int, str]] = {
     Code.ORIGIN_NOT_ALLOWED: (403, "Origin not allowed"),
     Code.UNKNOWN_FUNCTION: (404, "Unknown function"),
     Code.INVALID_ARGUMENTS: (400, "Invalid arguments"),
-    Code.SCREEN_UNAVAILABLE: (409, "Screen unavailable"),
     Code.SCREENSHOT_FAILED: (500, "Screenshot failed"),
     Code.INTERNAL_ERROR: (500, "Internal error"),
 }
@@ -60,10 +58,6 @@ class UnknownFunctionError(QataError):
 
 class InvalidArgumentsError(QataError):
     code = Code.INVALID_ARGUMENTS
-
-
-class ScreenUnavailableError(QataError):
-    code = Code.SCREEN_UNAVAILABLE
 
 
 class ScreenshotFailedError(QataError):

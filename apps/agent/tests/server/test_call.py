@@ -6,7 +6,6 @@ from qata_agent.core.feature import Image
 from qata_agent.core.problem import (
     QataError,
     ScreenshotFailedError,
-    ScreenUnavailableError,
 )
 from tests.conftest import Client, Recorder, Reply
 
@@ -185,14 +184,13 @@ def test_CALL_SEQ_03_機能がcodeを持つ例外で終わったらそのcodeで
     client: Client, recorder: Recorder
 ) -> None:
     """CALL-SEQ-03"""
-    from qata_agent.core.problem import ScreenUnavailableError
 
     def fail() -> object:
-        raise ScreenUnavailableError("画面がロックされている")
+        raise ScreenshotFailedError("画面を撮れなかった（OSError）")
 
     recorder.behavior = fail
     res = post(client, VALID)
-    assert (res.status_code, res.json()["code"]) == (409, "screen_unavailable")
+    assert (res.status_code, res.json()["code"]) == (500, "screenshot_failed")
 
 
 def test_CALL_SEQ_04_予期しない例外はinternal_errorにして中の様子を出さない(
@@ -252,11 +250,6 @@ def test_Content_Lengthのない分割の本文も上限以内なら読んで実
             ScreenshotFailedError("画面を撮れなかった（OSError）"),
             (500, "screenshot_failed"),
             id="screenshot_failed",
-        ),
-        pytest.param(
-            ScreenUnavailableError("画面がロックされている"),
-            (409, "screen_unavailable"),
-            id="screen_unavailable",
         ),
     ],
 )

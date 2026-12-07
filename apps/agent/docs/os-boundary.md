@@ -15,34 +15,10 @@ qata-agent が呼ぶ Windows API・ライブラリごとに、起こりうる状
 | 拡大率の違うモニターが混在する | 実際の画素の大きさ（Pillow が撮る間だけモニターごとの DPI を意識した状態にする） | 未確認 | — | そのまま返す（人が確かめる） |
 | デスクトップのないセッションなど | `OSError` | 未確認 | — | `screenshot_failed` |
 | UAC の確認画面（安全なデスクトップ）が出ている | 黒い画像を返すか `OSError` かは不明 | 未確認 | — | 成功を返しうる（黙って間違う。制約事項に書く）。`OSError` なら `screenshot_failed` |
-| ロック中・撮る間にロックされた | 黒い画像を例外なしに返しうる | 実機（手動） | — | 成功として返す（黙って間違う。制約事項に書く）。撮る処理が例外のときだけ[画面の状態](#wtsquerysessioninformationw)を見て、使えなければ `screen_unavailable` |
+| ロック中・撮る間にロックされた | 黒い画像を例外なしに返しうる | 実機（手動） | — | 画面の状態を見ない。成功として返す（黙って間違う。制約事項に書く。[ADR 0005](adr/0005-no-screen-state-check.md)） |
 | 呼び出しが返らない | 返らない。途中で止める手段がない | 未確認 | — | 待ち続ける（時間切れは後のステップ。制約事項に書く） |
 | `SetWindowDisplayAffinity` でキャプチャを禁止したウィンドウ・全画面の DirectX・ハードウェアの重ね合わせ | その部分が黒い・古い内容になることがある | 文書のみ | — | 成功を返す（黙って間違う。制約事項に書く） |
 | ほかの例外 | 例外 | 未確認 | — | `screenshot_failed` |
-
-## WTSQuerySessionInformationW
-
-[ドキュメント](https://learn.microsoft.com/windows/win32/api/wtsapi32/nf-wtsapi32-wtsquerysessioninformationw)。現在のセッションの `WTSSessionInfoEx` を読む。呼ぶのは `src/qata_agent/windows/session.py`。
-
-| 状況 | 戻り値・振る舞い | 確認方法 | 確認した環境 | qata-agent の扱い |
-| --- | --- | --- | --- | --- |
-| 成功し、`Level` が 1 | ユーザー名・接続の状態・`SessionFlags` を読める | 実機（自動） | Windows 11 | 値を状態の見分けに使う |
-| 成功したが `Level` が 1 でない | 値を読めない | 文書のみ | — | 値は `None`（使える側に倒す）。メモリは放し、警告でログに出す |
-| 失敗する | FALSE を返す | 文書のみ | — | 値は `None`（使える側に倒す）。API の名前とエラーの番号を警告でログに出す |
-| `SessionFlags` が不明（`WTS_SESSIONSTATE_UNKNOWN`） | ロックの値と取り違える・取りこぼす | 文書のみ | — | `SessionFlags` に加えてデスクトップの名前でも見る |
-| Windows 7・Windows Server 2008 R2 の逆の値 | ロックしていないときにロックの値（0）が返る | 文書のみ | — | 防げない。状態を読んだときは毎回ロック中とみなして `screen_unavailable` にする。対応する Windows を仕様書に書く（Windows 8・Windows Server 2012 以降） |
-| ctypes の呼び出しが例外 | 例外 | 未確認 | — | 使える側に倒し、警告をログに出す |
-
-## OpenInputDesktop・GetThreadDesktop・GetUserObjectInformationW
-
-[OpenInputDesktop](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-openinputdesktop)。入力を受けているデスクトップの名前と、このスレッドのデスクトップの名前を比べる。呼ぶのは `src/qata_agent/windows/session.py`。
-
-| 状況 | 戻り値・振る舞い | 確認方法 | 確認した環境 | qata-agent の扱い |
-| --- | --- | --- | --- | --- |
-| 通常のデスクトップ | 開けて、名前がこのスレッドのものと同じ | 実機（自動） | Windows 11 | 使える |
-| ロック中・UAC の確認画面 | 開けない、または名前が別（Winlogon） | 実機（手動） | — | 名前が別ならロック中。開けないだけではロック中としない |
-| 対話でないウィンドウステーション・デスクトップの ACL | 開けない | 文書のみ | — | 名前は `None`（使える側に倒す）。エラーの番号をデバッグのログに出す |
-| 名前を読めない | FALSE を返す | 文書のみ | — | 名前は `None`。警告でログに出す |
 
 ## bind（Winsock）
 
