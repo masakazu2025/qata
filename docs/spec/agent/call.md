@@ -11,6 +11,7 @@
 | キーを同時押しする | [キー同時押し](functions/keys.md) |
 | 画像の位置をタップする | [タップ](functions/tap.md) |
 | ファイルを読んで中身を確かめる・ファイルの情報を確かめる | [ファイル](functions/file.md) |
+| フォルダの中身を確かめる | [フォルダの一覧](functions/directory.md) |
 
 ## リクエストとレスポンス
 

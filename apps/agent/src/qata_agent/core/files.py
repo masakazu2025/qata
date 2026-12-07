@@ -40,3 +40,28 @@ class FileInfoPort(Protocol):
         read_head と同じ共有で開き、待たない。ない・フォルダ・権限・排他の例外も同じ。
         """
         ...
+
+
+MAX_ENTRIES = 10000
+
+
+@dataclass(frozen=True)
+class DirEntry:
+    """フォルダの中の一つ。type は file・directory・link。時刻は FILETIME のまま。"""
+
+    name: str
+    type: str
+    size: int | None
+    modified: int
+
+
+class DirectoryPort(Protocol):
+    """フォルダの中を、リンクをたどらずに読む Windows の部品。"""
+
+    def scan(self, path: str) -> list[DirEntry]:
+        """直下のものを、順不同で全部返す（. と .. は除く。隠し・システムは含める）。
+
+        ない・ファイルなら FileNotFoundError、権限がないなら PermissionError、
+        ほかの理由なら OSError を投げる。
+        """
+        ...

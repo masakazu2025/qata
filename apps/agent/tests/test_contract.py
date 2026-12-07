@@ -13,7 +13,7 @@ from jsonschema.validators import Draft202012Validator
 
 from qata_agent.app import create_app
 from qata_agent.core.feature import Feature, Image
-from qata_agent.core.files import FileStat
+from qata_agent.core.files import DirEntry, FileStat
 from qata_agent.core.keys import KEY_NAMES
 from qata_agent.core.problem import (
     Code,
@@ -24,6 +24,10 @@ from qata_agent.core.problem import (
 )
 from qata_agent.features.get_file_info import GetFileInfoArguments, get_file_info
 from qata_agent.features.key import PressKeyArguments, press_key
+from qata_agent.features.list_directory import (
+    ListDirectoryArguments,
+    list_directory,
+)
 from qata_agent.features.screenshot import TakeScreenshotArguments, take_screenshot
 from tests.conftest import Client, Recorder
 
@@ -281,3 +285,20 @@ def _error(code: Code) -> QataError:
     error = QataError("x")
     error.code = code
     return error
+
+
+def test_引数の形は契約のListDirectoryArgumentsと同じ欄を断る() -> None:
+    validator = schema_validator("ListDirectoryArguments")
+    validator.validate({"path": "C:\\app"})
+    assert list(validator.iter_errors({}))
+    assert list(validator.iter_errors({"path": "C:\\app", "x": 1}))
+
+
+def test_list_directoryの結果はListDirectoryResultのスキーマに合う() -> None:
+    class Folders:
+        def scan(self, path: str) -> list[DirEntry]:
+            t = 134411653231234567
+            return [DirEntry("a", "file", 3, t), DirEntry("b", "link", None, t)]
+
+    result = list_directory(ListDirectoryArguments(path="C:\\app"), Folders())
+    schema_validator("ListDirectoryResult").validate(result)
