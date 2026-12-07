@@ -39,7 +39,7 @@ info:
         触れた跡（丸など）は画面に出さない。引数は TapPointArguments、結果は null。
         位置は take_screenshot の画像の画素（左上が 0, 0）。拡大率やモニターの並びにかかわらず、画像で見た位置を押す
           - 位置が仮想画面の外か、モニターの間の隙間 → 400 position_out_of_screen（送らない）
-          - Windows がタッチの入力を受け付けない → 500 touch_input_failed（理由は見分けない）。
+          - Windows がタッチの入力を受け付けない・画面の形を読めない → 500 touch_input_failed（理由は見分けない）。
             触れる入力のあとで失敗したら、離し直してから返す（触れたままを残さない）
           - 画面の状態（ロック中など）と、どのウィンドウに入るかは見ない（press_key と同じ。効いたかは呼ぶ側がスクリーンショットで確かめる）
 
@@ -53,7 +53,7 @@ info:
       | screenshot_failed      | 500 | take_screenshot：撮れない |
       | key_input_failed       | 500 | press_key・press_keys：Windows がキーの入力を受け付けない |
       | position_out_of_screen | 400 | tap_point：位置が仮想画面の外か、モニターの間の隙間 |
-      | touch_input_failed     | 500 | tap_point：Windows がタッチの入力を受け付けない |
+      | touch_input_failed     | 500 | tap_point：Windows がタッチの入力を受け付けない・画面の形を読めない |
       | internal_error         | 500 | 予期しない例外。中の様子（スタック・ファイルの場所）を応答に出さない |
 servers:
   - url: http://127.0.0.1:8101
