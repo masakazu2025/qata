@@ -70,7 +70,7 @@ info:
         | invalid_path           | 400 | path が絶対パスでない |
         | file_not_found         | 404 | path にファイルがない・フォルダである |
         | file_access_denied     | 403 | 権限がない・ほかのプロセスが排他で開いている（待たない） |
-        | file_too_large         | 400 | ファイルが上限（10 MiB）を超える。読まずに断る |
+        | file_too_large         | 400 | ファイルが上限（10 MiB）を超える |
         | text_decode_failed     | 400 | 中身が、指定の文字コードで読めない（置き換えずに断る） |
         | file_read_failed       | 500 | ほかの理由で読めない |
 servers:
