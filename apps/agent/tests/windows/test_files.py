@@ -2,7 +2,9 @@
 
 import hashlib
 import os
+import shutil
 import sys
+import threading
 from pathlib import Path
 
 import pytest
@@ -132,3 +134,47 @@ def test_INFO_SEQ_06_書き込みのために開かれたファイルも調べ�
         writer.write(b"def")
         writer.flush()
     f.unlink()
+
+
+def _notepad() -> str:
+    return os.path.join(os.environ["SYSTEMROOT"], "System32", "notepad.exe")
+
+
+def test_INFO_SEQ_06_書き込みのために開かれたexeでもバージョンが取れる(
+    tmp_path: Path,
+) -> None:
+    """INFO-SEQ-06、INFO-SEQ-01。パスで開き直す読み方に戻すと落ちる"""
+    copy = tmp_path / "app.exe"
+    shutil.copyfile(_notepad(), copy)
+    expected = WindowsFileInfo().stat(str(copy), False).version
+    assert expected is not None
+    with open(copy, "r+b"):
+        assert WindowsFileInfo().stat(str(copy), False).version == expected
+
+
+def test_INFO_SEQ_06_調べている間もバージョン付きのexeを書き込みのために開ける(
+    tmp_path: Path,
+) -> None:
+    """INFO-SEQ-06。調べる側が書き込みを許さずに開くと、開く側が落ちる"""
+    copy = tmp_path / "app.exe"
+    shutil.copyfile(_notepad(), copy)
+    stop = threading.Event()
+    failures: list[OSError] = []
+
+    def opener() -> None:
+        while not stop.is_set():
+            try:
+                with open(copy, "r+b"):
+                    pass
+            except OSError as e:
+                failures.append(e)
+
+    thread = threading.Thread(target=opener)
+    thread.start()
+    try:
+        for _ in range(300):
+            WindowsFileInfo().stat(str(copy), False)
+    finally:
+        stop.set()
+        thread.join()
+    assert failures == []

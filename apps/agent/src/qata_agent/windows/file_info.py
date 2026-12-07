@@ -10,6 +10,7 @@ import hashlib
 from ctypes import wintypes
 
 from ..core.files import FileStat
+from ..core.pe_version import ReadAt, fixed_version
 from .files import (
     CHUNK,
     FILE_ATTRIBUTE_NORMAL,
@@ -26,6 +27,12 @@ class WindowsFileInfo:
     def stat(self, path: str, with_hash: bool) -> FileStat:
         k = kernel32()
         k.GetFileInformationByHandle.argtypes = (wintypes.HANDLE, wintypes.LPVOID)
+        k.SetFilePointerEx.argtypes = (
+            wintypes.HANDLE,
+            ctypes.c_longlong,
+            wintypes.LPVOID,
+            wintypes.DWORD,
+        )
         full = extended_path(path)
         handle = k.CreateFileW(
             full,
@@ -43,13 +50,14 @@ class WindowsFileInfo:
             if not k.GetFileInformationByHandle(handle, ctypes.byref(info)):
                 raise open_error(k, "", ctypes.get_last_error())
             digest = _sha256(k, handle) if with_hash else None
+            version = fixed_version(_reader(k, handle))  # 同じハンドルから読む
         finally:
             k.CloseHandle(handle)
         return FileStat(
             size=(info.size_high << 32) | info.size_low,
             created=_filetime(info.created),
             modified=_filetime(info.modified),
-            version=_file_version(full),
+            version=version,
             sha256=digest,
         )
 
@@ -85,61 +93,18 @@ def _sha256(k: ctypes.WinDLL, handle: int) -> str:
         digest.update(buffer.raw[: read.value])
 
 
-def _file_version(full: str) -> str | None:
-    """バージョンのリソースの数値の版（固定の 4 つの数）。なければ None。"""
-    v = ctypes.WinDLL("version", use_last_error=True)
-    v.GetFileVersionInfoSizeW.restype = wintypes.DWORD
-    v.GetFileVersionInfoSizeW.argtypes = (
-        wintypes.LPCWSTR,
-        ctypes.POINTER(wintypes.DWORD),
-    )
-    v.GetFileVersionInfoW.argtypes = (
-        wintypes.LPCWSTR,
-        wintypes.DWORD,
-        wintypes.DWORD,
-        wintypes.LPVOID,
-    )
-    v.VerQueryValueW.argtypes = (
-        wintypes.LPCVOID,
-        wintypes.LPCWSTR,
-        ctypes.POINTER(wintypes.LPVOID),
-        ctypes.POINTER(wintypes.UINT),
-    )
-    size = v.GetFileVersionInfoSizeW(full, None)
-    if size == 0:
-        return None
-    data = ctypes.create_string_buffer(size)
-    if not v.GetFileVersionInfoW(full, 0, size, data):
-        return None
-    pointer = wintypes.LPVOID()
-    length = wintypes.UINT(0)
-    if not v.VerQueryValueW(data, "\\", ctypes.byref(pointer), ctypes.byref(length)):
-        return None
-    if length.value < ctypes.sizeof(_FixedFileInfo):
-        return None
-    fixed = _FixedFileInfo.from_address(pointer.value or 0)
-    if fixed.signature != _FIXED_FILE_INFO_SIGNATURE:
-        return None
-    ms, ls = fixed.file_version_ms, fixed.file_version_ls
-    return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}.{ls & 0xFFFF}"
+def _reader(k: ctypes.WinDLL, handle: int) -> ReadAt:
+    """開いたハンドルの、指定の位置から読む関数。読めた分だけ返す。"""
 
+    def read_at(offset: int, size: int) -> bytes:
+        if size <= 0:
+            return b""
+        if not k.SetFilePointerEx(handle, ctypes.c_longlong(offset), None, 0):
+            raise open_error(k, "", ctypes.get_last_error())
+        buffer = ctypes.create_string_buffer(size)
+        read = wintypes.DWORD(0)
+        if not k.ReadFile(handle, buffer, size, ctypes.byref(read), None):
+            raise open_error(k, "", ctypes.get_last_error())
+        return buffer.raw[: read.value]
 
-class _FixedFileInfo(ctypes.Structure):
-    _fields_ = (
-        ("signature", wintypes.DWORD),
-        ("struc_version", wintypes.DWORD),
-        ("file_version_ms", wintypes.DWORD),
-        ("file_version_ls", wintypes.DWORD),
-        ("product_version_ms", wintypes.DWORD),
-        ("product_version_ls", wintypes.DWORD),
-        ("file_flags_mask", wintypes.DWORD),
-        ("file_flags", wintypes.DWORD),
-        ("file_os", wintypes.DWORD),
-        ("file_type", wintypes.DWORD),
-        ("file_subtype", wintypes.DWORD),
-        ("file_date_ms", wintypes.DWORD),
-        ("file_date_ls", wintypes.DWORD),
-    )
-
-
-_FIXED_FILE_INFO_SIGNATURE = 0xFEEF04BD
+    return read_at
