@@ -1,6 +1,7 @@
 import pytest
 
 from qata_agent.core.files import FileStat
+from qata_agent.core.filetime import format_filetime
 from qata_agent.core.problem import (
     FileAccessDeniedError,
     FileReadFailedError,
@@ -9,7 +10,6 @@ from qata_agent.core.problem import (
 from qata_agent.features.get_file_info import (
     FEATURE,
     GetFileInfoArguments,
-    format_filetime,
     get_file_info,
 )
 

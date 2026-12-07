@@ -5,7 +5,6 @@ docs/design/file.md。読むだけで開く。ない・フォルダはエラー�
 
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
 from pathlib import PureWindowsPath
 from typing import Any
 
@@ -13,15 +12,13 @@ from pydantic import BaseModel, ConfigDict
 
 from ..core.feature import Feature
 from ..core.files import FileInfoPort
+from ..core.filetime import format_filetime
 from ..core.problem import (
     FileAccessDeniedError,
     FileReadFailedError,
     InvalidPathError,
 )
 from ..windows.file_info import WindowsFileInfo
-
-_FILETIME_EPOCH = datetime(1601, 1, 1, tzinfo=UTC)
-_TICKS_PER_SECOND = 10_000_000
 
 
 class GetFileInfoArguments(BaseModel):
@@ -31,13 +28,6 @@ class GetFileInfoArguments(BaseModel):
 
     path: str
     hash: bool = False
-
-
-def format_filetime(ticks: int) -> str:
-    """FILETIME を UTC の ISO 8601（末尾 Z、秒の小数は 7 桁）にする。丸めない。"""
-    seconds, fraction = divmod(ticks, _TICKS_PER_SECOND)
-    moment = _FILETIME_EPOCH + timedelta(seconds=seconds)
-    return f"{moment:%Y-%m-%dT%H:%M:%S}.{fraction:07d}Z"
 
 
 def get_file_info(args: GetFileInfoArguments, files: FileInfoPort) -> dict[str, Any]:

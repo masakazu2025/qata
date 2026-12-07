@@ -18,6 +18,7 @@ class Code(StrEnum):
     TOUCH_INPUT_FAILED = "touch_input_failed"
     INVALID_PATH = "invalid_path"
     FILE_NOT_FOUND = "file_not_found"
+    DIRECTORY_NOT_FOUND = "directory_not_found"
     FILE_ACCESS_DENIED = "file_access_denied"
     FILE_TOO_LARGE = "file_too_large"
     TEXT_DECODE_FAILED = "text_decode_failed"
@@ -38,6 +39,7 @@ _TABLE: dict[Code, tuple[int, str]] = {
     Code.TOUCH_INPUT_FAILED: (500, "Touch input failed"),
     Code.INVALID_PATH: (400, "Invalid path"),
     Code.FILE_NOT_FOUND: (404, "File not found"),
+    Code.DIRECTORY_NOT_FOUND: (404, "Directory not found"),
     Code.FILE_ACCESS_DENIED: (403, "File access denied"),
     Code.FILE_TOO_LARGE: (400, "File too large"),
     Code.TEXT_DECODE_FAILED: (400, "Text decode failed"),
@@ -100,6 +102,10 @@ class InvalidPathError(QataError):
 
 class NoSuchFileError(QataError):
     code = Code.FILE_NOT_FOUND
+
+
+class NoSuchDirectoryError(QataError):
+    code = Code.DIRECTORY_NOT_FOUND
 
 
 class FileAccessDeniedError(QataError):

@@ -49,6 +49,10 @@ info:
         引数は GetFileInfoArguments、結果は GetFileInfoResult。開き方と権限は read_file と同じ
           - ファイルがない・フォルダである → 200 で exists が false（エラーにしない）
           - エラーは区分「ファイル」の invalid_path・file_access_denied・file_read_failed
+      * list_directory：フォルダの中（ファイルとフォルダ）を一覧する。下のフォルダには降りない。
+        引数は ListDirectoryArguments、結果は ListDirectoryResult。隠し・システムの属性のものも含める
+          - フォルダがない・ファイルである → 404 directory_not_found
+          - エラーは区分「ファイル」の invalid_path・file_access_denied・file_read_failed
 
     エラーの code の一覧（区分の名前は、仕様書の機能一覧に合わせる）
       共通
@@ -69,10 +73,11 @@ info:
         | code                   | 状態コード | どんなとき |
         | position_out_of_screen | 400 | 位置が仮想画面の外か、モニターの間の隙間 |
         | touch_input_failed     | 500 | Windows がタッチの入力を受け付けない・画面の形を読めない |
-      ファイル（read_file・get_file_info）
+      ファイル（read_file・get_file_info・list_directory）
         | code                   | 状態コード | どんなとき |
         | invalid_path           | 400 | path が絶対パスでない |
         | file_not_found         | 404 | path にファイルがない・フォルダである |
+        | directory_not_found    | 404 | path にフォルダがない・ファイルである |
         | file_access_denied     | 403 | 権限がない・ほかのプロセスが排他で開いている（待たない） |
         | file_too_large         | 400 | ファイルが上限（10 MiB）を超える |
         | text_decode_failed     | 400 | 中身が、指定の文字コードで読めない（置き換えずに断る） |
@@ -106,6 +111,8 @@ paths:
                 value: { "function": "read_file", "arguments": { "path": "C:\\logs\\app.log", "encoding": "cp932" } }
               getFileInfo:
                 value: { "function": "get_file_info", "arguments": { "path": "C:\\app\\app.exe", "hash": true } }
+              listDirectory:
+                value: { "function": "list_directory", "arguments": { "path": "C:\\app" } }
       responses:
         "200":
           description: 機能を実行できた。どの機能も同じ形
@@ -317,3 +324,43 @@ components:
         sha256:
           description: 中身の SHA-256 の小文字の 16 進。hash が false なら null
           type: [string, "null"]
+    ListDirectoryArguments:
+      description: list_directory の引数
+      type: object
+      required: [path]
+      additionalProperties: false
+      properties:
+        path:
+          description: フォルダの絶対パス。read_file の path と同じ決まり
+          type: string
+    ListDirectoryResult:
+      description: |
+        list_directory の結果（CallResult の result の値）。
+        entries は名前の順（大文字と小文字を区別しない、序数の比較）。上限は 10000 件で、超えたら先頭から 10000 件と truncated が true
+      type: object
+      required: [entries, truncated]
+      additionalProperties: false
+      properties:
+        entries:
+          type: array
+          items:
+            type: object
+            required: [name, type, size, modified]
+            additionalProperties: false
+            properties:
+              name:
+                description: 名前（パスを含まない）
+                type: string
+              type:
+                description: file か directory。リンク（シンボリックリンク・ジャンクション）は link で、たどらない
+                type: string
+                enum: [file, directory, link]
+              size:
+                description: ファイルの大きさ（バイト）。file でなければ null
+                type: [integer, "null"]
+              modified:
+                description: 最後に書き込まれた時刻。get_file_info の modified と同じ形
+                type: string
+        truncated:
+          description: 上限で切ったら true
+          type: boolean

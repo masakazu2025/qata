@@ -3,12 +3,14 @@
 import hashlib
 import os
 import shutil
+import subprocess
 import sys
 import threading
 from pathlib import Path
 
 import pytest
 
+from qata_agent.windows.directory import WindowsDirectory
 from qata_agent.windows.file_info import WindowsFileInfo
 from qata_agent.windows.files import WindowsFiles, extended_path
 
@@ -178,3 +180,74 @@ def test_INFO_SEQ_06_調べている間もバージョン付きのexeを書き�
         stop.set()
         thread.join()
     assert failures == []
+
+
+def test_LIST_SEQ_01_実際のフォルダの直下を種類と大きさつきで返し_ドットは含めない(
+    tmp_path: Path,
+) -> None:
+    """LIST-SEQ-01、LIST-DEC-01、LIST-DEC-02"""
+    (tmp_path / "a.txt").write_bytes(b"abc")
+    (tmp_path / "sub").mkdir()
+    (tmp_path / "sub" / "deep.txt").write_bytes(b"x")
+    found = {e.name: e for e in WindowsDirectory().scan(str(tmp_path))}
+    assert set(found) == {"a.txt", "sub"}  # . と .. と、下の中身は含めない
+    assert (found["a.txt"].type, found["a.txt"].size) == ("file", 3)
+    assert (found["sub"].type, found["sub"].size) == ("directory", None)
+    expected = int((os.stat(tmp_path / "a.txt").st_mtime + 11644473600) * 1e7)
+    assert abs(found["a.txt"].modified - expected) < 10**7
+
+
+def test_LIST_SEQ_01_空のフォルダは空で_隠しとシステムの属性も含める(
+    tmp_path: Path,
+) -> None:
+    """LIST-SEQ-01、LIST-DEC-04"""
+    assert WindowsDirectory().scan(str(tmp_path)) == []
+    hidden = tmp_path / "h.txt"
+    hidden.write_bytes(b"")
+    subprocess.run(["attrib", "+h", "+s", str(hidden)], check=True)  # noqa: S603, S607  固定の引数のテスト用コマンド
+    assert [e.name for e in WindowsDirectory().scan(str(tmp_path))] == ["h.txt"]
+
+
+def test_LIST_DEC_03_ジャンクションはlinkでたどらない(tmp_path: Path) -> None:
+    """LIST-DEC-03。ジャンクションの判定を外すと directory になって落ちる"""
+    target = tmp_path / "target"
+    target.mkdir()
+    (target / "inner.txt").write_bytes(b"x")
+    junction = tmp_path / "j"
+    made = subprocess.run(  # noqa: S603  固定の引数のテスト用コマンド
+        ["cmd", "/c", "mklink", "/J", str(junction), str(target)],  # noqa: S607  Windows 標準のコマンド
+        capture_output=True,
+        check=False,
+    )
+    if made.returncode != 0:
+        pytest.skip("ジャンクションを作れない")
+    found = {e.name: e for e in WindowsDirectory().scan(str(tmp_path))}
+    assert found["j"].type == "link"
+    assert found["j"].size is None
+    assert found["target"].type == "directory"
+
+
+def test_LIST_SEQ_03_ない_ファイル_使えない文字はFileNotFound(tmp_path: Path) -> None:
+    """LIST-SEQ-03"""
+    f = tmp_path / "f.txt"
+    f.write_bytes(b"")
+    for bad in (tmp_path / "none", f, tmp_path / "a<b"):
+        with pytest.raises(FileNotFoundError):
+            WindowsDirectory().scan(str(bad))
+
+
+def test_LIST_SEQ_01_260文字を超えるパスのフォルダも一覧できる(tmp_path: Path) -> None:
+    """LIST-SEQ-01"""
+    folder = str(tmp_path)
+    while len(folder) < 280:
+        folder = os.path.join(folder, "d" * 40)
+    os.makedirs(extended_path(folder))
+    with open(extended_path(os.path.join(folder, "a.log")), "wb"):
+        pass
+    assert [e.name for e in WindowsDirectory().scan(folder)] == ["a.log"]
+
+
+def test_LIST_SEQ_01_ルートのフォルダも一覧できる() -> None:
+    """LIST-SEQ-01"""
+    names = {e.name for e in WindowsDirectory().scan(os.environ["SYSTEMDRIVE"] + "\\")}
+    assert "Windows" in names
