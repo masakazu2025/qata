@@ -38,8 +38,8 @@ function skippedLines(text) {
   });
 }
 
-// 「」と `` の中を消してから探す
-const strip = (line) => line.replace(/`[^`]*`/g, "").replace(/「[^」]*」/g, "");
+// 「」と `` の中と、節の名前の「やらないこと」を消してから探す（用語集 general の避ける言い方の表で対象外にしたもの）
+const strip = (line) => line.replace(/`[^`]*`/g, "").replace(/「[^」]*」/g, "").replace(/やらないこと/g, "");
 
 const rules = readRules();
 const found = [];

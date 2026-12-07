@@ -28,10 +28,14 @@ if (/\b(Closes|Close|Closed|Fixes|Fix|Fixed|Resolves|Resolve|Resolved) #\d+/i.te
   problems.push("`Closes` などは書かない（一つの要件に PR が何本も付くので、要件の issue はリードが閉じる）");
 }
 
-const SECTIONS = ["受け持った範囲", "仕様書", "設計の図や表", "要件の段への提案", "動かし方", "足した ADR"];
+const SECTIONS = ["受け持った範囲", "仕様書", "設計の図や表", "要件の段への提案", "動かし方", "足した ADR", "まだ確かめていない行"];
 for (const s of SECTIONS) {
   if (!new RegExp(`^##\\s+${s}\\s*$`, "m").test(body)) problems.push(`節「## ${s}」を置く（書くことがなければ「なし」）`);
 }
+
+// リンクは GitHub の URL で書く（相対パスは PR のページから開けない）
+const relative = [...body.matchAll(/\]\(([^)\s]+)\)/g)].map((m) => m[1]).filter((t) => !/^(https?:|#|mailto:)/.test(t));
+if (relative.length) problems.push(`リンクを相対パスで書かず、GitHub の URL にする（${relative.slice(0, 3).join("、")}）`);
 
 if (problems.length) {
   console.error("PR の説明に足りないものがある:");

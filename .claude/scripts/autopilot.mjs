@@ -4,7 +4,7 @@
 // 試すとき：--dry-run（セッションを立てずに、次に回すステップと止まり方を出す）。claude の代わりは QATA_CLAUDE_CMD（lib/claude-session.mjs）
 //
 // * Claude のセッションではなく、この node のスクリプトが回す。利用の上限でも止まらずに待てるため
-// * 一度に一つのセッションだけ立てる。ステップは前の上に積むので、並べても速くならない
+// * 一度に一つのセッションだけ立てる。ステップは前のステップの上に乗るので、並べても速くならない
 // * 上限は lib/claude-session.mjs が見分けて、戻る時刻まで待って続ける。長く待つときは、起こすタイマーが使えればスリープして待つ
 // * 進められなくなったら、人への報告を local/autopilot/ に書き、--sleep-when-done なら、人が使っていないのを確かめてスリープする
 // 決まりは .claude/lead/unattended.md にある。数の決めはこのファイルの定数だけに置く。
@@ -214,7 +214,7 @@ function writeReport(runs, reason, decisions, sleepNote) {
     decisions.unknown ? "gh で読めなかった" : `急ぎ ${decisions.urgent.length} 件・ふつう ${decisions.normal.length} 件`,
     ...[...decisions.urgent, ...decisions.normal].map((i) => `* #${i.number} ${i.title}`),
     "",
-    "## 積んだもの（この回の分）",
+    "## バックログに入れたもの（この回の分）",
     "",
     `仮決め ${sum("provisional")} 件・制限事項 ${sum("limits")} 件。人が戻ってから回す確かめは ${join(ROOT, "local", "pending-checks.md")}`,
     "",
