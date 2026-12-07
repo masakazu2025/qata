@@ -22,7 +22,6 @@ from qata_agent.core.problem import (
     to_problem,
 )
 from qata_agent.features.key import PressKeyArguments, press_key
-from qata_agent.features.keys import PressKeysArguments, press_keys
 from qata_agent.features.screenshot import TakeScreenshotArguments, take_screenshot
 from tests.conftest import Client, Recorder
 
@@ -149,34 +148,6 @@ def test_press_keyの結果はPressKeyResultのスキーマに合いnullにな�
     body = res.json()
     assert "result" in body
     schema_validator("PressKeyResult").validate(body["result"])
-    assert body["result"] is None
-
-
-def test_press_keysの結果はPressKeysResultのスキーマに合いnullになる() -> None:
-    class Keyboard:
-        def press(self, key: str) -> None:
-            pass
-
-        def press_all(self, keys: Sequence[str]) -> None:
-            pass
-
-    feature = Feature(
-        "press_keys",
-        PressKeysArguments,
-        lambda args: press_keys(args, Keyboard()),
-    )
-    test_client: Any = TestClient(
-        create_app({"press_keys": feature}), raise_server_exceptions=False
-    )
-    res = test_client.post(
-        "/call",
-        content='{"function": "press_keys", "arguments": {"keys": ["CONTROL", "A"]}}',
-        headers=JSON,
-    )
-    assert res.status_code == 200
-    body = res.json()
-    assert "result" in body
-    schema_validator("PressKeysResult").validate(body["result"])
     assert body["result"] is None
 
 

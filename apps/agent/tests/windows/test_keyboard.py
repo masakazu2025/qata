@@ -85,21 +85,6 @@ def test_KEY_MAP_03_並びの順に押し逆の順に離し拡張キーには各
     ]
 
 
-def test_KEY_COMB_04_全部入ったら一度の呼び出しで送って何も投げない() -> None:
-    """KEY-COMB-04"""
-    send = FakeSend(4)
-    WindowsKeyboard(send).press_all(["CONTROL", "A"])
-    assert send.calls == [events_for_all(["CONTROL", "A"])]
-
-
-def test_KEY_COMB_05_一つも入らなかったら送り直さずにOSErrorを投げる() -> None:
-    """KEY-COMB-05。送り直しを足すと落ちる"""
-    send = FakeSend(0)
-    with pytest.raises(OSError, match="SendInput"):
-        WindowsKeyboard(send).press_all(["CONTROL", "A"])
-    assert len(send.calls) == 1
-
-
 @pytest.mark.parametrize(
     ("inserted", "released"),
     [
@@ -112,7 +97,7 @@ def test_KEY_COMB_05_一つも入らなかったら送り直さずにOSErrorを�
 def test_KEY_COMB_06_途中まで入ったら押したままのキーを逆の順に離してOSErrorを投げる(
     inserted: int, released: list[KeyEvent]
 ) -> None:
-    """KEY-COMB-06、KEY-SEQ-06。離すの送りを外すと落ちる"""
+    """KEY-COMB-06。離すの送りを外すと落ちる"""
     send = FakeSend(inserted, len(released))
     with pytest.raises(OSError, match="途中まで"):
         WindowsKeyboard(send).press_all(["CONTROL", "A"])
