@@ -31,6 +31,10 @@ info:
           - Windows がキーの入力を受け付けない → 500 key_input_failed（理由は見分けない）
           - 画面の状態（ロック中など）は見ない。ロック中や、権限の高いウィンドウが前にあるときは、成功で返っても効かないことがある。
             効いたかは、呼ぶ側がスクリーンショットで確かめる
+      * press_keys：キーを同時押しする（CONTROL と C など）。keys を並びの順に押し、全部押したら逆の順に離す。
+        キーの送り方・入るウィンドウ・画面の状態の扱いは press_key と同じ。引数は PressKeysArguments、結果は null
+          - Windows がキーの入力を受け付けない → 500 key_input_failed（理由は見分けない）。
+            途中で失敗したら、それまでに押したキーを逆の順に離してから返す（押したままを残さない）
 
     エラーの code の一覧
       | code                   | 状態コード | どんなとき |
@@ -40,7 +44,7 @@ info:
       | unknown_function       | 404 | function が、qata-agent の知らない名前 |
       | invalid_arguments      | 400 | arguments が、その機能の引数の形に合わない |
       | screenshot_failed      | 500 | take_screenshot：撮れない |
-      | key_input_failed       | 500 | press_key：Windows がキーの入力を受け付けない |
+      | key_input_failed       | 500 | press_key・press_keys：Windows がキーの入力を受け付けない |
       | internal_error         | 500 | 予期しない例外。中の様子（スタック・ファイルの場所）を応答に出さない |
 servers:
   - url: http://127.0.0.1:8101
@@ -63,6 +67,8 @@ paths:
                 value: { "function": "take_screenshot", "arguments": {} }
               pressKey:
                 value: { "function": "press_key", "arguments": { "key": "RETURN" } }
+              pressKeys:
+                value: { "function": "press_keys", "arguments": { "keys": ["CONTROL", "A"] } }
       responses:
         "200":
           description: 機能を実行できた。どの機能も同じ形
@@ -181,4 +187,20 @@ components:
         ]
     PressKeyResult:
       description: press_key の結果（CallResult の result の値）。null
+      type: "null"
+    PressKeysArguments:
+      description: press_keys の引数。ほかの欄があれば invalid_arguments
+      type: object
+      required: [keys]
+      additionalProperties: false
+      properties:
+        keys:
+          description: 同時押しするキー。押す順に並べる。二つ以上で、同じ名前を二度入れない
+          type: array
+          minItems: 2
+          uniqueItems: true
+          items:
+            $ref: "#/components/schemas/KeyName"
+    PressKeysResult:
+      description: press_keys の結果（CallResult の result の値）。null
       type: "null"

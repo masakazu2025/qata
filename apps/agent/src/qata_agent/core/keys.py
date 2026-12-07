@@ -1,4 +1,4 @@
-"""press_key が受けるキーの名前。契約の KeyName と同じ一覧。"""
+"""press_key・press_keys が受けるキーの名前。契約の KeyName と同じ一覧。"""
 
 from __future__ import annotations
 
@@ -46,3 +46,10 @@ KEY_NAMES: tuple[str, ...] = (
     "SNAPSHOT",
     "PAUSE",
 )
+
+
+def ensure_key_name(value: str) -> str:
+    """一覧にある名前だけ通す。"""
+    if value not in KEY_NAMES:
+        raise ValueError("unknown key name")  # 送られた値は載せない
+    return value

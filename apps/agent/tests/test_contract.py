@@ -2,6 +2,7 @@
 
 import json
 import re
+from collections.abc import Sequence
 from pathlib import Path
 from typing import Any
 
@@ -127,6 +128,9 @@ def test_press_keyの結果はPressKeyResultのスキーマに合いnullにな�
         def press(self, key: str) -> None:
             pass
 
+        def press_all(self, keys: Sequence[str]) -> None:
+            pass
+
     feature = Feature(
         "press_key",
         PressKeyArguments,
@@ -145,6 +149,15 @@ def test_press_keyの結果はPressKeyResultのスキーマに合いnullにな�
     assert "result" in body
     schema_validator("PressKeyResult").validate(body["result"])
     assert body["result"] is None
+
+
+def test_引数の形は契約のPressKeysArgumentsと同じ並びを断る() -> None:
+    validator = schema_validator("PressKeysArguments")
+    validator.validate({"keys": ["CONTROL", "A"]})
+    assert list(validator.iter_errors({"keys": ["A"]}))
+    assert list(validator.iter_errors({"keys": ["A", "A"]}))
+    assert list(validator.iter_errors({"keys": ["A", "ENTER"]}))
+    assert list(validator.iter_errors({"keys": ["A", "B"], "x": 1}))
 
 
 def test_キーの名前の一覧は契約のKeyNameと同じ() -> None:

@@ -22,13 +22,14 @@ qata-agent が呼ぶ Windows API・ライブラリごとに、起こりうる状
 
 ## SendInput（キー入力）
 
-[ドキュメント](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput)。呼ぶのは `src/qata_agent/windows/keyboard.py`。仮想キーコード（`wVk`）で、押す・離す（`KEYEVENTF_KEYUP`）の二つを一度の呼び出しで送る。`wScan` は使わない。拡張キーには `KEYEVENTF_EXTENDEDKEY` を付ける。
+[ドキュメント](https://learn.microsoft.com/windows/win32/api/winuser/nf-winuser-sendinput)。呼ぶのは `src/qata_agent/windows/keyboard.py`。仮想キーコード（`wVk`）で、押す・離す（`KEYEVENTF_KEYUP`）の出来事を一度の呼び出しで送る。同時押しは、並びの順に押す出来事、続けて逆の順に離す出来事を、全部まとめて一度の呼び出しで送る。`wScan` は使わない。拡張キーには `KEYEVENTF_EXTENDEDKEY` を付ける。
 
 | 状況 | 戻り値・振る舞い | 確認方法 | 確認した環境 | qata-agent の扱い |
 | --- | --- | --- | --- | --- |
 | 通常のデスクトップ | 入った出来事の数 2 を返し、前にあるウィンドウに入る | 実機（自動） | Windows 11 | `null` を返す |
 | 戻り値 0（`INPUT` の大きさの誤り・入力がほかのスレッドにブロックされているなど。`GetLastError` で原因は見分けられない） | 0 | 文書のみ | — | `key_input_failed` |
 | 戻り値 1（押すだけ入った） | 1。ドキュメントに、このときの定めはない | 文書のみ | — | 離すを一度だけ送り直し、`key_input_failed`（押されたままにしないため） |
+| 同時押しで、戻り値が 1 から 2k − 1（途中まで入った） | 入った分は押す・離すの並びの前から。ドキュメントに、このときの定めはない | 文書のみ | — | 押したままのキーを逆の順に離すだけ一度送り、`key_input_failed` |
 | UIPI で、権限の高いウィンドウが前にある | 戻り値で見分けられない（0 か、成功で効かないか。ドキュメントは「戻り値でも `GetLastError` でも分からない」） | 未確認 | — | 戻り値のとおりに扱う。成功なら `null`（黙って効かない。制約事項に書く） |
 | ロック中・UAC の確認画面（安全なデスクトップ） | 戻り値は不明。効かない | 実機（手動） | — | 画面の状態を見ない。戻り値のとおりに扱う（黙って効かない。制約事項に書く） |
 | ユーザーの切り替え中・リモートデスクトップの切断中（最小化を含む）・ログオフ中 | 入力デスクトップに届かない。戻り値が 0 か、成功で効かないかは不明 | 未確認 | — | 戻り値のとおりに扱う。0 なら `key_input_failed`、成功なら `null`（黙って効かない。制約事項に書く） |

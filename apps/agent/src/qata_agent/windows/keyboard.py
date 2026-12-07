@@ -70,11 +70,19 @@ EXTENDED = frozenset(
 KeyEvent = tuple[int, int]
 
 
+def _event(key: str, up: bool) -> KeyEvent:
+    flags = _KEYEVENTF_EXTENDEDKEY if key in EXTENDED else 0
+    return (VK[key], flags | (_KEYEVENTF_KEYUP if up else 0))
+
+
 def events_for(key: str) -> list[KeyEvent]:
     """キーの名前を、押す・離すの二つの出来事にする。"""
-    flags = _KEYEVENTF_EXTENDEDKEY if key in EXTENDED else 0
-    vk = VK[key]
-    return [(vk, flags), (vk, flags | _KEYEVENTF_KEYUP)]
+    return events_for_all([key])
+
+
+def events_for_all(keys: Sequence[str]) -> list[KeyEvent]:
+    """並びの順に押す出来事を並べ、続けて逆の順に離す出来事を並べる。"""
+    return [_event(k, False) for k in keys] + [_event(k, True) for k in reversed(keys)]
 
 
 class _KeybdInput(ctypes.Structure):
@@ -134,14 +142,21 @@ class WindowsKeyboard:
         self._send = send
 
     def press(self, key: str) -> None:
-        """押して離す。入らなければ OSError。押すだけ入ったら、離すを一度送り直す。"""
-        events = events_for(key)
+        self.press_all([key])
+
+    def press_all(self, keys: Sequence[str]) -> None:
+        """全部入らなければ OSError。途中まで入ったら、押したままを離して投げる。"""
+        events = events_for_all(keys)
         inserted = self._send(events)
-        if inserted == len(events):  # KEY-COMB-01
+        if inserted == len(events):  # KEY-COMB-01, KEY-COMB-04
             return
-        if inserted == 1:  # KEY-COMB-03: キーが押されたままにならないよう、離すを送る
-            self._send(events[1:])
-            raise OSError(f"{key} の押すだけが入った")
-        raise OSError(  # KEY-COMB-02
-            f"SendInput が出来事を入れなかった（{ctypes.get_last_error()}）"
-        )
+        if inserted == 0:  # KEY-COMB-02, KEY-COMB-05
+            raise OSError(
+                f"SendInput が出来事を入れなかった（{ctypes.get_last_error()}）"
+            )
+        # KEY-COMB-03, KEY-COMB-06: 押したままにならないよう、離すを一度だけ送る
+        count = len(keys)
+        released = max(0, inserted - count)  # 離す出来事は、最後のキーから順に入る
+        still_down = keys[: min(inserted, count - released)]
+        self._send([_event(k, True) for k in reversed(still_down)])
+        raise OSError(f"出来事が途中までしか入らなかった（{inserted}/{len(events)}）")

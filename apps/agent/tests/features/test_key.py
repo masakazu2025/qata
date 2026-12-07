@@ -1,3 +1,5 @@
+from collections.abc import Sequence
+
 import pytest
 
 from qata_agent.core.keys import KEY_NAMES
@@ -16,6 +18,9 @@ class FakeKeyboard:
         self.pressed.append(key)
         if self.error is not None:
             raise self.error
+
+    def press_all(self, keys: Sequence[str]) -> None:
+        raise AssertionError("press_key は press_all を呼ばない")
 
 
 def test_KEY_COMB_01_送れたらキーを一度だけ押してnullを返す() -> None:
