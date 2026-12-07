@@ -5,7 +5,6 @@ from __future__ import annotations
 import contextlib
 import ctypes
 import io
-import logging
 from collections.abc import Generator
 from ctypes import wintypes
 from typing import Any
@@ -13,8 +12,6 @@ from typing import Any
 from PIL import ImageGrab
 
 from ..core.screen import Rect, ScreenShape
-
-logger = logging.getLogger(__name__)
 
 _SM_XVIRTUALSCREEN = 76
 _SM_YVIRTUALSCREEN = 77
@@ -42,23 +39,27 @@ class WindowsScreen:
         return buffer.getvalue()
 
 
-@contextlib.contextmanager
-def per_monitor_dpi() -> Generator[None]:
-    """この間だけ、このスレッドを拡大率で縮めない画素で扱う状態にする（撮る側と同じ基準）。"""
+def _set_dpi_context(context: int) -> int:
+    """スレッドの拡大率の状態を切り替え、前の状態を返す。切り替えられなければ 0。"""
     user32 = ctypes.WinDLL("user32", use_last_error=True)
     user32.SetThreadDpiAwarenessContext.restype = ctypes.c_void_p
     user32.SetThreadDpiAwarenessContext.argtypes = [ctypes.c_void_p]
-    try:
-        old = user32.SetThreadDpiAwarenessContext(_PER_MONITOR_AWARE)
-    except Exception:
-        old = None
-    if not old:
-        logger.warning("拡大率を意識した状態にできなかった。位置がずれることがある")
+    return user32.SetThreadDpiAwarenessContext(context) or 0
+
+
+@contextlib.contextmanager
+def per_monitor_dpi() -> Generator[None]:
+    """この間だけ、このスレッドを拡大率で縮めない画素で扱う状態にする（撮る側と同じ基準）。
+
+    切り替えられなければ OSError（ずれた位置を押さないため、続けない）。
+    """
+    old = _set_dpi_context(_PER_MONITOR_AWARE)
+    if not old:  # TAP-SEQ-06
+        raise OSError("拡大率を意識した状態に切り替えられなかった")
     try:
         yield
     finally:
-        if old:
-            user32.SetThreadDpiAwarenessContext(old)
+        _set_dpi_context(old)
 
 
 def read_shape() -> ScreenShape:

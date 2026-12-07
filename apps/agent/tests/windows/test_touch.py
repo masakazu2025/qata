@@ -2,6 +2,7 @@
 
 import pytest
 
+from qata_agent.windows import screen as win_screen
 from qata_agent.windows.touch import DOWN, UP, WindowsTouch
 
 POINT = (-90, 5)
@@ -84,3 +85,16 @@ def test_TAP_SEQ_03_離し直しも失敗したら警告を残して投げる(
         touch(fake).tap(POINT)
     assert "触れたまま" in caplog.text
     assert len(fake.calls) == 4
+
+
+def test_TAP_SEQ_06_拡大率の状態に切り替えられなければ送らずにOSErrorを投げる(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """TAP-SEQ-06、TAP-SEQ-04。続ける形に戻すと落ちる"""
+    monkeypatch.setattr(win_screen, "_set_dpi_context", lambda _context: 0)  # pyright: ignore[reportUnknownLambdaType, reportUnknownArgumentType]
+    fake = Fake(OK, OK, OK)
+    with pytest.raises(OSError, match="拡大率"):
+        touch(fake).tap(POINT)
+    assert fake.calls == []
+    with pytest.raises(OSError, match="拡大率"):
+        touch(fake).shape()
