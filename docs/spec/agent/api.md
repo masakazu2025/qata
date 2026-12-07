@@ -28,7 +28,7 @@ qata-agent の HTTP API。待ち受けるのは `http://127.0.0.1:8101`（ポー
 | function | string | ○ | 機能の名前 |
 | arguments | object | | 機能の引数。省くと `{}` と同じ。形は機能ごと |
 
-ほかのフィールドは置けない。本文は 1 MiB まで。
+ほかのフィールドは置けない。本文は 16 MiB まで。
 
 レスポンス（200 OK）：
 
@@ -89,7 +89,7 @@ qata-agent の HTTP API。待ち受けるのは `http://127.0.0.1:8101`（ポー
 | --- | --- | --- | --- |
 | `Origin` のヘッダーが付いている | 断る | `origin_not_allowed` | 値は見ない（`http://127.0.0.1` などの同じ端末の値も断る）。本文を読まない |
 | `Content-Type` のメディアタイプが `application/json` でない（ヘッダーがないときも） | 断る | `unsupported_media_type` | 大文字小文字は区別せず、`charset` などのパラメーターは見ない。本文を読まない |
-| 本文が 1 MiB を超える | 断る | `invalid_request` | |
+| 本文が 16 MiB を超える | 断る | `invalid_request` | |
 | 本文が JSON として読めない・object でない・`function` がない・`function` が文字でない・`arguments` が object でない・ほかの欄がある | 断る | `invalid_request` | `detail` に誤った欄の名前と種類。送られた値は載せない |
 | `function` が、知らない名前 | 断る | `unknown_function` | `detail` に呼べる機能の名前 |
 | `arguments` が、その機能の引数の形に合わない | 断る | `invalid_arguments` | `detail` に誤った欄の名前と種類。送られた値は載せない |

@@ -22,6 +22,13 @@ _REPLACE_IGNORE_MERGE_ERRORS = 0x2
 _MOVEFILE_REPLACE_EXISTING = 0x1
 
 
+_UNABLE_TO_MOVE_REPLACEMENT_2 = 1177
+
+
+class _KeepTempError(OSError):
+    """元が移ったまま戻せない。新しい中身を失わないよう、一時ファイルを残す。"""
+
+
 class WindowsFileWriter:
     def write(self, path: str, data: bytes) -> None:
         k = _kernel32_write()
@@ -41,7 +48,15 @@ class WindowsFileWriter:
             else:
                 done = k.MoveFileExW(temp, full, _MOVEFILE_REPLACE_EXISTING)
             if not done:
-                raise _error(k, ctypes.get_last_error())
+                code = ctypes.get_last_error()
+                if code == _UNABLE_TO_MOVE_REPLACEMENT_2:
+                    # 元は別の名前に移ったあと。新しい中身を消さず、移し直す
+                    if k.MoveFileExW(temp, full, _MOVEFILE_REPLACE_EXISTING):
+                        return
+                    raise _KeepTempError(code, "replace failed; kept temp")
+                raise _error(k, code)
+        except _KeepTempError:
+            raise
         except BaseException:
             _remove(temp)  # WRITE-SEQ-06。一時ファイルを残さない
             raise
