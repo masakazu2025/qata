@@ -1,6 +1,6 @@
 """キーを押して離す。KeyboardPort の Windows の実装（SendInput）。
 
-docs/os-boundary.md の SendInput。キーは仮想キーコードで送る。
+SendInput。キーは仮想キーコードで送る。
 """
 
 from __future__ import annotations

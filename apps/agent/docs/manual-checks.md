@@ -22,3 +22,8 @@
 | デスクトップのないセッション（`press_key`） | サービスなど、デスクトップのないセッションから起動して `press_key` を呼ぶ | `key_input_failed` か、効かない成功（`null`）かを記録する |
 | IME・CapsLock（`press_key`） | IME をオンにして `A` を送る。CapsLock をオンにして `A` を送る | 成功（`null`）が返り、「あ」などの変換前の文字・大文字が入るかを記録する |
 | ユーザーの切り替え・リモートデスクトップの切断（`press_key`） | 切り替え・切断の前に仕掛けた遅延で `press_key` を呼ぶ | `key_input_failed` か、効かない成功かを記録する |
+| 画像の位置が押される（`tap_point`） | メモ帳を開き、`take_screenshot` で画像を開いて、メモ帳のメニュー（ファイルなど）の画素の位置を読む。`Invoke-RestMethod -Method Post -Uri http://127.0.0.1:8101/call -ContentType application/json -Body '{"function":"tap_point","arguments":{"x":<読んだ x>,"y":<読んだ y>}}'` を実行し、続けて `take_screenshot` を呼ぶ | 応答の `result` が `null`。次の画像で、押したメニューが開いている |
+| 拡大率・モニターの並び（`tap_point`） | 拡大率が 100% でないモニターと、プライマリより左か上のモニターで、上と同じことをする | 画像で見た位置が押される（ずれない） |
+| 跡が出ない（`tap_point`） | 押した直後に `take_screenshot` を呼ぶ | 押した位置に丸などの跡が写らない |
+| 画面の外（`tap_point`） | 画像の幅・高さ以上の `x` か `y`、モニターの間の隙間の位置を送る | `position_out_of_screen`（400）。何も押されない |
+| ロック中・UAC の確認画面（`tap_point`） | 画面をロックする前に仕掛けた遅延で `tap_point` を呼ぶ。UAC の確認画面を出したまま呼ぶ | 成功（`null`）か `touch_input_failed` かを記録する。効かなくても成功が返りうる |

@@ -35,6 +35,13 @@ info:
         キーの送り方・入るウィンドウ・画面の状態の扱いは press_key と同じ。引数は PressKeysArguments、結果は null
           - Windows がキーの入力を受け付けない → 500 key_input_failed（理由は見分けない）。
             途中で失敗したら、それまでに押したキーを逆の順に離してから返す（押したままを残さない）
+      * tap_point：画面の一点をタッチする（触れて、すぐ離す）。マウスの入力に替えず、Windows のタッチの入力として送る。
+        触れた跡（丸など）は画面に出さない。引数は TapPointArguments、結果は null。
+        位置は take_screenshot の画像の画素（左上が 0, 0）。拡大率やモニターの並びにかかわらず、画像で見た位置を押す
+          - 位置が仮想画面の外か、モニターの間の隙間 → 400 position_out_of_screen（送らない）
+          - Windows がタッチの入力を受け付けない・画面の形を読めない → 500 touch_input_failed（理由は見分けない）。
+            触れる入力のあとで失敗したら、離し直してから返す（触れたままを残さない）
+          - 画面の状態（ロック中など）と、どのウィンドウに入るかは見ない（press_key と同じ。効いたかは呼ぶ側がスクリーンショットで確かめる）
 
     エラーの code の一覧
       | code                   | 状態コード | どんなとき |
@@ -45,6 +52,8 @@ info:
       | invalid_arguments      | 400 | arguments が、その機能の引数の形に合わない |
       | screenshot_failed      | 500 | take_screenshot：撮れない |
       | key_input_failed       | 500 | press_key・press_keys：Windows がキーの入力を受け付けない |
+      | position_out_of_screen | 400 | tap_point：位置が仮想画面の外か、モニターの間の隙間 |
+      | touch_input_failed     | 500 | tap_point：Windows がタッチの入力を受け付けない・画面の形を読めない |
       | internal_error         | 500 | 予期しない例外。中の様子（スタック・ファイルの場所）を応答に出さない |
 servers:
   - url: http://127.0.0.1:8101
@@ -69,6 +78,8 @@ paths:
                 value: { "function": "press_key", "arguments": { "key": "RETURN" } }
               pressKeys:
                 value: { "function": "press_keys", "arguments": { "keys": ["CONTROL", "A"] } }
+              tapPoint:
+                value: { "function": "tap_point", "arguments": { "x": 100, "y": 200 } }
       responses:
         "200":
           description: 機能を実行できた。どの機能も同じ形
@@ -77,7 +88,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/CallResult"
         "400":
-          description: invalid_request か invalid_arguments
+          description: invalid_request か invalid_arguments か position_out_of_screen
           content:
             application/problem+json:
               schema:
@@ -101,7 +112,7 @@ paths:
               schema:
                 $ref: "../schemas/problem.schema.json"
         "500":
-          description: screenshot_failed か key_input_failed か internal_error
+          description: screenshot_failed か key_input_failed か touch_input_failed か internal_error
           content:
             application/problem+json:
               schema:
@@ -203,4 +214,21 @@ components:
             $ref: "#/components/schemas/KeyName"
     PressKeysResult:
       description: press_keys の結果（CallResult の result の値）。null
+      type: "null"
+    TapPointArguments:
+      description: tap_point の引数。ほかの欄があれば invalid_arguments
+      type: object
+      required: [x, y]
+      additionalProperties: false
+      properties:
+        x:
+          description: take_screenshot の画像の横の画素の位置。左端が 0
+          type: integer
+          minimum: 0
+        y:
+          description: take_screenshot の画像の縦の画素の位置。上端が 0
+          type: integer
+          minimum: 0
+    TapPointResult:
+      description: tap_point の結果（CallResult の result の値）。null
       type: "null"

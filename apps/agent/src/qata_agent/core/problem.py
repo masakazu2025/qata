@@ -14,6 +14,8 @@ class Code(StrEnum):
     INVALID_ARGUMENTS = "invalid_arguments"
     SCREENSHOT_FAILED = "screenshot_failed"
     KEY_INPUT_FAILED = "key_input_failed"
+    POSITION_OUT_OF_SCREEN = "position_out_of_screen"
+    TOUCH_INPUT_FAILED = "touch_input_failed"
     INTERNAL_ERROR = "internal_error"
 
 
@@ -26,6 +28,8 @@ _TABLE: dict[Code, tuple[int, str]] = {
     Code.INVALID_ARGUMENTS: (400, "Invalid arguments"),
     Code.SCREENSHOT_FAILED: (500, "Screenshot failed"),
     Code.KEY_INPUT_FAILED: (500, "Key input failed"),
+    Code.POSITION_OUT_OF_SCREEN: (400, "Position out of screen"),
+    Code.TOUCH_INPUT_FAILED: (500, "Touch input failed"),
     Code.INTERNAL_ERROR: (500, "Internal error"),
 }
 
@@ -68,6 +72,14 @@ class ScreenshotFailedError(QataError):
 
 class KeyInputFailedError(QataError):
     code = Code.KEY_INPUT_FAILED
+
+
+class PositionOutOfScreenError(QataError):
+    code = Code.POSITION_OUT_OF_SCREEN
+
+
+class TouchInputFailedError(QataError):
+    code = Code.TOUCH_INPUT_FAILED
 
 
 @dataclass(frozen=True)

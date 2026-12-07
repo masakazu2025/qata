@@ -106,7 +106,7 @@ def test_KEY_COMB_06_途中まで入ったら押したままのキーを逆の�
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows だけ")
 def test_INPUT構造体の大きさはWindowsが求める値と合う() -> None:
-    """os-boundary: SendInput 戻り値 0（INPUT の大きさの誤り）"""
+    """SendInput 戻り値 0（INPUT の大きさの誤り）"""
     from qata_agent.windows.keyboard import Input
 
     expected = 40 if ctypes.sizeof(ctypes.c_void_p) == 8 else 28

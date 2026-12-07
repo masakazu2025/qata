@@ -49,16 +49,14 @@ sequenceDiagram
     end
 ```
 
-## 送る結果（デシジョンテーブル）
+## 送る結果
 
-条件は `SendInput` が返した、入った出来事の数（`press_key` は二つ、`press_keys` は 2k 個を送る）。
+`SendInput` が返した、入った出来事の数で決まる（条件は一つ）。`press_key` は二つ、`press_keys` は 2k 個を送る。
 
-| 番号 | 入った数 | 結果 |
-| --- | --- | --- |
-| KEY-COMB-01 | 2 | `null` を返す（効いたかは見ない） |
-| KEY-COMB-02 | 0 | `key_input_failed`（理由は見分けない） |
-| KEY-COMB-03 | 1 | 離すを一度だけ送り直し、`key_input_failed` |
-| KEY-COMB-06 | 1 から 2k − 1（`press_keys`） | 押したままのキー（離すが入っていないもの）を逆の順に、離すだけ一度送り、`key_input_failed` |
+* KEY-COMB-01：全部入った（`press_key` は 2）。`null` を返す（効いたかは見ない）
+* KEY-COMB-02：0。`key_input_failed`（理由は見分けない）
+* KEY-COMB-03：1（`press_key`）。離すを一度だけ送り直し、`key_input_failed`
+* KEY-COMB-06：1 から 2k − 1（`press_keys`）。押したままのキー（離すが入っていないもの）を逆の順に、離すだけ一度送り、`key_input_failed`
 
 ## キーの名前から送る値（デシジョンテーブル）
 
