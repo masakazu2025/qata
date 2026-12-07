@@ -113,10 +113,14 @@ def test_take_screenshotの結果はTakeScreenshotResultのスキーマに合う
         def capture_png(self) -> bytes:
             return b"\x89PNG-bytes"
 
+    class NoWrite:
+        def write(self, path: str, data: bytes) -> None:
+            raise AssertionError("save_path がないのに書いた")
+
     feature = Feature(
         "take_screenshot",
         TakeScreenshotArguments,
-        lambda _args: take_screenshot(Screen()),
+        lambda args: take_screenshot(args, Screen(), NoWrite()),
     )
     test_client: Any = TestClient(
         create_app({"take_screenshot": feature}), raise_server_exceptions=False
