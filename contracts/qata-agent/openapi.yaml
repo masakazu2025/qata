@@ -16,7 +16,7 @@ info:
          ブラウザは POST に Origin を付けるので、ブラウザを通した、ほかのサイトからの呼び出しを、本文を読まずに断る
       2. Content-Type のメディアタイプが application/json でない（ヘッダーがないときも含む） → 415 unsupported_media_type。
          大文字と小文字は区別せず、charset などのパラメータは見ない
-      3. 本文が Call の形に合わない → 400 invalid_request
+      3. 本文が 16 MiB を超える・Call の形に合わない → 400 invalid_request
       4. function が、下の「機能」にない名前 → 404 unknown_function
       5. arguments が、その機能の引数の形に合わない → 400 invalid_arguments
       6. 機能を実行する。機能のエラーは、機能ごとに下に挙げた code で返す
@@ -65,7 +65,7 @@ info:
     エラーの code の一覧（区分の名前は、仕様書の機能一覧に合わせる）
       共通
         | code                   | 状態コード | どんなとき |
-        | invalid_request        | 400 | 本文が JSON として読めない・object でない、function がない・文字でない、arguments が object でない、ほかの欄がある |
+        | invalid_request        | 400 | 本文が 16 MiB を超える・JSON として読めない・object でない、function がない・文字でない、arguments が object でない、ほかの欄がある |
         | unsupported_media_type | 415 | Content-Type が application/json でない |
         | origin_not_allowed     | 403 | Origin のヘッダーが付いている |
         | unknown_function       | 404 | function が、qata-agent の知らない名前 |
