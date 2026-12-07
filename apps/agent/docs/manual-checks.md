@@ -51,3 +51,4 @@
 | ウィンドウが出ない（`run_command`） | GUI のプログラム（`notepad` など）を、上限で止まるまで呼ぶ | 呼んでいる間、画面に新しいウィンドウが出ない。`command_timed_out` で返り、`notepad` が残らない |
 | `PATH` と引用（`run_command`） | `PATH` にある名前（`reg`）と、空白を含むフォルダの exe の絶対パス、空白・`"` を含む引数で呼ぶ | 起動でき、引数が崩れずに届く |
 | 作業フォルダ（`run_command`） | `cwd` に存在しないフォルダと、UNC のパスを渡して `cmd /c cd` を呼ぶ | ないフォルダは `directory_not_found`。UNC は応答するか・`cmd` が警告するかを記録する |
+| 探す順（`run_command`） | qata-agent の作業フォルダに `reg.exe` の名前の別の実行ファイルを置き、`argv[0]` を `reg` で呼ぶ。続けて `.bat` を `argv[0]` にして呼ぶ | 作業フォルダの実行ファイルが先に動く。`.bat` は `invalid_arguments`（400） |

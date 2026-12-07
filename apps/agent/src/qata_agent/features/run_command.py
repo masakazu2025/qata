@@ -24,7 +24,7 @@ from ..windows.process import WindowsCommandRunner
 
 
 class RunCommandArguments(BaseModel):
-    """argv は一つ以上の文字列の配列、cwd は文字列。ほかの欄・NUL を含む argv は断る"""
+    """argv は一つ以上の文字列（.bat・.cmd・NUL は断る）、cwd は文字列"""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
@@ -37,6 +37,9 @@ class RunCommandArguments(BaseModel):
         """NUL は Windows のコマンドラインに載らず、載せると別の文字列で切れる。"""
         if any("\0" in a for a in argv):  # CMD-SEQ-02
             raise ValueError("argv に NUL は使えない")
+        # CMD-SEQ-09。cmd.exe が暗黙に通ると、引数が変わって届く
+        if argv[0].rstrip(" .").lower().endswith((".bat", ".cmd")):
+            raise ValueError("argv[0] に .bat・.cmd は使えない")
         return argv
 
     @field_validator("cwd", mode="before")

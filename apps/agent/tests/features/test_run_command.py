@@ -62,6 +62,9 @@ def test_CMD_SEQ_02_絶対パスでないcwdは起動せずに断る(cwd: str) -
     [
         {"argv": []},
         {"argv": ["a\0b"]},
+        {"argv": ["C:\\app\\run.bat"]},  # CMD-SEQ-09
+        {"argv": ["RUN.CMD", "x"]},  # CMD-SEQ-09
+        {"argv": ["run.bat. "]},  # CMD-SEQ-09。末尾の . と空白は Windows が落とす
         {"argv": "reg"},
         {"argv": [1]},
         {"argv": ["a"], "cwd": None},
@@ -69,7 +72,7 @@ def test_CMD_SEQ_02_絶対パスでないcwdは起動せずに断る(cwd: str) -
     ],
 )
 def test_CMD_SEQ_02_形の誤ったargvとcwdと余計な欄は断る(bad: dict[str, object]) -> None:
-    """CMD-SEQ-02"""
+    """CMD-SEQ-02、CMD-SEQ-09"""
     with pytest.raises(ValueError, match=r"argv|cwd|extra"):
         FEATURE.arguments.model_validate(bad)
 

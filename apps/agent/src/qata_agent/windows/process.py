@@ -11,6 +11,7 @@ import ctypes
 import os
 import subprocess
 import threading
+import time
 from ctypes import wintypes
 from typing import IO
 
@@ -105,11 +106,10 @@ class WindowsCommandRunner:
             except subprocess.TimeoutExpired as e:  # CMD-RES-03、CMD-RES-04
                 job.terminate()
                 proc.wait()
-                for t in readers:
-                    t.join(self._grace)
+                _join_until(readers, self._grace)
                 raise TimeoutError("time limit exceeded") from e
-            for t in readers:  # CMD-RES-02。残った子孫が持つパイプは待ちきらない
-                t.join(self._grace)
+            # CMD-RES-02。残った子孫が持つパイプは、二本合わせて猶予の間だけ待つ
+            _join_until(readers, self._grace)
         finally:
             job.close()
         return CommandOutput(
@@ -119,6 +119,12 @@ class WindowsCommandRunner:
             stdout_truncated=out.truncated,
             stderr_truncated=err.truncated,
         )
+
+
+def _join_until(threads: list[threading.Thread], seconds: float) -> None:
+    deadline = time.monotonic() + seconds
+    for t in threads:
+        t.join(max(0.0, deadline - time.monotonic()))
 
 
 class _Job:
@@ -149,7 +155,8 @@ class _Job:
                 raise ctypes.WinError(ctypes.get_last_error())
             ntdll = ctypes.WinDLL("ntdll")
             ntdll.NtResumeProcess.argtypes = (wintypes.HANDLE,)
-            ntdll.NtResumeProcess(process)
+            if ntdll.NtResumeProcess(process) != 0:  # 動かせなければ起動の失敗
+                raise OSError("could not resume the process")
         finally:
             k.CloseHandle(process)
 

@@ -148,8 +148,10 @@ def test_CMD_SEQ_03_cwdがフォルダでなければ起動しない(tmp_path: P
 
 def test_CMD_SEQ_01_cwdで動く(tmp_path: Path) -> None:
     """CMD-SEQ-01"""
-    r = WindowsCommandRunner().run(_py("import os;print(os.getcwd())"), str(tmp_path))
-    assert Path(r.stdout.decode("cp932").strip()).samefile(tmp_path)
+    # 子の出力の文字コードに依らないよう、utf-8 のバイト列で書かせる
+    code = "import os,sys;sys.stdout.buffer.write(os.getcwd().encode('utf-8'))"
+    r = WindowsCommandRunner().run(_py(code), str(tmp_path))
+    assert Path(r.stdout.decode("utf-8")).samefile(tmp_path)
 
 
 def test_CMD_SEQ_05_argv0がフォルダなら起動の失敗でOSError(tmp_path: Path) -> None:
