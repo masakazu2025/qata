@@ -2,9 +2,21 @@
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Protocol
 
 MAX_FILE_BYTES = 10 * 1024 * 1024
+
+
+@dataclass(frozen=True)
+class FileStat:
+    """ファイルの情報。時刻は FILETIME（1601 年からの 100 ナノ秒の数）のまま。"""
+
+    size: int
+    created: int
+    modified: int
+    version: str | None
+    sha256: str | None
 
 
 class FilePort(Protocol):
@@ -15,5 +27,16 @@ class FilePort(Protocol):
 
         ない・フォルダなら FileNotFoundError、権限がない・ほかのプロセスが排他で開いて
         いるなら PermissionError、ほかの理由なら OSError を投げる。待たない。
+        """
+        ...
+
+
+class FileInfoPort(Protocol):
+    """ファイルの情報を、読むだけで開いて取る Windows の部品。"""
+
+    def stat(self, path: str, with_hash: bool) -> FileStat:
+        """大きさ・時刻・バージョンを返す。with_hash なら SHA-256 も取る。
+
+        read_head と同じ共有で開き、待たない。ない・フォルダ・権限・排他の例外も同じ。
         """
         ...
