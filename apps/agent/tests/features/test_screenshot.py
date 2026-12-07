@@ -101,7 +101,7 @@ def test_SHOT_COMB_03_撮る処理が例外なら書かず撮れなかったと�
 
 
 def test_引数はsave_pathだけで文字列以外とほかの欄は断る() -> None:
-    for bad in ({"no_such_argument": 1}, {"save_path": 1}):
+    for bad in ({"no_such_argument": 1}, {"save_path": 1}, {"save_path": None}):
         with pytest.raises(ValueError, match=r"no_such_argument|save_path"):
             FEATURE.arguments.model_validate(bad)
     assert isinstance(FEATURE.arguments.model_validate({}), TakeScreenshotArguments)

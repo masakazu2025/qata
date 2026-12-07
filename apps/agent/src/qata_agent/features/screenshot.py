@@ -6,7 +6,7 @@ docs/design/screenshot.md。画面の状態（ロック中など）は見ない�
 
 from __future__ import annotations
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from ..core.feature import Feature, Image
 from ..core.files import FileWritePort, require_absolute_path, write_bytes
@@ -22,6 +22,14 @@ class TakeScreenshotArguments(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     save_path: str | None = None
+
+    @field_validator("save_path", mode="before")
+    @classmethod
+    def _reject_null(cls, value: object) -> object:
+        """省くのと null は別。契約は文字列だけを認めるので、null は断る。"""
+        if value is None:
+            raise ValueError("save_path は文字列だけ（省くなら欄ごと省く）")
+        return value
 
 
 def take_screenshot(

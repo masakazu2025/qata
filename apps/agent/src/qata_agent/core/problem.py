@@ -26,6 +26,9 @@ class Code(StrEnum):
     PATH_IS_DIRECTORY = "path_is_directory"
     TEXT_ENCODE_FAILED = "text_encode_failed"
     FILE_WRITE_FAILED = "file_write_failed"
+    COMMAND_NOT_FOUND = "command_not_found"
+    COMMAND_TIMED_OUT = "command_timed_out"
+    COMMAND_START_FAILED = "command_start_failed"
     INTERNAL_ERROR = "internal_error"
 
 
@@ -50,6 +53,9 @@ _TABLE: dict[Code, tuple[int, str]] = {
     Code.PATH_IS_DIRECTORY: (400, "Path is directory"),
     Code.TEXT_ENCODE_FAILED: (400, "Text encode failed"),
     Code.FILE_WRITE_FAILED: (500, "File write failed"),
+    Code.COMMAND_NOT_FOUND: (404, "Command not found"),
+    Code.COMMAND_TIMED_OUT: (500, "Command timed out"),
+    Code.COMMAND_START_FAILED: (500, "Command start failed"),
     Code.INTERNAL_ERROR: (500, "Internal error"),
 }
 
@@ -140,6 +146,18 @@ class TextEncodeFailedError(QataError):
 
 class FileWriteFailedError(QataError):
     code = Code.FILE_WRITE_FAILED
+
+
+class CommandNotFoundError(QataError):
+    code = Code.COMMAND_NOT_FOUND
+
+
+class CommandTimedOutError(QataError):
+    code = Code.COMMAND_TIMED_OUT
+
+
+class CommandStartFailedError(QataError):
+    code = Code.COMMAND_START_FAILED
 
 
 @dataclass(frozen=True)
