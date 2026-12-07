@@ -99,7 +99,7 @@ paths:
               tapPoint:
                 value: { "function": "tap_point", "arguments": { "x": 100, "y": 200 } }
               readFile:
-                value: { "function": "read_file", "arguments": { "path": "C:\logs\app.log", "encoding": "cp932" } }
+                value: { "function": "read_file", "arguments": { "path": "C:\\logs\\app.log", "encoding": "cp932" } }
       responses:
         "200":
           description: 機能を実行できた。どの機能も同じ形
