@@ -10,6 +10,7 @@
 | キーを押す | [キー入力](functions/key.md) |
 | キーを同時押しする | [キー同時押し](functions/keys.md) |
 | 画像の位置をタップする | [タップ](functions/tap.md) |
+| ファイルを読んで中身を確かめる | [ファイル読み取り](functions/file.md) |
 
 ## リクエストとレスポンス
 

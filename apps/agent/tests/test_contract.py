@@ -242,6 +242,17 @@ def test_契約のProblemのスキーマはcodeのない応答を断る() -> Non
     assert list(problem_validator().iter_errors(bad))
 
 
+def test_引数の形は契約のReadFileArgumentsと同じ文字コードを断る() -> None:
+    validator = schema_validator("ReadFileArguments")
+    validator.validate({"path": "C:\\a.log"})
+    validator.validate({"path": "C:\\a.log", "encoding": "cp932"})
+    assert list(validator.iter_errors({"path": "C:\\a.log", "encoding": "latin-1"}))
+    assert list(validator.iter_errors({"encoding": "utf-8"}))
+    assert list(validator.iter_errors({"path": "C:\\a.log", "x": 1}))
+    assert schema_validator("ReadFileResult").is_valid("text")
+    assert not schema_validator("ReadFileResult").is_valid(None)
+
+
 def _error(code: Code) -> QataError:
     error = QataError("x")
     error.code = code
