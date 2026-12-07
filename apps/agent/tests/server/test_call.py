@@ -224,7 +224,7 @@ def test_CALL_RULE_03_Content_Lengthのない分割の本文も上限を超え�
     client: Client, recorder: Recorder
 ) -> None:
     """CALL-RULE-03"""
-    chunk = b"x" * (256 * 1024)
+    chunk = b"x" * (4 * 1024 * 1024)
     res = client.request("POST", "/call", (chunk for _ in range(5)), JSON)
     assert res.status_code == 400
     assert res.json()["code"] == "invalid_request"

@@ -16,7 +16,7 @@ info:
          ブラウザは POST に Origin を付けるので、ブラウザを通した、ほかのサイトからの呼び出しを、本文を読まずに断る
       2. Content-Type のメディアタイプが application/json でない（ヘッダーがないときも含む） → 415 unsupported_media_type。
          大文字と小文字は区別せず、charset などのパラメータは見ない
-      3. 本文が Call の形に合わない → 400 invalid_request
+      3. 本文が 16 MiB を超える・Call の形に合わない → 400 invalid_request
       4. function が、下の「機能」にない名前 → 404 unknown_function
       5. arguments が、その機能の引数の形に合わない → 400 invalid_arguments
       6. 機能を実行する。機能のエラーは、機能ごとに下に挙げた code で返す
@@ -49,6 +49,14 @@ info:
         引数は GetFileInfoArguments、結果は GetFileInfoResult。開き方と権限は read_file と同じ
           - ファイルがない・フォルダである → 200 で exists が false（エラーにしない）
           - エラーは区分「ファイル」の invalid_path・file_access_denied・file_read_failed
+      * write_file：文字列をファイルに書く。引数は WriteFileArguments、結果は null。
+        同じフォルダの一時ファイルに書いてから置き換える（書きかけの中身を、ほかのプロセスに見せない）。
+        すでにあれば上書きする。親のフォルダは作らない。昇格しない
+          - 親のフォルダがない → 404 directory_not_found
+          - path がフォルダである → 400 path_is_directory
+          - 中身が、指定の文字コードで表せない → 400 text_encode_failed（置き換えずに断る。書かない）
+          - 書いたバイト数が上限（10 MiB）を超える → 400 file_too_large（書かない）
+          - ほかは区分「ファイル」の invalid_path・file_access_denied と、file_write_failed
       * list_directory：フォルダの中（ファイルとフォルダ）を一覧する。下のフォルダには降りない。
         引数は ListDirectoryArguments、結果は ListDirectoryResult。隠し・システムの属性のものも含める
           - フォルダがない・ファイルである → 404 directory_not_found
@@ -57,7 +65,7 @@ info:
     エラーの code の一覧（区分の名前は、仕様書の機能一覧に合わせる）
       共通
         | code                   | 状態コード | どんなとき |
-        | invalid_request        | 400 | 本文が JSON として読めない・object でない、function がない・文字でない、arguments が object でない、ほかの欄がある |
+        | invalid_request        | 400 | 本文が 16 MiB を超える・JSON として読めない・object でない、function がない・文字でない、arguments が object でない、ほかの欄がある |
         | unsupported_media_type | 415 | Content-Type が application/json でない |
         | origin_not_allowed     | 403 | Origin のヘッダーが付いている |
         | unknown_function       | 404 | function が、qata-agent の知らない名前 |
@@ -73,15 +81,18 @@ info:
         | code                   | 状態コード | どんなとき |
         | position_out_of_screen | 400 | 位置が仮想画面の外か、モニターの間の隙間 |
         | touch_input_failed     | 500 | Windows がタッチの入力を受け付けない・画面の形を読めない |
-      ファイル（read_file・get_file_info・list_directory）
+      ファイル（read_file・get_file_info・list_directory・write_file）
         | code                   | 状態コード | どんなとき |
         | invalid_path           | 400 | path が絶対パスでない |
         | file_not_found         | 404 | path にファイルがない・フォルダである |
         | directory_not_found    | 404 | path にフォルダがない・ファイルである |
         | file_access_denied     | 403 | 権限がない・ほかのプロセスが排他で開いている（待たない） |
-        | file_too_large         | 400 | ファイルが上限（10 MiB）を超える |
+        | file_too_large         | 400 | ファイル（書くときは書くバイト数）が上限（10 MiB）を超える |
         | text_decode_failed     | 400 | 中身が、指定の文字コードで読めない（置き換えずに断る） |
         | file_read_failed       | 500 | ほかの理由で読めない |
+        | path_is_directory      | 400 | 書く先の path がフォルダである |
+        | text_encode_failed     | 400 | 中身が、指定の文字コードで表せない（置き換えずに断る） |
+        | file_write_failed      | 500 | ほかの理由で書けない |
 servers:
   - url: http://127.0.0.1:8101
     description: 既定の待ち受け。同じ端末からだけ受ける
@@ -111,6 +122,8 @@ paths:
                 value: { "function": "read_file", "arguments": { "path": "C:\\logs\\app.log", "encoding": "cp932" } }
               getFileInfo:
                 value: { "function": "get_file_info", "arguments": { "path": "C:\\app\\app.exe", "hash": true } }
+              writeFile:
+                value: { "function": "write_file", "arguments": { "path": "C:\\app\\settings.ini", "content": "[main]\r\nmode=test\r\n", "encoding": "cp932" } }
               listDirectory:
                 value: { "function": "list_directory", "arguments": { "path": "C:\\app" } }
       responses:
@@ -364,3 +377,27 @@ components:
         truncated:
           description: 上限で切ったら true
           type: boolean
+    WriteFileArguments:
+      description: write_file の引数
+      type: object
+      required: [path, content]
+      additionalProperties: false
+      properties:
+        path:
+          description: 書くファイルの絶対パス。read_file の path と同じ決まり
+          type: string
+        content:
+          description: 書く中身。改行は変えずにそのまま書く（CRLF にしたければ呼ぶ側が \r\n で渡す）
+          type: string
+        encoding:
+          description: 書く文字コード。read_file の encoding と同じ。utf-16 はリトルエンディアン。省いたら utf-8
+          type: string
+          enum: [utf-8, utf-16, cp932]
+          default: utf-8
+        bom:
+          description: true なら先頭に BOM を書く（cp932 では無視）。省いたら false
+          type: boolean
+          default: false
+    WriteFileResult:
+      description: write_file の結果（CallResult の result の値）。null
+      type: "null"

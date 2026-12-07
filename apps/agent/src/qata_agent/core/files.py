@@ -55,6 +55,20 @@ class DirEntry:
     modified: int
 
 
+class FileWritePort(Protocol):
+    """ファイルを、同じフォルダの一時ファイルに書いてから置き換える Windows の部品。"""
+
+    def write(self, path: str, data: bytes) -> None:
+        """data を path に書く。すでにあれば置き換え、元の属性とアクセス権を保つ。
+
+        親のフォルダがない（親がファイルを含む）なら FileNotFoundError、path が
+        フォルダなら IsADirectoryError、権限がない・ほかのプロセスが共有を許さずに開いて
+        いるなら PermissionError、ほかの理由なら OSError を投げる。
+        親のフォルダは作らず、失敗したら一時ファイルを残さない。
+        """
+        ...
+
+
 class DirectoryPort(Protocol):
     """フォルダの中を、リンクをたどらずに読む Windows の部品。"""
 

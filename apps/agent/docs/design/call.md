@@ -50,7 +50,7 @@ sequenceDiagram
 | --- | --- | --- |
 | CALL-RULE-01 | `Origin` のヘッダーがある（値は見ない） | 403 `origin_not_allowed`。本文を読まない |
 | CALL-RULE-02 | `Content-Type` のメディアタイプが `application/json` でない（ヘッダーがないときも）。大文字小文字は区別せず、パラメーターは見ない | 415 `unsupported_media_type`。本文を読まない |
-| CALL-RULE-03 | 本文が上限（1 MiB）を超える | 400 `invalid_request` |
+| CALL-RULE-03 | 本文が上限（16 MiB）を超える | 400 `invalid_request` |
 | CALL-RULE-04 | 本文が呼び出しの形に合わない（JSON として読めない・object でない・`function` がない・文字でない・`arguments` が object でない・ほかの欄がある） | 400 `invalid_request` |
 | CALL-RULE-05 | `function` が登録の表にない | 404 `unknown_function` |
 | CALL-RULE-06 | `arguments`（省いたら `{}`）が、その機能の引数の形に合わない | 400 `invalid_arguments` |

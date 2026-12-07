@@ -8,3 +8,4 @@
 | [tap.md](tap.md) | タップ（`tap_point`） | やり取り（シーケンス図）、位置の判定（デシジョンテーブル） |
 | [file.md](file.md) | ファイル（`read_file`・`get_file_info`） | やり取り（シーケンス図）、読んだバイト列の扱い・ファイル情報の結果（デシジョンテーブル） |
 | [directory.md](directory.md) | フォルダの一覧（`list_directory`） | やり取り（シーケンス図）、種類・上限（デシジョンテーブル）、並び |
+| [write.md](write.md) | ファイルの書き込み（`write_file`） | やり取り（シーケンス図）、書くバイト列（デシジョンテーブル） |

@@ -27,7 +27,7 @@ from ..runtime.dispatcher import Dispatcher, describe
 logger = logging.getLogger(__name__)
 
 # 本文の大きさの上限。超えたら invalid_request
-MAX_BODY_BYTES = 1024 * 1024
+MAX_BODY_BYTES = 16 * 1024 * 1024
 
 
 class Call(BaseModel):
