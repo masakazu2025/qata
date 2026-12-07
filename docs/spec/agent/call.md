@@ -8,6 +8,7 @@
 | --- | --- |
 | 今の画面を確認する | [スクリーンショット](functions/screenshot.md) |
 | キーを押す | [キー入力](functions/key.md) |
+| キーを同時押しする | [キー同時押し](functions/keys.md) |
 
 ## リクエストとレスポンス
 

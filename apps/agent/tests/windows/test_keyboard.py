@@ -13,6 +13,7 @@ from qata_agent.windows.keyboard import (
     KeyEvent,
     WindowsKeyboard,
     events_for,
+    events_for_all,
 )
 
 KEYUP = 0x0002
@@ -67,9 +68,55 @@ def test_KEY_COMB_02_一つも入らなかったら送り直さずにOSErrorを�
 def test_KEY_COMB_03_押すだけ入ったら離すを一度だけ送り直してOSErrorを投げる() -> None:
     """KEY-COMB-03、KEY-SEQ-03。送り直しを外すと落ちる"""
     send = FakeSend(1, 1)
-    with pytest.raises(OSError, match="押すだけ"):
+    with pytest.raises(OSError, match="途中まで"):
         WindowsKeyboard(send).press("A")
     assert send.calls == [events_for("A"), [(0x41, KEYUP)]]
+
+
+def test_KEY_MAP_03_並びの順に押し逆の順に離し拡張キーには各自印を付ける() -> None:
+    """KEY-MAP-03、KEY-MAP-01、KEY-MAP-02"""
+    assert events_for_all(["CONTROL", "LEFT", "A"]) == [
+        (0x11, 0),
+        (0x25, EXTENDEDKEY),
+        (0x41, 0),
+        (0x41, KEYUP),
+        (0x25, EXTENDEDKEY | KEYUP),
+        (0x11, KEYUP),
+    ]
+
+
+def test_KEY_COMB_04_全部入ったら一度の呼び出しで送って何も投げない() -> None:
+    """KEY-COMB-04"""
+    send = FakeSend(4)
+    WindowsKeyboard(send).press_all(["CONTROL", "A"])
+    assert send.calls == [events_for_all(["CONTROL", "A"])]
+
+
+def test_KEY_COMB_05_一つも入らなかったら送り直さずにOSErrorを投げる() -> None:
+    """KEY-COMB-05。送り直しを足すと落ちる"""
+    send = FakeSend(0)
+    with pytest.raises(OSError, match="SendInput"):
+        WindowsKeyboard(send).press_all(["CONTROL", "A"])
+    assert len(send.calls) == 1
+
+
+@pytest.mark.parametrize(
+    ("inserted", "released"),
+    [
+        (1, [(0x11, KEYUP)]),
+        (2, [(0x41, KEYUP), (0x11, KEYUP)]),
+        (3, [(0x11, KEYUP)]),
+    ],
+    ids=["CONTROLだけ押した", "二つ押して離すが入らない", "Aだけ離した"],
+)
+def test_KEY_COMB_06_途中まで入ったら押したままのキーを逆の順に離してOSErrorを投げる(
+    inserted: int, released: list[KeyEvent]
+) -> None:
+    """KEY-COMB-06、KEY-SEQ-06。離すの送りを外すと落ちる"""
+    send = FakeSend(inserted, len(released))
+    with pytest.raises(OSError, match="途中まで"):
+        WindowsKeyboard(send).press_all(["CONTROL", "A"])
+    assert send.calls == [events_for_all(["CONTROL", "A"]), released]
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows だけ")

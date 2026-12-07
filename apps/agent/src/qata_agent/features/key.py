@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, field_validator
 
 from ..core.feature import Feature
 from ..core.keyboard import KeyboardPort
-from ..core.keys import KEY_NAMES
+from ..core.keys import ensure_key_name
 from ..core.problem import KeyInputFailedError
 from ..windows.keyboard import WindowsKeyboard
 
@@ -24,9 +24,7 @@ class PressKeyArguments(BaseModel):
     @field_validator("key")
     @classmethod
     def _known_key(cls, value: str) -> str:
-        if value not in KEY_NAMES:
-            raise ValueError("unknown key name")  # 送られた値は載せない
-        return value
+        return ensure_key_name(value)
 
 
 def press_key(args: PressKeyArguments, keyboard: KeyboardPort) -> None:
