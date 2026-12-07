@@ -67,7 +67,7 @@ def test_SHOT_COMB_04_撮る処理が例外で画面が使えないなら画面�
     assert e.value.detail == REASONS[state]
 
 
-def test_SHOT_COMB_06_撮る処理が例外で画面の状態を読めないなら撮れなかったとして断り警告を出す(
+def test_SHOT_COMB_06_状態を読めないなら撮れなかったとして断り警告を出す(
     caplog: pytest.LogCaptureFixture,
 ) -> None:
     """SHOT-COMB-06、SHOT-SEQ-03"""
