@@ -48,7 +48,7 @@ def test_使われているポートは理由を一行出して終わる() -> No
         message = str(e.value)
         assert "ほかのプロセスが使っている" in message
         assert "\n" not in message
-        # os-boundary: bind の TIME_WAIT の行（待つか別のポートが分かる）
+        # bind の TIME_WAIT の行（待つか別のポートが分かる）
         assert "しばらく待つか" in message
         assert "--port" in message
     finally:
@@ -62,7 +62,7 @@ def _os_error(number: int) -> OSError:
 def test_bindが権限で断られたら理由を一行出して終わる(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """os-boundary: bind WSAEACCES"""
+    """bind WSAEACCES"""
 
     def deny(*_a: object) -> None:
         raise _os_error(getattr(errno, "WSAEACCES", errno.EACCES))
@@ -79,7 +79,7 @@ def test_bindが権限で断られたら理由を一行出して終わる(
 def test_bindがほかのエラーでも理由を一行出して終わる(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """os-boundary: bind ほかのエラー"""
+    """bind ほかのエラー"""
 
     def fail(*_a: object) -> None:
         raise _os_error(errno.ENETDOWN)
@@ -94,7 +94,7 @@ def test_bindがほかのエラーでも理由を一行出して終わる(
 
 
 def test_0_0_0_0で待ち受けているプロセスがいるポートでは起動しない() -> None:
-    """os-boundary: bind 0.0.0.0 で待ち受けている（要件の決まり）"""
+    """bind 0.0.0.0 で待ち受けている（要件の決まり）"""
     other = socket.socket()
     try:
         other.bind(("0.0.0.0", 0))  # noqa: S104  確かめ用に全アドレスで bind する
@@ -108,7 +108,7 @@ def test_0_0_0_0で待ち受けているプロセスがいるポートでは起�
 
 @WINDOWS
 def test_ほかのプロセスが排他で0_0_0_0を使うポートでは理由を一行出して終わる() -> None:
-    """os-boundary: bind 排他で使われている（WSAEACCES）"""
+    """bind 排他で使われている（WSAEACCES）"""
     other = socket.socket()
     other.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)  # pyright: ignore[reportAttributeAccessIssue]  Windows だけにある定数
     try:
@@ -125,7 +125,7 @@ def test_ほかのプロセスが排他で0_0_0_0を使うポートでは理由�
 
 @WINDOWS
 def test_待ち受けた後に同じポートをbindしようとするプロセスは断られる() -> None:
-    """os-boundary: bind 後から同じポートを使うプロセス（排他）"""
+    """bind 後から同じポートを使うプロセス（排他）"""
     mine = listen(_free_port())
     later = socket.socket()
     try:
@@ -140,7 +140,7 @@ def test_待ち受けた後に同じポートをbindしようとするプロセ�
 def test_待ち受けていないだけで0_0_0_0をbindしているプロセスがいても起動しない() -> (
     None
 ):
-    """os-boundary: bind listen していないソケット"""
+    """bind listen していないソケット"""
     other = socket.socket()
     try:
         other.bind(("0.0.0.0", 0))  # noqa: S104  確かめ用に全アドレスで bind する
@@ -160,7 +160,7 @@ def _run_agent(port: int) -> subprocess.Popen[bytes]:
 
 
 def test_使われているポートで起動すると終了コード1で理由を一行出して終わる() -> None:
-    """os-boundary: bind WSAEADDRINUSE（プロセスの終了コード）"""
+    """bind WSAEADDRINUSE（プロセスの終了コード）"""
     first = listen(_free_port())
     try:
         proc = _run_agent(first.getsockname()[1])

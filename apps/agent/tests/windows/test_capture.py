@@ -14,7 +14,7 @@ from qata_agent.windows.screen import WindowsScreen
 def test_ImageGrabがOSErrorを返したら握りつぶさずそのまま投げる(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """os-boundary: ImageGrab デスクトップのないセッションなど"""
+    """ImageGrab デスクトップのないセッションなど"""
 
     def fail(**_kw: Any) -> Image.Image:
         raise OSError("screen grab failed")
