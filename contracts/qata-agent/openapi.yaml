@@ -23,8 +23,12 @@ info:
 
     機能（function の値。機能の名前は snake_case の 動詞_名詞）
       * take_screenshot：仮想画面（端末につないだすべてのモニターを合わせた四角）を一枚に撮り、PNG の画像で返す。
-        引数は TakeScreenshotArguments、結果は Image（PNG）一つ。撮った画像は端末のファイルに書かない
+        引数は TakeScreenshotArguments、結果は Image（PNG）一つ。
+        save_path を渡したときだけ、返すのと同じ PNG を端末のそのファイルにも書く（書き方は write_file と同じ。一時ファイルに書いてから置き換え、あれば上書き）。
+        渡さなければ端末のファイルに書かない
           - 撮れない → 500 screenshot_failed（理由は見分けない）
+          - 書けない → 区分「ファイル」の invalid_path・directory_not_found・path_is_directory・file_access_denied・file_write_failed。
+            書けなかったら画像も返さない（撮れたかどうかを、エラーで分ける）
           - 画面の状態（ロック中・画面に出ていない・ログオフ中）は見ない。ロック中などに撮ると、黒い画像が成功で返りうる
       * press_key：キーを一つ、押して離す。キーは文字（仮想キーコード）で送り、位置（スキャンコード）では送らない。
         引数は PressKeyArguments、結果は null。いま前にあるウィンドウに入る（どのウィンドウかは見ない）
@@ -71,7 +75,7 @@ info:
         | unknown_function       | 404 | function が、qata-agent の知らない名前 |
         | invalid_arguments      | 400 | arguments が、その機能の引数の形に合わない（ほかの欄がある・欄が足りない・型が違う） |
         | internal_error         | 500 | 予期しない例外。中の様子（スタック・ファイルの場所）を応答に出さない |
-      スクリーンショット（take_screenshot）
+      スクリーンショット（take_screenshot。端末に書くときは、区分「ファイル」の code も使う）
         | code                   | 状態コード | どんなとき |
         | screenshot_failed      | 500 | 撮れない |
       キー入力・キー同時押し（press_key・press_keys）
@@ -206,10 +210,13 @@ components:
           contentEncoding: base64
           description: 画像のバイト列を base64（RFC 4648 の 4 節。改行を入れない）にしたもの
     TakeScreenshotArguments:
-      description: take_screenshot の引数。欄はない
+      description: take_screenshot の引数
       type: object
-      properties: {}
       additionalProperties: false
+      properties:
+        save_path:
+          description: 撮った PNG を端末に書くファイルの絶対パス。read_file の path と同じ決まり。省いたら書かない
+          type: string
     TakeScreenshotResult:
       description: |
         take_screenshot の結果（CallResult の result の値）。PNG の画像一つ。
