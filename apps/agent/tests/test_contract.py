@@ -29,6 +29,7 @@ from qata_agent.features.list_directory import (
     list_directory,
 )
 from qata_agent.features.screenshot import TakeScreenshotArguments, take_screenshot
+from qata_agent.features.write_file import WriteFileArguments, write_file
 from tests.conftest import Client, Recorder
 
 CONTRACTS = Path(__file__).parents[3] / "contracts"
@@ -302,3 +303,22 @@ def test_list_directoryの結果はListDirectoryResultのスキーマに合う()
 
     result = list_directory(ListDirectoryArguments(path="C:\\app"), Folders())
     schema_validator("ListDirectoryResult").validate(result)
+
+
+def test_引数の形は契約のWriteFileArgumentsと同じ欄を断る() -> None:
+    validator = schema_validator("WriteFileArguments")
+    validator.validate({"path": "C:\\a.ini", "content": "x", "bom": True})
+    assert list(validator.iter_errors({"path": "C:\\a.ini"}))
+    assert list(validator.iter_errors({"path": "C:\\a.ini", "content": "x", "y": 1}))
+    assert list(
+        validator.iter_errors({"path": "C:\\a.ini", "content": "x", "encoding": "x"})
+    )
+
+
+def test_write_fileの結果はWriteFileResultのスキーマに合う() -> None:
+    class Writer:
+        def write(self, path: str, data: bytes) -> None:
+            pass
+
+    result = write_file(WriteFileArguments(path="C:\\a.ini", content="x"), Writer())
+    schema_validator("WriteFileResult").validate(result)

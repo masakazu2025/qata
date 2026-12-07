@@ -251,3 +251,26 @@ def test_LIST_SEQ_01_ルートのフォルダも一覧できる() -> None:
     """LIST-SEQ-01"""
     names = {e.name for e in WindowsDirectory().scan(os.environ["SYSTEMDRIVE"] + "\\")}
     assert "Windows" in names
+
+
+def test_LIST_SEQ_01_中身のないドライブのルートは空で返す(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """LIST-SEQ-01。ERROR_FILE_NOT_FOUND を空にする分岐を外すと落ちる"""
+    import ctypes
+    from ctypes import wintypes
+
+    from qata_agent.windows import directory
+
+    real = directory._kernel32_find()  # pyright: ignore[reportPrivateUsage]  本物の関数を借りるため
+
+    class K:
+        GetFileAttributesW = staticmethod(real.GetFileAttributesW)
+
+        @staticmethod
+        def FindFirstFileExW(*_: object) -> int:
+            return int(wintypes.HANDLE(-1).value or 0)
+
+    monkeypatch.setattr(directory, "_kernel32_find", lambda: K())
+    monkeypatch.setattr(ctypes, "get_last_error", lambda: 2)
+    assert directory.WindowsDirectory().scan(str(tmp_path)) == []

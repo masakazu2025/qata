@@ -17,6 +17,7 @@ _INVALID_ATTRIBUTES = 0xFFFFFFFF
 _LINK_TAGS = {0xA000000C, 0xA0000003}  # シンボリックリンク・ジャンクション
 _NOT_FOUND = {2, 3, 123, 267}  # ない・道がない・名前に使えない文字・フォルダでない
 _NO_MORE_FILES = 18
+_ERROR_FILE_NOT_FOUND = 2
 _FIND_EX_INFO_BASIC = 1
 _FIND_EX_LARGE_FETCH = 2
 
@@ -41,7 +42,12 @@ class WindowsDirectory:
             _FIND_EX_LARGE_FETCH,
         )
         if handle is None or handle == wintypes.HANDLE(-1).value:
-            raise _error(k, ctypes.get_last_error())
+            code = ctypes.get_last_error()
+            if code == _ERROR_FILE_NOT_FOUND:
+                # 中身が一つもないドライブのルートは . と .. も返らない。フォルダと
+                # 分かっているので、空として返す
+                return []
+            raise _error(k, code)
         entries: list[DirEntry] = []
         try:
             while True:
