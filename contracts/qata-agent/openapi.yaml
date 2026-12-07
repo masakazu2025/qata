@@ -70,7 +70,8 @@ info:
         （cmd の内部コマンドやリダイレクトを使うなら、呼ぶ側が ["cmd", "/c", ...] で渡す）。
         標準入力は空で閉じる（入力を待つコマンドで止まらない）。ウィンドウは出さない。昇格しない。
         上限は 30 秒。超えたら、プロセスとその子孫を止めて command_timed_out。
-        出力は cp932 で読み、読めないバイトは置き換える（U+FFFD。0xFD〜0xFF の 1 バイトは、Windows の cp932 と同じく私用領域の文字になる）。stdout・stderr はそれぞれ 1 MiB（読む前のバイト数）まで
+        出力は cp932 で読み、読めないバイトは置き換える（U+FFFD。ただし 0x80・0xA0・0xFD〜0xFF など、Windows の cp932 の変換が文字に割り当てる 1 バイトは、その文字になる）。stdout・stderr はそれぞれ 1 MiB（読む前のバイト数）まで
+          - argv[0] が .bat・.cmd → 400 invalid_arguments（cmd.exe を通ると引数が変わって届くため。呼ぶ側が ["cmd", "/c", ...] で渡す）
           - argv[0] のプログラムが見つからない → 404 command_not_found
           - 上限の 30 秒を超えた → 500 command_timed_out
           - ほかの理由で起動できない → 500 command_start_failed
