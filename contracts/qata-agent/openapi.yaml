@@ -42,6 +42,9 @@ info:
           - Windows がタッチの入力を受け付けない・画面の形を読めない → 500 touch_input_failed（理由は見分けない）。
             触れる入力のあとで失敗したら、離し直してから返す（触れたままを残さない）
           - 画面の状態（ロック中など）と、どのウィンドウに入るかは見ない（press_key と同じ。効いたかは呼ぶ側がスクリーンショットで確かめる）
+      * read_file：ファイルを読み、文字列で返す。引数は ReadFileArguments、結果は ReadFileResult。
+        読むだけで開き、ほかのプロセスの読み書き・削除を妨げない。昇格しない（qata-agent を動かすユーザーの権限で読む）
+          - エラーは区分「ファイル」の code（下の一覧）
 
     エラーの code の一覧（区分の名前は、仕様書の機能一覧に合わせる）
       共通
@@ -62,6 +65,14 @@ info:
         | code                   | 状態コード | どんなとき |
         | position_out_of_screen | 400 | 位置が仮想画面の外か、モニターの間の隙間 |
         | touch_input_failed     | 500 | Windows がタッチの入力を受け付けない・画面の形を読めない |
+      ファイル（read_file）
+        | code                   | 状態コード | どんなとき |
+        | invalid_path           | 400 | path が絶対パスでない |
+        | file_not_found         | 404 | path にファイルがない・フォルダである |
+        | file_access_denied     | 403 | 権限がない・ほかのプロセスが排他で開いている（待たない） |
+        | file_too_large         | 400 | ファイルが上限（10 MiB）を超える |
+        | text_decode_failed     | 400 | 中身が、指定の文字コードで読めない（置き換えずに断る） |
+        | file_read_failed       | 500 | ほかの理由で読めない |
 servers:
   - url: http://127.0.0.1:8101
     description: 既定の待ち受け。同じ端末からだけ受ける
@@ -87,6 +98,8 @@ paths:
                 value: { "function": "press_keys", "arguments": { "keys": ["CONTROL", "A"] } }
               tapPoint:
                 value: { "function": "tap_point", "arguments": { "x": 100, "y": 200 } }
+              readFile:
+                value: { "function": "read_file", "arguments": { "path": "C:\\logs\\app.log", "encoding": "cp932" } }
       responses:
         "200":
           description: 機能を実行できた。どの機能も同じ形
@@ -239,3 +252,22 @@ components:
     TapPointResult:
       description: tap_point の結果（CallResult の result の値）。null
       type: "null"
+    ReadFileArguments:
+      description: read_file の引数
+      type: object
+      required: [path]
+      additionalProperties: false
+      properties:
+        path:
+          description: 読むファイルの絶対パス。260 文字を超えてもよい。環境変数は展開しない
+          type: string
+        encoding:
+          description: 中身の文字コード。省いたら utf-8
+          type: string
+          enum: [utf-8, utf-16, cp932]
+          default: utf-8
+    ReadFileResult:
+      description: |
+        read_file の結果（CallResult の result の値）。読んだ中身の文字列。
+        改行（CRLF など）は変えない。先頭の BOM は外す（utf-16 は BOM でバイト順を決める）
+      type: string

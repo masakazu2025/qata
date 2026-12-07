@@ -16,6 +16,12 @@ class Code(StrEnum):
     KEY_INPUT_FAILED = "key_input_failed"
     POSITION_OUT_OF_SCREEN = "position_out_of_screen"
     TOUCH_INPUT_FAILED = "touch_input_failed"
+    INVALID_PATH = "invalid_path"
+    FILE_NOT_FOUND = "file_not_found"
+    FILE_ACCESS_DENIED = "file_access_denied"
+    FILE_TOO_LARGE = "file_too_large"
+    TEXT_DECODE_FAILED = "text_decode_failed"
+    FILE_READ_FAILED = "file_read_failed"
     INTERNAL_ERROR = "internal_error"
 
 
@@ -30,6 +36,12 @@ _TABLE: dict[Code, tuple[int, str]] = {
     Code.KEY_INPUT_FAILED: (500, "Key input failed"),
     Code.POSITION_OUT_OF_SCREEN: (400, "Position out of screen"),
     Code.TOUCH_INPUT_FAILED: (500, "Touch input failed"),
+    Code.INVALID_PATH: (400, "Invalid path"),
+    Code.FILE_NOT_FOUND: (404, "File not found"),
+    Code.FILE_ACCESS_DENIED: (403, "File access denied"),
+    Code.FILE_TOO_LARGE: (400, "File too large"),
+    Code.TEXT_DECODE_FAILED: (400, "Text decode failed"),
+    Code.FILE_READ_FAILED: (500, "File read failed"),
     Code.INTERNAL_ERROR: (500, "Internal error"),
 }
 
@@ -80,6 +92,30 @@ class PositionOutOfScreenError(QataError):
 
 class TouchInputFailedError(QataError):
     code = Code.TOUCH_INPUT_FAILED
+
+
+class InvalidPathError(QataError):
+    code = Code.INVALID_PATH
+
+
+class NoSuchFileError(QataError):
+    code = Code.FILE_NOT_FOUND
+
+
+class FileAccessDeniedError(QataError):
+    code = Code.FILE_ACCESS_DENIED
+
+
+class FileTooLargeError(QataError):
+    code = Code.FILE_TOO_LARGE
+
+
+class TextDecodeFailedError(QataError):
+    code = Code.TEXT_DECODE_FAILED
+
+
+class FileReadFailedError(QataError):
+    code = Code.FILE_READ_FAILED
 
 
 @dataclass(frozen=True)
