@@ -87,6 +87,8 @@ tests/ は src と同じ分け方（対話できるデスクトップの画面�
 * 機能は、名前で登録の表に載る。入口は表から機能を引く。機能を一つ足すのは、`features/` にファイルを一つ足すだけ（要る部品が `windows/` になければ、そこに足す）。一つの機能のファイルが大きくなったら、そのときにフォルダに分ける
 * どの入口から来た呼び出しも、gate を通してから機能を実行する。機能は受け付けの決め方を持たず、機能どうしは呼び合わない
 * 端末を変えうるもの（キー・タッチ・ファイルを書く・プロセス）は、みな `windows/` にある。features と `windows/` の受け渡しの型は `core/` に置き、テストは `windows/` を差し替える
+* 常駐（トレイ・端末の画面）と、シナリオ・記録の機能は、アイディア [0002](../../../ideas/0002-agent-rebuild/steps.md) の後ろに回した段で足す
+
 ### Go 版（アイディア 0004）
 
 分け方と import の向きは、上の Python 版と同じ。Python 版を消すまで、同じ `apps/agent/` に並べて置く（Python 版は `src/`・`tests/`、Go 版は `cmd/`・`internal/`）。
@@ -103,9 +105,7 @@ internal/windows/               Windows の API（syscall）を呼ぶのはこ�
 ```
 
 * 組み立ては `main.go` で一度に行い、DI のライブラリは使わない。`windows/` との受け渡しは `core/` の interface にし、テストでは差し替える
-* `syscall`・`unsafe` を import するのは `windows/` だけ（depguard で確かめる）
-
-* 常駐（トレイ・端末の画面）と、シナリオ・記録の機能は、アイディア [0002](../../../ideas/0002-agent-rebuild/steps.md) の後ろに回した段で足す
+* `syscall`・`unsafe` を import するのは `windows/` だけ。import の向きと合わせて depguard で確かめる（`.golangci.yml` に、フォルダを作る PR で足す。最初はステップ 1）
 
 ## qata-web
 
