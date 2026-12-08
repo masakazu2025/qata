@@ -59,7 +59,8 @@
       "apps/*/tests/**",
       "apps/web/e2e/**",
       "**/*.test.ts",
-      "**/*.test.tsx"
+      "**/*.test.tsx",
+      "**/*_test.go"
     ],
     "generated": [
       "apps/web/src/api/*.gen.ts",

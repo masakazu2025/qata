@@ -18,8 +18,8 @@ if (!app) {
 const appDir = path.join("apps", app);
 const designDir = path.join(appDir, "docs", "design");
 const ID = /\b[A-Z][A-Z0-9]*-[A-Z][A-Z0-9]*-\d{2}\b/g;
-const TEST_DIRS = ["tests", "e2e", "src"];
-const TEST_FILE = /(^test_.*\.py$|_test\.py$|\.test\.[cm]?[jt]sx?$|\.spec\.[cm]?[jt]sx?$)/;
+const TEST_DIRS = ["tests", "e2e", "src", "internal", "cmd"];
+const TEST_FILE = /(^test_.*\.py$|_test\.py$|_test\.go$|\.test\.[cm]?[jt]sx?$|\.spec\.[cm]?[jt]sx?$)/;
 
 function walk(dir) {
   if (!existsSync(dir)) return [];
