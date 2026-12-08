@@ -52,7 +52,7 @@ qata-agent の HTTP API。待ち受けるのは `http://127.0.0.1:8101`（ポー
 }
 ```
 
-機能の名前・引数・結果は、機能のページにある（[スクリーンショット](functions/screenshot.md)・[キー入力](functions/key.md)・[キー同時押し](functions/keys.md)・[タップ](functions/tap.md)・[ファイル](functions/file.md)・[フォルダの一覧](functions/directory.md)・[ファイルの書き込み](functions/write.md)・[コマンドの実行](functions/command.md)）。使い方は [機能の呼び出し](call.md) にある。
+機能の名前・引数・結果は、機能のページにある（[スクリーンショット](functions/screenshot.md)・[キー入力](functions/key.md)・[キー同時押し](functions/keys.md)・[タップ](functions/tap.md)・[ファイル](functions/file.md)・[ファイルの書き込み](functions/write.md)・[コマンドの実行](functions/command.md)）。使い方は [機能の呼び出し](call.md) にある。
 
 ## エラー
 
@@ -64,7 +64,7 @@ qata-agent の HTTP API。待ち受けるのは `http://127.0.0.1:8101`（ポー
   "title": "Unknown function",
   "status": 404,
   "code": "unknown_function",
-  "detail": "知らない機能の名前: 呼べる機能は get_file_info, list_directory, press_key, press_keys, read_file, run_command, take_screenshot, tap_point, write_file"
+  "detail": "知らない機能の名前: 呼べる機能は press_key, press_keys, read_file, run_command, take_screenshot, tap_point, write_file"
 }
 ```
 
