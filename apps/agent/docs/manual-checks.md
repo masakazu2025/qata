@@ -27,15 +27,10 @@
 | 跡が出ない（`tap_point`） | 押した直後に `take_screenshot` を呼ぶ | 押した位置に丸などの跡が写らない |
 | 画面の外（`tap_point`） | 画像の幅・高さ以上の `x` か `y`、モニターの間の隙間の位置を送る | `position_out_of_screen`（400）。何も押されない |
 | ロック中・UAC の確認画面（`tap_point`） | 画面をロックする前に仕掛けた遅延で `tap_point` を呼ぶ。UAC の確認画面を出したまま呼ぶ | 成功（`null`）か `touch_input_failed` かを記録する。効かなくても成功が返りうる |
-| 書き込み中のファイルを読める（`read_file`） | テスト対象のアプリ（なければ `Add-Content` を繰り返す PowerShell）にログを書き続けさせ、そのログの絶対パスで `read_file` を呼ぶ | 応答の `result` にそこまでの中身が入る。呼んだあとも、アプリのログの書き込みが失敗しない |
-| 読んでいる間も書ける・名前を変えられる（`read_file`） | 数 MB の書き込み中のファイルを `read_file` で呼びながら、別の窓でそのファイルに追記する・別名にする | 追記・名前の変更が失敗しない |
-| 排他で開かれたファイル（`read_file`） | `[IO.File]::Open(<path>,"Open","ReadWrite","None")` で開いたままにして呼ぶ | 待たずに `file_access_denied`（403） |
-| 長いパス（`read_file`） | 260 文字を超えるパスのファイルを作り、その絶対パスで呼ぶ | 中身が返る |
-| アプリが開いているファイルへの書き込み（`write_file`） | テスト対象のアプリが設定ファイルを開いている状態（削除を許す共有・許さない共有の両方）で、そのファイルへ書く | 許す共有なら置き換わる。許さない共有なら `file_access_denied`（403）で元の中身のまま、一時ファイルが残らない。アプリが新しい中身を読めるかを記録する |
-| 書きかけが見えない（`write_file`） | 数 MB を書きながら、別の窓でそのファイルを繰り返し読む | 元の中身か新しい中身だけが読め、空や途中の中身は見えない |
-| アクセス権・属性（`write_file`） | 隠しの属性と、独自のアクセス権（`icacls`）を付けたファイルへ書き、`attrib` と `icacls` で書く前と比べる | 属性とアクセス権が同じ |
-| Program Files など（`write_file`） | 管理者でないユーザーで動かした qata-agent から `C:\Program Files\...` へ書く | `file_access_denied`（403） |
-| アプリが読む（`write_file`） | `cp932`・BOM 付き `utf-8`・`utf-16` で設定ファイルを書き、テスト対象のアプリに読ませる | アプリが文字を正しく読む。BOM の有無・CRLF が書いたとおりに保たれる |
+| アプリが開いているファイルへの保存（`take_screenshot` の `save_path`） | テスト対象のアプリが設定ファイルを開いている状態（削除を許す共有・許さない共有の両方）で、そのファイルを `save_path` にして呼ぶ | 許す共有なら置き換わる。許さない共有なら `file_access_denied`（403）で元の中身のまま、一時ファイルが残らない |
+| 書きかけが見えない（`save_path`） | 大きな画像（複数モニター）を `save_path` に保存しながら、別の窓でそのファイルを繰り返し読む | 元の中身か新しい画像だけが読め、空や途中の中身は見えない |
+| アクセス権・属性（`save_path`） | 隠しの属性と、独自のアクセス権（`icacls`）を付けたファイルを `save_path` にして呼び、`attrib` と `icacls` で、呼ぶ前と比べる | 属性とアクセス権が同じ |
+| Program Files など（`save_path`） | 管理者でないユーザーで動かした qata-agent から `C:\Program Files\...` を `save_path` にして呼ぶ | `file_access_denied`（403） |
 | 日本語の出力（`run_command`） | 日本語の Windows で `reg query HKCU\Software\NoSuchKey`・`ipconfig /all` を `run_command` で呼ぶ | `stderr`・`stdout` の日本語が文字化けせず、`exit_code` が 1・0。コマンドプロンプトで見た出力と合う |
 | 終了コードの大きな値（`run_command`） | 異常終了するプログラム（アクセス違反で落ちるテスト用の exe など）を呼ぶ | `exit_code` が `3221225477` などの符号なしの値で、成功の応答 |
 | ウィンドウが出ない（`run_command`） | GUI のプログラム（`notepad` など）を、上限で止まるまで呼ぶ | 呼んでいる間、画面に新しいウィンドウが出ない。`command_timed_out` で返り、`notepad` が残らない |
