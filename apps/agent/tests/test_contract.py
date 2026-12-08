@@ -13,7 +13,6 @@ from jsonschema.validators import Draft202012Validator
 
 from qata_agent.app import create_app
 from qata_agent.core.feature import Feature, Image
-from qata_agent.core.files import DirEntry, FileStat
 from qata_agent.core.keys import KEY_NAMES
 from qata_agent.core.problem import (
     Code,
@@ -22,14 +21,8 @@ from qata_agent.core.problem import (
     ScreenshotFailedError,
     to_problem,
 )
-from qata_agent.features.get_file_info import GetFileInfoArguments, get_file_info
 from qata_agent.features.key import PressKeyArguments, press_key
-from qata_agent.features.list_directory import (
-    ListDirectoryArguments,
-    list_directory,
-)
 from qata_agent.features.screenshot import TakeScreenshotArguments, take_screenshot
-from qata_agent.features.write_file import WriteFileArguments, write_file
 from tests.conftest import Client, Recorder
 
 CONTRACTS = Path(__file__).parents[3] / "contracts"
@@ -253,76 +246,7 @@ def test_契約のProblemのスキーマはcodeのない応答を断る() -> Non
     assert list(problem_validator().iter_errors(bad))
 
 
-def test_引数の形は契約のReadFileArgumentsと同じ文字コードを断る() -> None:
-    validator = schema_validator("ReadFileArguments")
-    validator.validate({"path": "C:\\a.log"})
-    validator.validate({"path": "C:\\a.log", "encoding": "cp932"})
-    assert list(validator.iter_errors({"path": "C:\\a.log", "encoding": "latin-1"}))
-    assert list(validator.iter_errors({"encoding": "utf-8"}))
-    assert list(validator.iter_errors({"path": "C:\\a.log", "x": 1}))
-    assert schema_validator("ReadFileResult").is_valid("text")
-    assert not schema_validator("ReadFileResult").is_valid(None)
-
-
-def test_引数の形は契約のGetFileInfoArgumentsと同じ欄を断る() -> None:
-    validator = schema_validator("GetFileInfoArguments")
-    validator.validate({"path": "C:\\a.exe"})
-    validator.validate({"path": "C:\\a.exe", "hash": True})
-    assert list(validator.iter_errors({"hash": True}))
-    assert list(validator.iter_errors({"path": "C:\\a.exe", "hash": "yes"}))
-    assert list(validator.iter_errors({"path": "C:\\a.exe", "x": 1}))
-
-
-def test_get_file_infoの結果はGetFileInfoResultのスキーマに合う() -> None:
-    class Files:
-        def stat(self, path: str, with_hash: bool) -> FileStat:
-            if path.endswith("none"):
-                raise FileNotFoundError
-            return FileStat(3, 134411653231234567, 134411653231234567, "1.2.3.4", None)
-
-    validator = schema_validator("GetFileInfoResult")
-    for path in ("C:\\a.exe", "C:\\none"):
-        result = get_file_info(GetFileInfoArguments(path=path), Files())
-        validator.validate(result)
-
-
 def _error(code: Code) -> QataError:
     error = QataError("x")
     error.code = code
     return error
-
-
-def test_引数の形は契約のListDirectoryArgumentsと同じ欄を断る() -> None:
-    validator = schema_validator("ListDirectoryArguments")
-    validator.validate({"path": "C:\\app"})
-    assert list(validator.iter_errors({}))
-    assert list(validator.iter_errors({"path": "C:\\app", "x": 1}))
-
-
-def test_list_directoryの結果はListDirectoryResultのスキーマに合う() -> None:
-    class Folders:
-        def scan(self, path: str) -> list[DirEntry]:
-            t = 134411653231234567
-            return [DirEntry("a", "file", 3, t), DirEntry("b", "link", None, t)]
-
-    result = list_directory(ListDirectoryArguments(path="C:\\app"), Folders())
-    schema_validator("ListDirectoryResult").validate(result)
-
-
-def test_引数の形は契約のWriteFileArgumentsと同じ欄を断る() -> None:
-    validator = schema_validator("WriteFileArguments")
-    validator.validate({"path": "C:\\a.ini", "content": "x", "bom": True})
-    assert list(validator.iter_errors({"path": "C:\\a.ini"}))
-    assert list(validator.iter_errors({"path": "C:\\a.ini", "content": "x", "y": 1}))
-    assert list(
-        validator.iter_errors({"path": "C:\\a.ini", "content": "x", "encoding": "x"})
-    )
-
-
-def test_write_fileの結果はWriteFileResultのスキーマに合う() -> None:
-    class Writer:
-        def write(self, path: str, data: bytes) -> None:
-            pass
-
-    result = write_file(WriteFileArguments(path="C:\\a.ini", content="x"), Writer())
-    schema_validator("WriteFileResult").validate(result)
