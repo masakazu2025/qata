@@ -12,6 +12,14 @@ qata-agent の作業者（`qata-agent`）に頼む。要件のファイルは作
 
 `contracts/qata-agent/openapi.yaml` から、二つの機能の説明・例・`GetFileInfoArguments`・`GetFileInfoResult`・`ListDirectoryArguments`・`ListDirectoryResult` を、リードがこのブランチで外した。エラーの code は消していない（`directory_not_found`・`file_read_failed` は、ほかの機能が使う）。直したいところがあれば、直さずに報告に書く。
 
+## 追加（2026-12-09）：`read_file`・`write_file` も外す
+
+人が、ファイルの読み書き（`read_file`・`write_file`）も外すと決めた。代わりの機能は作らない。`take_screenshot` の `save_path` は残す。
+
+* 契約から、リードがこのブランチで二つの機能・例・`ReadFileArguments`・`ReadFileResult`・`WriteFileArguments`・`WriteFileResult` と、使わなくなったエラーの code（`file_not_found`・`file_too_large`・`text_decode_failed`・`file_read_failed`・`text_encode_failed`）を外した。`save_path` の書き方と `run_command` の `cwd` の決まりは、`write_file`・`read_file` を指さずに書き直した（振る舞いは変えていない）
+* Python 版と仕様書から、上と同じやり方で二つを外す。`save_path` が使う書き込みの部品（一時ファイルに書いてから置き換える）と、パスの確かめは残す。使わなくなったエラーの code は、Python 版からも消す
+* 外した四つの名前が `unknown_function` で断られることを、テストで確かめる
+
 ## 頼むこと
 
 1. このブランチ（`contract/agent-drop-dir-info`）から作業し、同じブランチに積んで PR を出す
