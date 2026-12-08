@@ -1,0 +1,26 @@
+# Go 版の qata-agent の lint（新しい Go の golangci-lint で動かす。ビルドとテストは Go 1.10。.github/scripts/go110.sh）。
+# 複雑さと引数の数は .github/rule-limits.json の code と同じ値にする（CI の code-size が確かめる）。
+# 書式（gofmt）は Go 1.10 のものに合わせるので、ここでは見ない。
+# import の向き（.claude/skills/worker-flow/app-structure.md）は depguard で書く。フォルダを作る PR で足す。
+version: "2"
+
+run:
+  go: "1.10"
+
+linters:
+  default: standard
+  enable:
+    - gocyclo
+    - revive
+    - gosec
+    - nolintlint
+  settings:
+    gocyclo:
+      min-complexity: 10
+    revive:
+      rules:
+        - name: argument-limit
+          arguments: [5]
+    nolintlint:
+      require-explanation: true
+      require-specific: true

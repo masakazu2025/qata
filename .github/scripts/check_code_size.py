@@ -2,8 +2,9 @@
 
 使い方（リポジトリの根で）：python -I .github/scripts/check_code_size.py <アプリ> [--strict]
 
-* ソースとテストのファイルの行数（Python と TS）、Python の関数の行数。空行とコメントも数える
+* ソースとテストのファイルの行数（Python・TS・Go）、Python と Go の関数の行数。空行とコメントも数える
 * ruff の複雑さ（mccabe の max-complexity）と引数の数（pylint の max-args）が、上限と同じか
+* Go の golangci-lint の複雑さ（gocyclo の min-complexity）と引数の数（revive の argument-limit）が、上限と同じか
 * 外したファイル（頭に `size-exempt: <理由>`）と、行ごとに外した数（noqa・eslint-disable）を数えて出す
 * 同じ行に理由のない外し方（noqa・pyright: ignore・type: ignore・eslint-disable）を出す。知らせるだけで、落とさない
 * 上限は .github/rule-limits.json の `code` にだけ書く。TS の関数の行数・複雑さ・引数は eslint が見る
@@ -25,13 +26,14 @@ EXEMPT = re.compile(r"size-exempt:\s*\S")
 LINE_EXEMPT = re.compile(
     r"noqa:[^\n]*\b(C901|PLR0913|PLR0915|PLR0912)\b"
     r"|eslint-disable[^\n]*\b(max-lines|max-lines-per-function|complexity|max-params)\b"
+    r"|nolint:[^\n]*\b(gocyclo|revive)\b"
 )
 # 一行の外し方。規則の番号まで（eslint は、コメントの印のすぐ後の eslint-disable）
 PY_SUPPRESS = re.compile(
     r"#\s*(?:noqa\b(?::\s*[A-Z]+\d+(?:[,\s]+[A-Z]+\d+)*)?|(?:pyright|type):\s*ignore\b(?:\[[^\]]*\])?)"
 )
 TS_SUPPRESS = re.compile(r"(?://|/\*)\s*eslint-disable\b(?P<rest>.*)")
-SUFFIXES = {".py", ".ts", ".tsx"}
+SUFFIXES = {".py", ".ts", ".tsx", ".go"}
 SKIP = {"node_modules", ".venv", "dist", "coverage", "__pycache__"}
 
 
@@ -66,7 +68,10 @@ def has_reason(line: str, suffix: str) -> bool:
     """外し方のある行に理由があるか（外していない行も True）。
 
     Python は規則の番号の後ろに何か書いてあること、eslint は `-- 理由` の形。
+    Go の `//nolint` の理由は、golangci-lint の nolintlint が落とすので、ここでは見ない。
     """
+    if suffix == ".go":
+        return True
     if suffix != ".py":
         m = TS_SUPPRESS.search(line)
         return m is None or bool(re.search(r"\s--\s+(?!\*/)\S", m["rest"]))
@@ -85,6 +90,40 @@ def long_functions(text: str, limit: int) -> list[tuple[str, int, int]]:
             if n > limit:
                 out.append((node.name, node.lineno, n))
     return out
+
+
+def long_go_functions(text: str, limit: int) -> list[tuple[str, int, int]]:
+    """gofmt を通した Go の、行頭の `func` から行頭の `}` までを一つの関数として数える。"""
+    out: list[tuple[str, int, int]] = []
+    lines = text.splitlines()
+    for i, line in enumerate(lines):
+        if not line.startswith("func ") or line.rstrip().endswith("}"):
+            continue
+        end = next((j for j in range(i + 1, len(lines)) if lines[j].startswith("}")), i)
+        n = end - i + 1
+        if n > limit:
+            name = re.sub(r"^func\s+(\([^)]*\)\s*)?", "", line).split("(")[0]
+            out.append((name, i + 1, n))
+    return out
+
+
+def golangci_settings(app_dir: Path, code: dict[str, object]) -> list[str]:
+    """YAML を読む道具は標準ライブラリにないので、決まった書き方の行を探す。"""
+    config = app_dir / ".golangci.yml"
+    if not config.exists():
+        return []
+    text = config.read_text("utf8")
+    want = {
+        r"min-complexity:\s*(\d+)": ("gocyclo の min-complexity", code["complexity"]),
+        r"name:\s*argument-limit\s*\n\s*arguments:\s*\[(\d+)\]": ("revive の argument-limit", code["params"]),
+    }
+    problems = []
+    for pattern, (label, value) in want.items():
+        m = re.search(pattern, text)
+        got = int(m[1]) if m else None
+        if got != value:
+            problems.append(f"{config.as_posix()}: {label} を {value} にする（今：{got}）")
+    return problems
 
 
 def ruff_settings(app_dir: Path, code: dict[str, object]) -> list[str]:
@@ -114,7 +153,7 @@ def main() -> int:
     strict = "--strict" in sys.argv or app in code["enforce"]
     app_dir = Path("apps") / app
 
-    problems = ruff_settings(app_dir, code)
+    problems = ruff_settings(app_dir, code) + golangci_settings(app_dir, code)
     exempt_files: list[str] = []
     line_exempts = 0
     no_reason: list[tuple[str, int]] = []
@@ -133,8 +172,9 @@ def main() -> int:
         n = len(text.splitlines())
         if n > limit:
             problems.append(f"{f}: {n} 行（上限 {limit}）")
-        if f.endswith(".py"):
-            for name, line, size in long_functions(text, code["function_lines"]):
+        funcs = {".py": long_functions, ".go": long_go_functions}.get(suffix)
+        if funcs:
+            for name, line, size in funcs(text, code["function_lines"]):
                 problems.append(f"{f}:{line}: 関数 {name} が {size} 行（上限 {code['function_lines']}）")
 
     print(f"{app}: 頭で外したファイル {len(exempt_files)}、行ごとに外したところ {line_exempts}")

@@ -13,7 +13,7 @@
 
 ## import の向き（CI で確かめる）
 
-上の形を、import の向きの決まりにして lint で確かめる。破ったら CI が落ちる。Python は import-linter（pyproject の `[tool.importlinter]`。標準ライブラリなど import-linter で書けないものは ruff の `TID251`）、web は eslint の import の制限で書く。決まりの設定は各アプリの作業者が持ち、フォルダを移したら同じ PR で直す。
+上の形を、import の向きの決まりにして lint で確かめる。破ったら CI が落ちる。Python は import-linter（pyproject の `[tool.importlinter]`。標準ライブラリなど import-linter で書けないものは ruff の `TID251`）、Go 版の qata-agent は golangci-lint の depguard（`.golangci.yml`）、web は eslint の import の制限で書く。決まりの設定は各アプリの作業者が持ち、フォルダを移したら同じ PR で直す。
 
 * インターフェース（`mcp/`・`rest/`・qata-agent の `server/`・qata-web の `routes/`）→ 中身の向きだけ。中身はインターフェースを import しない。インターフェースどうしも import しない
 * `model.py` は I/O（DB・HTTP・ファイル・OS・`store.py`・`agent/`）を import しない
@@ -89,6 +89,24 @@ tests/ は src と同じ分け方（対話できるデスクトップの画面�
 * 端末を変えうるもの（キー・タッチ・ファイルを書く・プロセス）は、みな `windows/` にある。features と `windows/` の受け渡しの型は `core/` に置き、テストは `windows/` を差し替える
 * 常駐（トレイ・端末の画面）と、シナリオ・記録の機能は、アイディア [0002](../../../ideas/0002-agent-rebuild/steps.md) の後ろに回した段で足す
 
+### Go 版（アイディア 0004）
+
+分け方と import の向きは、上の Python 版と同じ。Python 版を消すまで、同じ `apps/agent/` に並べて置く（Python 版は `src/`・`tests/`、Go 版は `cmd/`・`internal/`）。
+
+```
+go.mod  .golangci.yml           golangci-lint のためのモジュールの宣言と lint の設定（ビルドは Go 1.10。coding-rules.md の「Go 版」）
+cmd/qata-agent/main.go          起動と組み立て（Python 版の __main__.py・app.py）
+internal/core/                  副作用なし。受け付けの決め方・エラーの形と変える表
+internal/gate/                  アプリとしての状態を持つのはここだけ（Python 版の runtime/。標準の runtime と名前がぶつかるため）
+internal/server/                入口。POST /call
+internal/features/              外から呼ばれる機能。一つの機能が一つのファイル。登録の表には、各ファイルの init で載せる
+internal/windows/               Windows の API（syscall）を呼ぶのはここだけ
+テストは、試すファイルと同じフォルダに *_test.go で置く
+```
+
+* 組み立ては `main.go` で一度に行い、DI のライブラリは使わない。`windows/` との受け渡しは `core/` の interface にし、テストでは差し替える
+* `syscall`・`unsafe` を import するのは `windows/` だけ。import の向きと合わせて depguard で確かめる（`.golangci.yml` に、フォルダを作る PR で足す。最初はステップ 1）
+
 ## qata-web
 
 ```
@@ -109,4 +127,4 @@ tests/ は features/ と同じ分け方（ほかに、型の突き合わせの a
 
 | アプリ | 移すもの | 移すとき | 頼む相手 |
 | --- | --- | --- | --- |
-| qata-agent | 全体を、上の「qata-agent」の形に作り直す（機能ごとのエンドポイントをやめる） | アイディア [0002](../../../ideas/0002-agent-rebuild/steps.md) のステップ 1〜3 の要件 | qata-agent |
+| qata-agent | Go 版を、上の「Go 版」の形で作る（Python 版は移さず、ステップ 10 で消す） | アイディア [0004](../../../ideas/0004-agent-go-xp/steps.md) のステップ 1〜9 の要件 | qata-agent |

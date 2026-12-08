@@ -2,10 +2,10 @@ name: agent
 
 on:
   pull_request:
-    paths: [apps/agent/**, contracts/**, .github/rule-limits.json, .github/workflows/agent.yml]
+    paths: [apps/agent/**, contracts/**, .github/rule-limits.json, .github/scripts/go110.sh, .github/workflows/agent.yml]
   push:
     branches: [main]
-    paths: [apps/agent/**, contracts/**, .github/rule-limits.json, .github/workflows/agent.yml]
+    paths: [apps/agent/**, contracts/**, .github/rule-limits.json, .github/scripts/go110.sh, .github/workflows/agent.yml]
 
 defaults:
   run:
@@ -33,3 +33,34 @@ jobs:
         env:
           # import-linter の決まりの名前が日本語なので、Windows の既定（cp1252）では書き出せない
           PYTHONUTF8: "1"
+
+  # Go 版（アイディア 0004）。Python 版を消す（0004 のステップ 10）までは、上の Python 版のジョブと並べて回す
+  go110:
+    # XP で動く実行ファイルを作れるのは Go 1.10 まで。ビルドとテストは Go 1.10 で、32 ビットと 64 ビットの両方
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v7.1.0
+        if: hashFiles('apps/agent/**/*.go') != ''
+        with:
+          go-version: "1.10.8"
+          cache: false
+      - run: bash .github/scripts/go110.sh
+        if: hashFiles('apps/agent/**/*.go') != ''
+        working-directory: .
+
+  golangci:
+    # lint は新しい Go の golangci-lint で見る（設定は apps/agent/.golangci.yml。Go 1.10 の言語として読む）
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v7.1.0
+        if: hashFiles('apps/agent/**/*.go') != ''
+        with:
+          go-version: "1.27.5"
+          cache: false
+      - uses: golangci/golangci-lint-action@v9.3.0
+        if: hashFiles('apps/agent/**/*.go') != ''
+        with:
+          version: v2.15.0
+          working-directory: apps/agent

@@ -43,7 +43,7 @@
     }
   ],
   "code": {
-    "$comment": "アプリのコードの大きさの目安。決まりの文は .claude/skills/worker-flow/coding-rules.md。空行とコメントも数える。CI（worker-rules の code-size）が Python のファイルと関数の行数を、web の eslint がこのファイルを読んで TS の関数の行数・複雑さ・引数を確かめる。ruff の複雑さと引数の数は pyproject に書き、code-size がこの値と同じかを確かめる。ruff の PLR のうち枝・文・戻りの数（PLR0912・PLR0915・PLR0911）は、ruff の既定のままにする（ここでは決めない）",
+    "$comment": "アプリのコードの大きさの目安。決まりの文は .claude/skills/worker-flow/coding-rules.md。空行とコメントも数える。CI（worker-rules の code-size）が Python と Go のファイルと関数の行数を、web の eslint がこのファイルを読んで TS の関数の行数・複雑さ・引数を確かめる。ruff の複雑さと引数の数は pyproject に、Go 版の qata-agent の gocyclo と revive の値は apps/agent/.golangci.yml に書き、code-size がこの値と同じかを確かめる。ruff の PLR のうち枝・文・戻りの数（PLR0912・PLR0915・PLR0911）は、ruff の既定のままにする（ここでは決めない）",
     "source_file_lines": 200,
     "test_file_lines": 400,
     "function_lines": 50,
@@ -59,7 +59,8 @@
       "apps/*/tests/**",
       "apps/web/e2e/**",
       "**/*.test.ts",
-      "**/*.test.tsx"
+      "**/*.test.tsx",
+      "**/*_test.go"
     ],
     "generated": [
       "apps/web/src/api/*.gen.ts",
