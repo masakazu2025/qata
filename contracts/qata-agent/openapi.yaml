@@ -49,10 +49,6 @@ info:
       * read_file：ファイルを読み、文字列で返す。引数は ReadFileArguments、結果は ReadFileResult。
         読むだけで開き、ほかのプロセスの読み書き・削除を妨げない。昇格しない（qata-agent を動かすユーザーの権限で読む）
           - エラーは区分「ファイル」の code（下の一覧）
-      * get_file_info：ファイルの情報（あるか・大きさ・タイムスタンプ・バージョン・ハッシュ）を返す。
-        引数は GetFileInfoArguments、結果は GetFileInfoResult。開き方と権限は read_file と同じ
-          - ファイルがない・フォルダである → 200 で exists が false（エラーにしない）
-          - エラーは区分「ファイル」の invalid_path・file_access_denied・file_read_failed
       * write_file：文字列をファイルに書く。引数は WriteFileArguments、結果は null。
         同じフォルダの一時ファイルに書いてから置き換える（書きかけの中身を、ほかのプロセスに見せない）。
         すでにあれば上書きする。親のフォルダは作らない。昇格しない
@@ -61,10 +57,6 @@ info:
           - 中身が、指定の文字コードで表せない → 400 text_encode_failed（置き換えずに断る。書かない）
           - 書いたバイト数が上限（10 MiB）を超える → 400 file_too_large（書かない）
           - ほかは区分「ファイル」の invalid_path・file_access_denied と、file_write_failed
-      * list_directory：フォルダの中（ファイルとフォルダ）を一覧する。下のフォルダには降りない。
-        引数は ListDirectoryArguments、結果は ListDirectoryResult。隠し・システムの属性のものも含める
-          - フォルダがない・ファイルである → 404 directory_not_found
-          - エラーは区分「ファイル」の invalid_path・file_access_denied・file_read_failed
       * run_command：コマンドを実行し、終わるのを待って、終了コードと出力を返す。合否は判断しない。
         引数は RunCommandArguments、結果は RunCommandResult。シェルを通さずに argv の配列で起動する
         （cmd の内部コマンドやリダイレクトを使うなら、呼ぶ側が ["cmd", "/c", ...] で渡す）。
@@ -101,7 +93,7 @@ info:
         | command_not_found      | 404 | argv[0] のプログラムが見つからない |
         | command_timed_out      | 500 | 上限の 30 秒を超えた。プロセスとその子孫を止めた |
         | command_start_failed   | 500 | ほかの理由で起動できない |
-      ファイル（read_file・get_file_info・list_directory・write_file）
+      ファイル（read_file・write_file）
         | code                   | 状態コード | どんなとき |
         | invalid_path           | 400 | path が絶対パスでない |
         | file_not_found         | 404 | path にファイルがない・フォルダである |
@@ -140,14 +132,10 @@ paths:
                 value: { "function": "tap_point", "arguments": { "x": 100, "y": 200 } }
               readFile:
                 value: { "function": "read_file", "arguments": { "path": "C:\\logs\\app.log", "encoding": "cp932" } }
-              getFileInfo:
-                value: { "function": "get_file_info", "arguments": { "path": "C:\\app\\app.exe", "hash": true } }
               writeFile:
                 value: { "function": "write_file", "arguments": { "path": "C:\\app\\settings.ini", "content": "[main]\r\nmode=test\r\n", "encoding": "cp932" } }
               runCommand:
                 value: { "function": "run_command", "arguments": { "argv": ["reg", "query", "HKCU\\Software\\Example"] } }
-              listDirectory:
-                value: { "function": "list_directory", "arguments": { "path": "C:\\app" } }
       responses:
         "200":
           description: 機能を実行できた。どの機能も同じ形
@@ -322,86 +310,6 @@ components:
         read_file の結果（CallResult の result の値）。読んだ中身の文字列。
         改行（CRLF など）は変えない。先頭の BOM は外す（utf-16 は BOM でバイト順を決める）
       type: string
-    GetFileInfoArguments:
-      description: get_file_info の引数
-      type: object
-      required: [path]
-      additionalProperties: false
-      properties:
-        path:
-          description: ファイルの絶対パス。read_file の path と同じ
-          type: string
-        hash:
-          description: true なら SHA-256 を取る。大きなファイルでは時間がかかる。省いたら false
-          type: boolean
-          default: false
-    GetFileInfoResult:
-      description: |
-        get_file_info の結果（CallResult の result の値）。
-        exists が false のとき、ほかの欄はみな null。
-        時刻は UTC の ISO 8601（例 2026-12-08T01:02:03.1234567Z）。秒の小数は Windows の精度（100 ナノ秒）のまま、7 桁まで
-      type: object
-      required: [exists, size, created, modified, version, sha256]
-      additionalProperties: false
-      properties:
-        exists:
-          description: path にファイルがあれば true。ない・フォルダなら false
-          type: boolean
-        size:
-          description: 大きさ（バイト）
-          type: [integer, "null"]
-        created:
-          description: 作られた時刻
-          type: [string, "null"]
-        modified:
-          description: 最後に書き込まれた時刻
-          type: [string, "null"]
-        version:
-          description: バージョンのリソースの数値の版（固定の 4 つの数）を "a.b.c.d" にしたもの。リソースがなければ null
-          type: [string, "null"]
-        sha256:
-          description: 中身の SHA-256 の小文字の 16 進。hash が false なら null
-          type: [string, "null"]
-    ListDirectoryArguments:
-      description: list_directory の引数
-      type: object
-      required: [path]
-      additionalProperties: false
-      properties:
-        path:
-          description: フォルダの絶対パス。read_file の path と同じ決まり
-          type: string
-    ListDirectoryResult:
-      description: |
-        list_directory の結果（CallResult の result の値）。
-        entries は名前の順（大文字と小文字を区別しない、序数の比較）。上限は 10000 件で、超えたら先頭から 10000 件と truncated が true
-      type: object
-      required: [entries, truncated]
-      additionalProperties: false
-      properties:
-        entries:
-          type: array
-          items:
-            type: object
-            required: [name, type, size, modified]
-            additionalProperties: false
-            properties:
-              name:
-                description: 名前（パスを含まない）
-                type: string
-              type:
-                description: file か directory。リンク（シンボリックリンク・ジャンクション）は link で、たどらない
-                type: string
-                enum: [file, directory, link]
-              size:
-                description: ファイルの大きさ（バイト）。file でなければ null
-                type: [integer, "null"]
-              modified:
-                description: 最後に書き込まれた時刻。get_file_info の modified と同じ形
-                type: string
-        truncated:
-          description: 上限で切ったら true
-          type: boolean
     WriteFileArguments:
       description: write_file の引数
       type: object
