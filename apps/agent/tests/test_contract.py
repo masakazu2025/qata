@@ -23,7 +23,6 @@ from qata_agent.core.problem import (
 )
 from qata_agent.features.key import PressKeyArguments, press_key
 from qata_agent.features.screenshot import TakeScreenshotArguments, take_screenshot
-from qata_agent.features.write_file import WriteFileArguments, write_file
 from tests.conftest import Client, Recorder
 
 CONTRACTS = Path(__file__).parents[3] / "contracts"
@@ -247,37 +246,7 @@ def test_契約のProblemのスキーマはcodeのない応答を断る() -> Non
     assert list(problem_validator().iter_errors(bad))
 
 
-def test_引数の形は契約のReadFileArgumentsと同じ文字コードを断る() -> None:
-    validator = schema_validator("ReadFileArguments")
-    validator.validate({"path": "C:\\a.log"})
-    validator.validate({"path": "C:\\a.log", "encoding": "cp932"})
-    assert list(validator.iter_errors({"path": "C:\\a.log", "encoding": "latin-1"}))
-    assert list(validator.iter_errors({"encoding": "utf-8"}))
-    assert list(validator.iter_errors({"path": "C:\\a.log", "x": 1}))
-    assert schema_validator("ReadFileResult").is_valid("text")
-    assert not schema_validator("ReadFileResult").is_valid(None)
-
-
 def _error(code: Code) -> QataError:
     error = QataError("x")
     error.code = code
     return error
-
-
-def test_引数の形は契約のWriteFileArgumentsと同じ欄を断る() -> None:
-    validator = schema_validator("WriteFileArguments")
-    validator.validate({"path": "C:\\a.ini", "content": "x", "bom": True})
-    assert list(validator.iter_errors({"path": "C:\\a.ini"}))
-    assert list(validator.iter_errors({"path": "C:\\a.ini", "content": "x", "y": 1}))
-    assert list(
-        validator.iter_errors({"path": "C:\\a.ini", "content": "x", "encoding": "x"})
-    )
-
-
-def test_write_fileの結果はWriteFileResultのスキーマに合う() -> None:
-    class Writer:
-        def write(self, path: str, data: bytes) -> None:
-            pass
-
-    result = write_file(WriteFileArguments(path="C:\\a.ini", content="x"), Writer())
-    schema_validator("WriteFileResult").validate(result)

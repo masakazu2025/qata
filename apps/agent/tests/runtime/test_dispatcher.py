@@ -49,3 +49,13 @@ def test_CALL_RULE_06_引数が合わなければ機能を呼ばずログも出�
 
 def test_登録の表にスクリーンショットの機能がある() -> None:
     assert "take_screenshot" in load_features()
+
+
+def test_CALL_RULE_05_外した四つの機能の名前は知らない機能として断る() -> None:
+    """CALL-RULE-05"""
+    features = load_features()
+    dispatcher = Dispatcher(features)
+    for name in ("list_directory", "get_file_info", "read_file", "write_file"):
+        assert name not in features
+        with pytest.raises(UnknownFunctionError):
+            dispatcher.dispatch(name, {})

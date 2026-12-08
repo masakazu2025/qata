@@ -1,6 +1,6 @@
 # スクリーンショット（take_screenshot）
 
-機能 `take_screenshot` が、Pillow の `ImageGrab.grab` による撮影を一度だけ呼び、PNG を結果として返す。`save_path` があるときだけ、撮ったのと同じバイト列を、`write_file` と共通の書き込み（`core` の `write_bytes`。一時ファイルに書いてから置き換える）で端末に書く。画面の状態（ロック中など）は、どの時点でも読まない。
+機能 `take_screenshot` が、Pillow の `ImageGrab.grab` による撮影を一度だけ呼び、PNG を結果として返す。`save_path` があるときだけ、撮ったのと同じバイト列を、[write.md](write.md) の書き込み（`core` の `write_bytes`。一時ファイルに書いてから置き換える）で端末に書く。画面の状態（ロック中など）は、どの時点でも読まない。
 
 仕様書：docs/spec/agent/functions/screenshot.md
 関わる契約：contracts/qata-agent/openapi.yaml

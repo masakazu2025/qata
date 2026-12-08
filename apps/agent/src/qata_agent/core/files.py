@@ -1,4 +1,4 @@
-"""ファイルを読む部品の形。Windows の実装は windows/files.py。"""
+"""ファイルを書く部品の形と、書く先の確かめ。Windows の実装は windows/file_write.py。"""
 
 from __future__ import annotations
 
@@ -12,20 +12,6 @@ from .problem import (
     NoSuchDirectoryError,
     PathIsDirectoryError,
 )
-
-MAX_FILE_BYTES = 10 * 1024 * 1024
-
-
-class FilePort(Protocol):
-    """ファイルを読むだけで開く Windows の部品。機能のテストでは差し替える。"""
-
-    def read_head(self, path: str, limit: int) -> bytes:
-        """先頭から、最大で limit バイトを読む。
-
-        ない・フォルダなら FileNotFoundError、権限がない・ほかのプロセスが排他で開いて
-        いるなら PermissionError、ほかの理由なら OSError を投げる。待たない。
-        """
-        ...
 
 
 class FileWritePort(Protocol):
@@ -51,7 +37,7 @@ def require_absolute_path(path: str) -> None:
 
 
 def write_bytes(path: str, data: bytes, writer: FileWritePort) -> None:
-    """path を確かめて書く。write_file と take_screenshot の save_path が共有する。"""
+    """path を確かめて書く。take_screenshot の save_path が使う。"""
     require_absolute_path(path)
     try:
         writer.write(path, data)  # WRITE-SEQ-01

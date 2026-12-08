@@ -10,8 +10,6 @@
 | キーを押す | [キー入力](functions/key.md) |
 | キーを同時押しする | [キー同時押し](functions/keys.md) |
 | 画像の位置をタップする | [タップ](functions/tap.md) |
-| ファイルを読んで中身を確かめる | [ファイル](functions/file.md) |
-| 設定ファイルなどを置く | [ファイルの書き込み](functions/write.md) |
 | コマンドを実行して、終了コードと出力を確かめる | [コマンドの実行](functions/command.md) |
 
 ## リクエストとレスポンス
