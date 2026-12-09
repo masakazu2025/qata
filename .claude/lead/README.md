@@ -9,7 +9,7 @@
 | [autopilot-prompt.md](autopilot-prompt.md) | autopilot が仕事のセッションに頼むことの型 |
 | [sessions.md](sessions.md) | 窓口のセッションと仕事のセッションの分け方、worktree |
 | [task-session.md](task-session.md) | 仕事のセッションとして動くときの決まり（起動のときに足される） |
-| [rules-upkeep.md](rules-upkeep.md) | 決まりをどこに置くか、上限、持ち主、決まりのレビュアーを呼ぶとき |
+| [rules-upkeep.md](rules-upkeep.md) | 決まりをどこに置くか、担当のモデル（軽い仕事で `sonnet` に下げて呼ぶ目安）、上限、持ち主、決まりのレビュアーを呼ぶとき |
 | [../skills/worker-flow/app-structure.md](../skills/worker-flow/app-structure.md) | アプリの中の構造の目指す形と、移すタイミング（作業者も読むので、スキルの側に置く） |
 
 ## リードが書くもの
