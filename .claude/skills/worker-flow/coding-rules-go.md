@@ -12,4 +12,4 @@ qata-agent は Go 1.10 で作り直す（XP で動く実行ファイルを作れ
 * **lint の外し方**：`//nolint:gosec // 理由` のように、規則の名前と理由を書く（nolintlint が落とす）。`gosec` は外さない。`run_command` のように外すときは、その行だけ
 * **大きさ**：数は Python と同じ `code`。テストのファイルは `*_test.go`。同じ形の並びは、表で回すテスト（table-driven）にまとめる。対話できるデスクトップの画面が要るテストは、頭で `testing.Short()` のときに飛ばす（`--short` で外せる）
 * **エラー**：中身は、契約の `code` を持つ error の型を返す。panic で知らせない。契約の形に変える表は一か所（`core` の problem）。予期しない error と、入口で拾った panic は `internal_error` にする
-* **ログ**：標準の `log` で、一件を一行（形と `key=value` の並びはcoding-rules.md の「ログ」と同じ）。文脈は、入口で作った値を引数（`context.Context` か、文脈の型）で渡す。ログの形は一つのパッケージに置く
+* **ログ**：標準の `log` で、一件を一行（形と `key=value` の並びは [coding-rules.md](coding-rules.md) の「ログ」と同じ）。文脈は、入口で作った値を引数（`context.Context` か、文脈の型）で渡す。ログの形は一つのパッケージに置く
