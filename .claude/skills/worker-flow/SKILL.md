@@ -12,7 +12,7 @@ description: アプリの作業者（qata-agent・qata-server・qata-web）が�
 * 渡された指示（要件の issue の番号と、自分のアプリの機能要件のファイル）。要件の外の仕事（決まりに合わせる直しなど）は、指示のファイル（`notes/<日付>-<名前>.md`）
 * 要件の issue からリンクしている要件（`requirements/`）と契約（`contracts/`）。終わったほかの要件は、渡された要件が前提として指すものだけを読む
 * `apps/<アプリ>/CLAUDE.md`・`apps/<アプリ>/README.md`
-* 受け持つ機能の、今の仕様書（`docs/spec/<アプリ>/`）と設計の図や表（`apps/<アプリ>/docs/design/`）。qata-agent は、OS との境目の一覧（下の節）も
+* 受け持つ機能の、今の仕様書（`docs/spec/<アプリ>/`）と、あれば設計の図や表（`apps/<アプリ>/docs/design/`）。qata-agent は、OS との境目の一覧（下の節）も
 * コードを書く前に [coding-rules.md](coding-rules.md)（命名・lint と型・大きさ・エラー・ログ・DB の移行・PR の大きさ）
 * ファイルを足す・分けるときは、[app-structure.md](app-structure.md) の自分のアプリの節と、「import の向き」「設計の型」。指示に「移すもの」があれば、その表の行も
 
