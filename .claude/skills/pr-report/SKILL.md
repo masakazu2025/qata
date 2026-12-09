@@ -14,8 +14,8 @@ description: レポートライター（qata-report-writer）が、アプリの�
 | 枚 | 中身 | テンプレート | 何から書くか |
 | --- | --- | --- | --- |
 | 1 | 仕様書の変更点 | [template-1-spec-changes.md](template-1-spec-changes.md) | PR で変わった `docs/spec/<アプリ>/` のページと、その差分 |
-| 2 | 設計（全体の流れ・プラットフォーム独自の振る舞い・時間の要素） | [template-2-design.md](template-2-design.md) | 設計の図や表（`apps/<アプリ>/docs/design/`・`os-boundary.md`）・ADR・コード |
-| 3 | テスト設計 | [template-3-test-design.md](template-3-test-design.md) | 設計の図や表の番号・テスト・契約・要件の受け入れ条件・カバレッジ |
+| 2 | 設計（全体の流れ・プラットフォーム独自の振る舞い・時間の要素） | [template-2-design.md](template-2-design.md) | 設計の図や表（`apps/<アプリ>/docs/design/`。あれば）・`os-boundary.md`・ADR・コード |
+| 3 | テスト設計 | [template-3-test-design.md](template-3-test-design.md) | 仕様書の例外処理・制約事項の行・設計の図や表の番号（あれば）・テスト・契約・要件の受け入れ条件・カバレッジ |
 
 見本は [examples/](examples/)（要件 0014 の qata-agent。中身は確かめていない紙の上の例で、形だけを見る）。
 

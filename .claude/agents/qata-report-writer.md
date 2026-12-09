@@ -24,7 +24,7 @@ hooks:
 ## 読むもの
 
 * 渡された PR の説明と差分（`gh pr view <番号>`・`gh pr diff <番号>`）と、その PR が指す要件の issue からリンクしている、そのアプリの機能要件のファイル
-* PR のブランチを取り出す（`git fetch origin <ブランチ>` と `git switch --detach FETCH_HEAD`）。読むのは、PR で変わった仕様書のページ、`apps/<アプリ>/docs/design/` の図や表と `os-boundary.md`、`apps/<アプリ>/docs/adr/`、PR で変わったテストとコード、契約（`contracts/`）の該当するところ
+* PR のブランチを取り出す（`git fetch origin <ブランチ>` と `git switch --detach FETCH_HEAD`）。読むのは、PR で変わった仕様書のページ、あれば `apps/<アプリ>/docs/design/` の図や表と `os-boundary.md`、`apps/<アプリ>/docs/adr/`、PR で変わったテストとコード、契約（`contracts/`）の該当するところ
 * ほかの要件・ほかのアプリは読まない
 
 ## 進め方
