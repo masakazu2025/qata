@@ -47,18 +47,20 @@ Go 版に残す機能。どれも、Python 版で契約にある振る舞いの�
 | キー | `press_key`・`press_keys` | キーを一つ押す。キーを同時押しする |
 | クリック | `click_point`（今の `tap_point` を改名） | 画面の一点を、マウスの左クリック（SendInput）で押す。Windows 10・11 でもマウスで送る |
 | コマンド | `run_command` | コマンドを実行し、終わるのを待って、終了コードと出力を返す |
-| ファイル | `read_file`・`write_file` | ファイルを読む・書く（文字コードを渡せる） |
+
+ファイルを読む・書く機能（`read_file`・`write_file`）は、2026-12-09 に外した（下の「人と決めたこと（2026-12-09）」）。Go 版に移さない。
 
 ### 契約の変更
 
 契約を直すのはリード。何をいつ main に入れるかは、リードが決める。
 
-* `list_directory` と `get_file_info` を、契約から外す。ステップ 1 を始める前に main に入れる（仮。下の「前提」）。Go 版は 1 から、二つを知らない機能の名前として断る
+* `list_directory`・`get_file_info`・`read_file`・`write_file` を、契約から外す。済んだ（PR #180。同じ PR で Python 版からも外した）。Go 版は 1 から、四つを知らない機能の名前として断る
 * `tap_point` を、Windows のタッチの入力ではなく、マウスの左クリックとして送る形にし、振る舞いに合わせて名前を変える。機能の名前は `click_point`、エラーの code は `touch_input_failed` を `mouse_input_failed` にする。既存の受け渡しを壊す変更なので、どう変えるかをステップ 6 の要件の「契約」の節に書き、いつ main に入れるかはリードが決める
 
 ## やらないこと
 
 * `list_directory`・`get_file_info` の代わりの機能。qata-agent にも qata-server にも作らない。要るときは、テストを書く人が `run_command` で `cmd /c dir` などを呼ぶ
+* `read_file`・`write_file` の代わりの機能。qata-agent にも qata-server にも作らない
 * タッチの入力（InjectTouchInput）。Windows 10・11 でも使わない
 * アイディア 0003 の残りの段（同時の呼び出しのルール・コマンドの後半・テストするアプリ・シナリオ・記録・認証など）。0003 で、Go 版の上で作る
 * take_screenshot で画像を返さないこと（`return_image`）。このアイディアの外で扱う
@@ -68,10 +70,10 @@ Go 版に残す機能。どれも、Python 版で契約にある振る舞いの�
 
 * Go 版の決まりと CI（lint・型・テスト・アプリの構造・`apps/agent/CLAUDE.md`・スキル worker-flow の coding-rules）は、リードが Go 用に作り直す。ステップ 1 を始める前に、main に入っていること
 * Go 版をどのフォルダに置くか（Python 版を消すまで並べて置くか）も、リードが決める
-* 契約から `list_directory`・`get_file_info` を外すのも、ステップ 1 を始める前に main に入っていること（仮）。Go 版が 1 から契約のとおりに二つを断れるようにするため
-* 契約から二つを外すのと同じ時に、Python 版からも二つの機能（コード・テスト・仕様書のページ・設計の図や表）を外す。Python 版のテストは契約のスキーマを読むので、契約だけを外すと CI が落ちるため。`apps/agent/` と `docs/spec/agent/` を直すのは qata-agent の作業者で、リードが指示のファイルで振る。外した後は、Python 版も二つを知らない機能の名前として断る
+* 契約から `list_directory`・`get_file_info`・`read_file`・`write_file` を外すのは、ステップ 1 を始める前に済んだ（PR #180）。Go 版が 1 から契約のとおりに四つを断れるようにするため
+* 同じ PR #180 で、Python 版からも四つの機能（コード・テスト・仕様書のページ・設計の図や表）を外した。Python 版のテストは契約のスキーマを読むので、契約だけを外すと CI が落ちるため。今は Python 版も四つを知らない機能の名前として断る
 * ステップ 10 で Python 版を消す前に、リードが Python 版の最後の状態に git のタグ（`archive/agent-python-<日付>`）を付けて残す。タグを付けるのはリードの仕事で、ステップの外
-* Go 1.10 にはモジュールがない（1.11 から）、cp932 の変換は標準ライブラリにない、といった制約は、作業者が設計で扱う。ステップには、新しい軸になるときだけ出す
+* Go 1.10 にはモジュールがない（1.11 から）、cp932 の変換は標準ライブラリにない（`run_command` の出力を読むのに要る）、といった制約は、作業者が設計で扱う。ステップには、新しい軸になるときだけ出す
 
 ## 人と決めたこと（2026-12-08、リードのまとめ）
 
@@ -81,7 +83,7 @@ Go 版に残す機能。どれも、Python 版で契約にある振る舞いの�
 | --- | --- |
 | XP 用の qata-agent を別に足さず、XP と Windows 10・11 で共通の一本にする | 「一本の qata-agent」 |
 | 言語は Go 1.10 | 「目的」 |
-| qata-agent を薄くする（機能の数を減らす）。残すのは、スクリーンショット（`save_path` を含む）・キーを一つ押す・キーの同時押し・クリック・`run_command`・`read_file`・`write_file` | 「qata-agent の機能」、ステップ 2〜9 |
+| qata-agent を薄くする（機能の数を減らす）。残すのは、スクリーンショット（`save_path` を含む）・キーを一つ押す・キーの同時押し・クリック・`run_command`・`read_file`・`write_file`（`read_file`・`write_file` は、2026-12-09 に外した。下の「人と決めたこと（2026-12-09）」） | 「qata-agent の機能」、ステップ 2〜6・9 |
 | タップ（`tap_point`）は、マウスの左クリック（SendInput）で作る。共通の一本なので、Windows 10・11 でもマウスで送る。InjectTouchInput は使わない | 「qata-agent の機能」「契約の変更」、ステップ 6 |
 | 配る実行ファイルは、同じソースから 32 ビットと 64 ビットの両方をビルドする | 「言葉」の Go 版、「一本の qata-agent」、ステップ 1 |
 | 一点を押す機能は、振る舞いに合わせて名前を変える。機能の名前は `click_point`、エラーの code は `touch_input_failed` に代えて `mouse_input_failed`（名前はリードが決めた）。契約の変更として扱う | 「qata-agent の機能」「契約の変更」、ステップ 6 |
@@ -97,3 +99,9 @@ Go 版に残す機能。どれも、Python 版で契約にある振る舞いの�
 | XP にない API には頼らない | 「一本の qata-agent」 |
 | 決まりと CI の作り直しは、リードの仕事なのでステップに入れない | 「前提」 |
 | `take_screenshot` の `return_image`（まだ main に入っていない）は、このアイディアの外 | 「やらないこと」 |
+
+## 人と決めたこと（2026-12-09、リードのまとめ）
+
+| 決めたこと | このアイディアで受けるところ |
+| --- | --- |
+| `read_file` と `write_file` も外す。Go 版の実装の対象にしない。代わりの機能は作らない。Go 版に残す機能は、`take_screenshot`（`save_path` を含む）・`press_key`・`press_keys`・`click_point`・`run_command` だけ。契約と Python 版からは、PR #180 で外した | 「qata-agent の機能」「契約の変更」「やらないこと」「前提」、steps.md の「外したステップ」（7・8） |
