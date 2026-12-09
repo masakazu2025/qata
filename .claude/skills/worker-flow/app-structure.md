@@ -94,7 +94,7 @@ tests/ は src と同じ分け方（対話できるデスクトップの画面�
 分け方と import の向きは、上の Python 版と同じ。Python 版を消すまで、同じ `apps/agent/` に並べて置く（Python 版は `src/`・`tests/`、Go 版は `cmd/`・`internal/`）。
 
 ```
-go.mod  .golangci.yml           golangci-lint のためのモジュールの宣言と lint の設定（ビルドは Go 1.10。coding-rules.md の「Go 版」）
+go.mod  .golangci.yml           golangci-lint のためのモジュールの宣言と lint の設定（ビルドは Go 1.10。coding-rules-go.md）
 cmd/qata-agent/main.go          起動と組み立て（Python 版の __main__.py・app.py）
 internal/core/                  副作用なし。受け付けの決め方・エラーの形と変える表
 internal/gate/                  アプリとしての状態を持つのはここだけ（Python 版の runtime/。標準の runtime と名前がぶつかるため）
