@@ -5,6 +5,6 @@
 * 役割：Windows 上で操作を実行し、結果とスクリーンショットを返す
 
 * 作り・開発のしかた・テストの回し方は [README.md](README.md) にある
-* Go 1.10 で作り直している途中（アイディア [0004](../../ideas/0004-agent-go-xp/README.md)）。Python 版を消すまで、Go 版を同じフォルダに並べて置く。Go 版の決まりは、スキル worker-flow の coding-rules.md と app-structure.md の「Go 版」にある
+* Go 1.10 で作り直している途中（アイディア [0004](../../ideas/0004-agent-go-xp/README.md)）。Python 版を消すまで、Go 版を同じフォルダに並べて置く。Go 版の決まりは、スキル worker-flow の coding-rules-go.md と app-structure.md の「Go 版」にある
 
 * 作業はこのフォルダと、仕様書の `docs/spec/agent/` の中でする。ほかのアプリと `contracts/`・`requirements/`、`docs/spec/agent/` のほかの `docs/` は読むだけにする

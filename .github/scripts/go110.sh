@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Go 版の qata-agent（アイディア 0004）を Go 1.10 で確かめる。XP で動く実行ファイルを作れるのは Go 1.10 まで。
 # Go 1.10 にはモジュールがないので、apps/agent を一時の GOPATH（src/qata/agent）に写してから実行する。
-# 決まりは .claude/skills/worker-flow/coding-rules.md の「Go 版」。CI（agent の go110）とローカルで同じものを使う。
+# 決まりは .claude/skills/worker-flow/coding-rules-go.md。CI（agent の go110）とローカルで同じものを使う。
 #
 # 使い方（リポジトリの根で）：bash .github/scripts/go110.sh [--short]
 #   GO110 に Go 1.10 の go のパスを渡す（ないときは PATH の go）
