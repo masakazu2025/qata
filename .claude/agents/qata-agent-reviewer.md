@@ -17,7 +17,7 @@ color: cyan
 
 * 渡された PR と、その PR が指す要件の issue
 * ルートの `CLAUDE.md` と、`apps/agent/CLAUDE.md`・`apps/agent/README.md`
-* `docs/spec/agent/` の仕様書、`apps/agent/docs/design/` の図や表と、`apps/agent/docs/adr/`
+* `docs/spec/agent/` の仕様書、あれば `apps/agent/docs/design/` の図や表と、`apps/agent/docs/adr/`
 * Go 版のコードは、スキル worker-flow の [coding-rules-go.md](../skills/worker-flow/coding-rules-go.md) と突き合わせる（共通の見るところの C-17 の「coding-rules.md」に加えて）
 
 ## qata-agent のチェック項目

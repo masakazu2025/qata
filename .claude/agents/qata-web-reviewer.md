@@ -17,7 +17,7 @@ color: pink
 
 * 渡された PR と、その PR が指す要件の issue
 * ルートの `CLAUDE.md` と、`apps/web/CLAUDE.md`・`apps/web/README.md`
-* `docs/spec/web/` の仕様書、`apps/web/docs/design/` の図や表と、`apps/web/docs/adr/`
+* `docs/spec/web/` の仕様書、あれば `apps/web/docs/design/` の図や表と、`apps/web/docs/adr/`
 
 ## qata-web のチェック項目
 
