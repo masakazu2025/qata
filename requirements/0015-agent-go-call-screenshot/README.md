@@ -72,7 +72,7 @@ qata-server と qata-web は扱わない（アイディアの「やらないこ�
    * 一番外に、ほかの欄（`"extra": 1`）がある：400 `invalid_request`
    * 本文が 16 MiB を超える（`take_screenshot` の呼び出しの後ろに空白を足して超えさせる）：400 `invalid_request`
    * `Content-Type: text/plain` で、正しい本文（スクリーンショットの呼び出し）を送る：415 `unsupported_media_type`
-   * `Content-Type` のヘッダーを付けずに、正しい本文を送る：415 `unsupported_media_type`
+   * `Content-Type` のヘッダーを付けずに、正しい本文を送る：415 `unsupported_media_type`。ヘッダーを消して送る（例：`curl.exe -H "Content-Type:" --data-binary '<本文>' http://127.0.0.1:8101/call`）。`Invoke-WebRequest` で `-ContentType` を省いたときと、curl で `-d` だけを付けたときは、`application/x-www-form-urlencoded` が付くので、この行の確かめにならない
    * 正しい本文に、ヘッダー `Origin: http://127.0.0.1` を付ける：403 `origin_not_allowed`
 5. 次は、どれも `POST /call` のほかのエンドポイントがないことを示す応答（404 か 405）になり、何も実行しない：`GET /call`、`POST /take_screenshot`、`GET /screenshot`
 6. 契約にあってまだ Go 版にない機能（`press_key`・`press_keys`・`tap_point`・`run_command`）と、契約から外した機能（`list_directory`・`get_file_info`・`read_file`・`write_file`）を、それぞれ引数なしで呼ぶと、どれも 404 `unknown_function` が返る
@@ -108,8 +108,8 @@ qata-server と qata-web は扱わない（アイディアの「やらないこ�
 * `take_screenshot` の `save_path`（ステップ 3）
 * キー・同時押し・クリック（ステップ 4〜6）、コマンド（ステップ 9）。ファイルを読む・書く（ステップ 7・8）は、2026-12-09 にアイディアから外した
 * Python 版を消すこと・Go 版を qata-agent として配ること（ステップ 10）。導入手順書（`docs/install/agent.md`）を Go 版に書き換えることも、ステップ 10 で扱う
-* 同時に来た呼び出しの決め方と、実行中の呼び出しが終わらないときの時間切れ（アイディア 0003 の保留の段。0004 のゴールの後）
-* 別の端末からの呼び出しと認証（アイディア 0003 の後半）
+* 同時に来た呼び出しの決め方と、実行中の呼び出しが終わらないときの時間切れ（アイディア 0003 のステップ 7。保留で、0004 のゴールの後）
+* 別の端末からの呼び出しと認証（アイディア 0003 のステップ 23）
 * 画面の状態（ロック中など）を見ること（契約のとおり、見ない）
 * 画面の解像度やモニターの並びを返すこと。画像の大きさは PNG の中にあるものだけ
 * Windows の ARM 版
